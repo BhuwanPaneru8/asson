@@ -9,7 +9,7 @@ set -euo pipefail
 ENV_NAME=${1:?usage: deploy/with-db.sh <staging|production> <command...>}; shift
 [ $# -gt 0 ] || { echo "usage: deploy/with-db.sh <staging|production> <command...>"; exit 2; }
 case "$ENV_NAME" in staging|production) ;; *) echo "unknown environment: $ENV_NAME"; exit 2;; esac
-HOST=${ASSON_HOST:-140.245.230.86}
+HOST=${ASSON_HOST:-140.245.206.134}
 KEY=~/.ssh/asson_deploy
 PORT=${ASSON_TUNNEL_PORT:-6543}
 SOCK=$(mktemp -u /tmp/asson-db-tunnel.XXXXXX)
