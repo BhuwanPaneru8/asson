@@ -77,7 +77,8 @@ test("forgot password from the first screen: a code by email or WhatsApp sets a 
 });
 
 test("forgot password with no SMS or email: one tap asks customer care", async ({ page }) => {
-  const phone = `97${String(Date.now()).slice(-8)}`;
+  // "96" + 8 digits: a "97…" number turns into "977…" (Nepal's country code, stripped by the sign-in form) for ~3 h a day
+  const phone = `96${String(Date.now()).slice(-8)}`;
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Mobile number or email").fill(phone);
