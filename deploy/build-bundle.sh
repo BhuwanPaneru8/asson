@@ -22,6 +22,17 @@ rm -f "$B"/.env "$B"/.env.*
 # Prisma engines for both server CPUs must be present
 ls "$B"/node_modules/.prisma/client/libquery_engine-debian-openssl-3.0.x.so.node "$B"/node_modules/.prisma/client/libquery_engine-linux-arm64-openssl-3.0.x.so.node >/dev/null
 rm -f "$B"/node_modules/.prisma/client/libquery_engine-darwin*.node
+# sharp (next/image) ships one native package per CPU and npm installs only the build machine's; add the
+# Linux x64 and arm64 ones (versions pinned by package-lock) so the same bundle runs on AMD and Ampere servers
+P=$(mktemp -d)
+for pkg in @img/sharp-linux-x64 @img/sharp-libvips-linux-x64 @img/sharp-linux-arm64 @img/sharp-libvips-linux-arm64; do
+  [ -d "$B/node_modules/$pkg" ] && continue
+  v=$(node -p "require('./package-lock.json').packages['node_modules/$pkg'].version")
+  t=$(cd "$P" && npm pack -q "$pkg@$v" | tail -1)
+  mkdir -p "$B/node_modules/$pkg" && tar -xzf "$P/$t" -C "$B/node_modules/$pkg" --strip-components=1
+done
+rm -rf "$P"
+ls "$B"/node_modules/@img/sharp-linux-{x64,arm64}/lib/*.node >/dev/null
 tar -czf "$OUT" -C "$B" .
 rm -rf "$B"
 echo "bundle: $OUT ($(du -h "$OUT" | cut -f1)), release $ASSON_RELEASE"

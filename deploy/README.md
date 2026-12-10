@@ -1,6 +1,6 @@
 # Deploy runbook
 
-Server: Oracle Always Free, Ubuntu 24.04, Hyderabad. Current host: `asson-micro` (AMD E2.1.Micro, 1 GB + 2 GB swap) at the IP in GitHub variable `DEPLOY_HOST`. Cloudflare Tunnel serves `asson.bhuwanpaneru.com` → :3000 (production) and `staging-asson.bhuwanpaneru.com` → :3001 (staging). No web ports are open; SSH (22) is key-only.
+Server: Oracle Always Free, Ubuntu 24.04, Hyderabad. Current host since 9 Dec 2026: `asson` (Ampere A1.Flex arm64, 1 OCPU / 6 GB + 2 GB swap, 50 GB boot) at **140.245.206.134**, the IP in GitHub variable `DEPLOY_HOST`. The old AMD micro `asson-micro` (140.245.230.86) is stopped (app, tunnel and cron off) and kept only until the owner deletes it. Cloudflare Tunnel serves `asson.bhuwanpaneru.com` → :3000 (production) and `staging-asson.bhuwanpaneru.com` → :3001 (staging). No web ports are open; SSH (22) is key-only.
 
 | File | What it does |
 |---|---|
@@ -84,13 +84,19 @@ sudo asson-ctl staging start
 - No automatic expiry yet: dumps are a few hundred KB, so 20 GB lasts years. Add a lifecycle rule when production data grows.
 - Restore from off-site, from the owner's Mac (OCI CLI is configured there):
 ```bash
-oci os object list -bn asson-backups --prefix asson-micro/asson_production/ --query 'data[].name'
+oci os object list -bn asson-backups --prefix asson/asson_production/ --query 'data[].name'
 oci os object get -bn asson-backups --name <name> --file latest.dump
 scp -i ~/.ssh/asson_deploy latest.dump ubuntu@HOST:/tmp/   # then pg_restore as above
 ```
-**Product photos** (uploaded in the admin) live in `/srv/asson/<env>/media` (`MEDIA_DIR` in the env file; the app refuses to start without it). The same nightly job copies each new photo file off-site once, to `<host>/media/<env>/p/…` in the bucket (`/var/backups/asson/.media-offsite-<env>` lists what was copied). Restore: download the `<host>/media/<env>/` prefix (`oci os object bulk-download -bn asson-backups --prefix asson-micro/media/production/ --download-dir restore`) and copy its `p/` folder into `/srv/asson/<env>/media/` (owner `asson`). Moving servers: copy the media folders along with the database dumps.
+**Product photos** (uploaded in the admin) live in `/srv/asson/<env>/media` (`MEDIA_DIR` in the env file; the app refuses to start without it). The same nightly job copies each new photo file off-site once, to `<host>/media/<env>/p/…` in the bucket (`/var/backups/asson/.media-offsite-<env>` lists what was copied). Restore: download the `<host>/media/<env>/` prefix (`oci os object bulk-download -bn asson-backups --prefix asson/media/production/ --download-dir restore`) and copy its `p/` folder into `/srv/asson/<env>/media/` (owner `asson`). Moving servers: copy the media folders along with the database dumps. `<host>` is the server's hostname: `asson` now, `asson-micro` for copies made before 9 Dec 2026.
 
 Restore drill done 9 Nov 2026: the staging dump downloaded from the bucket restored into a scratch DB with identical row counts (57 products, 901 variants, 161 orders, 47 users, 11 migrations).
 
-## Moving to the bigger Ampere server later
-Create it, run `server-setup.sh` + `tunnel-setup.sh` on it (`cloudflared tunnel login` again or copy `/etc/cloudflared`), restore the latest dumps and copy `/srv/asson/*/media`, update `DEPLOY_HOST`/`DEPLOY_KNOWN_HOSTS`, and run the Deploy workflow. The bundle already contains the arm64 Prisma engine.
+## Moving to another server (done 9 Dec 2026, asson-micro → asson)
+Cloudflare Tunnel means no DNS change: the tunnel follows whichever server runs `cloudflared` with `/etc/cloudflared` (tunnel id + credentials).
+1. Create the server; copy `/etc/asson` (env files and the backup link, so secrets and logins stay the same) and `/etc/cloudflared` from the old one (`sudo tar` piped over SSH, never printed).
+2. `ssh ubuntu@NEW 'sudo bash -s "<ci public key>"' < deploy/server-setup.sh` (keeps the copied env files; adds missing settings).
+3. Create the roles and empty databases with the passwords in the copied env files, restore a fresh `pg_dump -Fc` of each database, copy `/srv/asson/*/media`, copy the live release folders and run `release.sh <env> <id>` as `asson` (blue/green starts slot a). Test with `curl -H 'Host: asson.bhuwanpaneru.com' http://127.0.0.1:3000/…` on the server.
+4. Switch (about 2 minutes of downtime): stop both slots on the old server, dump again, restore with `--clean`, copy media again, compare row counts, `cloudflared service install` + start on the new server, stop and disable `cloudflared` on the old one, and move `/etc/cron.d/asson` away there so it stops backing up a stale copy.
+5. Update `DEPLOY_HOST`/`DEPLOY_KNOWN_HOSTS` in GitHub, run `asson-backup` and `asson-backup hourly` once on the new server and check `journalctl -t asson-backup`.
+`build-bundle.sh` puts the Linux x64 **and** arm64 Prisma engines and sharp (next/image) packages in every bundle, so either kind of server runs the same bundle.
