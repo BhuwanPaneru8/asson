@@ -9,7 +9,7 @@ import { purchaseRegister } from "@/lib/accounting";
 import { approveCount } from "@/lib/counts";
 import { takeOut } from "@/lib/damage";
 import { deliveriesDesk, receiveReturn, reportLost } from "@/lib/deliveries";
-import { monthBounds, onTheWay, profitAndLoss } from "@/lib/finance";
+import { monthBounds, NO_WHOLESALE, onTheWay, profitAndLoss } from "@/lib/finance";
 import { yearPack } from "@/lib/fiscal-year";
 import { closeMonth, closedBooks, monthPl, reopenMonth } from "@/lib/month-close";
 import { transitionOrder } from "@/lib/orders";
@@ -286,7 +286,7 @@ describe("profit rules", () => {
     it("a month closed before the rules keeps its saved figures, marked old", async () => {
       await order({ sold: "2026-10-05" });
       await db.monthClose.create({ data: { month: "2026-10", closedAt: new Date(), closedById: owner.id, closedByName: "Owner", snapshot: { checklist: [{ key: "costless", label: "x", count: 4 }], pl: { netSales: 5000, cogs: 2000, grossProfit: 3000, expenses: 700, netProfit: 2450, orders: 3 } } } });
-      const old = { netSales: 5000, cogs: 2000, grossProfit: 3000, deliveryIncome: 150, totalExpenses: 700, netProfit: 2450, orders: 3, unitsWithoutCost: 4 };
+      const old = { netSales: 5000, cogs: 2000, grossProfit: 3000, deliveryIncome: 150, totalExpenses: 700, netProfit: 2450, orders: 3, unitsWithoutCost: 4, wholesale: NO_WHOLESALE, totalProfit: 2450 };
       expect(await closedBooks("2026-10")).toEqual({ pl: null, shops: null, old });
       expect((await monthPl("2026-10")).old).toEqual(old);
       await db.fiscalYearClose.create({ data: { label: "2083/84", from: "2026-07-17", to: "2027-07-16", createdById: owner.id } });
