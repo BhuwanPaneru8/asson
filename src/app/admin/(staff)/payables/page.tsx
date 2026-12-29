@@ -14,10 +14,11 @@ export default async function PayablesPage() {
   const me = await requirePermission("purchasing");
   const canPay = can(me, "finance");
   const today = ktmDate();
-  const [s, suppliers, pos] = await Promise.all([
+  const [s, suppliers, pos, locations] = await Promise.all([
     payablesSummary(),
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true, paymentTermsDays: true }, orderBy: { name: "asc" } }),
     db.purchaseOrder.findMany({ where: { status: { in: ["ORDERED", "PARTIALLY_RECEIVED", "RECEIVED"] } }, orderBy: { createdAt: "desc" }, take: 200, select: { id: true, number: true, supplierId: true, items: { select: { quantityReceived: true, unitCost: true } } } }),
+    db.store.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
   ]);
   // damaged goods sent back and still waiting for the supplier's credit
   const waiting = canPay ? await db.damageEntry.findMany({ where: { kind: "TO_SUPPLIER", creditAt: null }, orderBy: { createdAt: "asc" }, take: 200, select: { id: true, supplierId: true, quantity: true, creditExpected: true, createdAt: true, variant: { select: { sku: true, product: { select: { name: true } } } } } }) : [];
@@ -35,8 +36,8 @@ export default async function PayablesPage() {
         {tile("Supplier credit", formatPrice(s.credit), "paid in advance or credit notes")}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_420px]">
+        <div className="min-w-0 space-y-4">
           <Card title="By supplier">
             {!s.suppliers.length ? <p className="p-8 text-center text-muted">Nothing owed. 🎉</p> : (
               <div className="overflow-x-auto">
@@ -75,7 +76,7 @@ export default async function PayablesPage() {
           </Card>
         </div>
         <div className="space-y-4">
-          <Card title="Record a bill"><RecordBill today={today} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name, terms: x.paymentTermsDays }))} pos={pos.map((p) => ({ id: p.id, supplierId: p.supplierId, label: `PO-${String(p.number).padStart(5, "0")}`, received: p.items.reduce((a, i) => a + i.quantityReceived * i.unitCost, 0) }))} /></Card>
+          <Card title="Record a bill"><RecordBill today={today} locations={locations} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name, terms: x.paymentTermsDays }))} pos={pos.map((p) => ({ id: p.id, supplierId: p.supplierId, label: `PO-${String(p.number).padStart(5, "0")}`, received: p.items.reduce((a, i) => a + i.quantityReceived * i.unitCost, 0) }))} /></Card>
           {canPay
             ? <Card title="Record a payment"><RecordPayment today={today} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name, terms: x.paymentTermsDays }))} bills={s.open.map((b) => ({ id: b.id, supplierId: b.supplier.id, label: `${billNo(b.number)} (${b.reference})`, outstanding: b.outstanding, due: b.dueDate.toISOString().slice(0, 10) }))} /></Card>
             : <p className="rounded-lg border border-line bg-white p-4 text-[13.5px] text-muted">Payments are recorded by the owner.</p>}

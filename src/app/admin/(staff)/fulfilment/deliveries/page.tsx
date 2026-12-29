@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { store as storeCfg } from "@/lib/config";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { deliveriesDesk, REASON_LABEL, REASONS } from "@/lib/deliveries";
 import { cn, formatOrderNumber, formatPrice } from "@/lib/utils";
 import { Card, PageHeader, Pill } from "@/components/admin/ui";
-import { ParcelActions, ParcelTable, ReceiveReturn } from "@/components/admin/delivery-forms";
+import { ParcelActions, ParcelTable, ReceiveReturn, SettleClaim } from "@/components/admin/delivery-forms";
 
 export const metadata = { title: "Deliveries" };
 
@@ -15,6 +16,7 @@ export default async function DeliveriesPage() {
   const me = await requirePermission("orders");
   const scope = await scopeFor(me);
   const [d, locations] = await Promise.all([deliveriesDesk(scope), db.store.findMany({ where: { active: true, ...storeFilter(scope) }, orderBy: [{ kind: "desc" }, { name: "asc" }], select: { id: true, name: true, kind: true } })]);
+  const canSettle = can(me, "closing");
   const reasons = REASONS.map((r) => ({ value: r, label: REASON_LABEL[r] }));
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 1000) / 10}%` : "—");
   const tiles: [string, string, boolean][] = [
@@ -32,7 +34,7 @@ export default async function DeliveriesPage() {
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[20px] font-semibold tabular-nums", warn && "text-warn")}>{v}</p></div></Card>
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_380px] [&>*]:min-w-0">
         <Card title="With couriers (oldest first)">
           {!d.parcels.length ? <p className="p-5 text-[14px] text-muted">No parcels are with couriers.</p> : (
             <ParcelTable reasons={reasons} rows={d.parcels.map((p) => ({ id: p.id, number: p.number, status: p.status, carrier: p.carrier, trackingNumber: p.trackingNumber, name: p.name, district: p.district, cod: p.cod, days: p.days, stuck: p.stuck, attempts: p.attempts, lastReason: p.lastReason ? REASON_LABEL[p.lastReason] : null }))} />
@@ -53,6 +55,19 @@ export default async function DeliveriesPage() {
               ))}</ul>
             )}
           </Card>
+          {d.owed.length > 0 && (
+            <Card title={`Claims couriers owe · ${d.owed.length}`}>
+              <ul className="divide-y divide-line text-[13.5px]">{d.owed.map((c) => (
+                <li key={c.orderId} className="px-4 py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <span><Link href={`/admin/orders/${c.orderId}`} className="font-mono hover:underline">{formatOrderNumber(c.number)}</Link> · {c.carrier}<span className="block text-[11.5px] text-muted">lost {c.days} day{c.days === 1 ? "" : "s"} ago{c.note ? ` · ${c.note}` : ""}</span></span>
+                    <span className="shrink-0 tabular-nums">{formatPrice(c.claim)}</span>
+                  </div>
+                  {canSettle && <div className="mt-1"><SettleClaim orderId={c.orderId} claim={c.claim} /></div>}
+                </li>
+              ))}</ul>
+            </Card>
+          )}
         </div>
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -68,7 +83,7 @@ export default async function DeliveriesPage() {
         </Card>
         <Card title="Why parcels came back">
           {d.reasons.length ? <ul className="divide-y divide-line text-[13.5px]">{d.reasons.map((r) => <li key={r.reason} className="flex justify-between px-4 py-2"><span>{REASON_LABEL[r.reason]}</span><span className="tabular-nums">{r.count}</span></li>)}</ul> : <p className="p-5 text-[14px] text-muted">No returns in 90 days.</p>}
-          <p className="border-t border-line px-4 py-2.5 text-[12.5px] text-muted">Courier return fees {formatPrice(d.fees)} · lost-parcel claims {formatPrice(d.claims)}</p>
+          <p className="border-t border-line px-4 py-2.5 text-[12.5px] text-muted">Courier return fees {formatPrice(d.fees)} · lost-parcel claims {formatPrice(d.claims)}, {formatPrice(d.claimsPaid)} paid</p>
         </Card>
       </div>
     </>

@@ -58,7 +58,7 @@ Credit notes carry, as the VAT Rules ask: their own number and date, supplier an
 - **Finance → Tax invoices** (`/admin/finance/invoices`): every invoice and credit note with BS/AD dates, prints and CBMS state.
 - Customer: `/orders/[id]/invoice` (A4, print or save as PDF), linked from the order page once invoiced.
 - **Sales register CSV** (Finance → Accounting export): one row per invoice (number, BS date, buyer PAN, order); returns register: one row per credit note against its invoice. **VAT returns** are computed from these documents and show the number ranges they cover.
-- Timing difference with the P&L: the P&L counts online orders by order date; invoices by delivery date. The export page shows the orders not yet invoiced.
+- The P&L counts a sale on the day it is delivered or collected, the same day its invoice is issued. Orders still on their way are in neither; the export page shows how many.
 
 ## 5. CBMS (Central Billing Monitoring System)
 

@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { ScopeError } from "@/lib/scope";
-import { DeliveryError, REASONS, receiveReturn, recordAttempt, reportLost, startReturn } from "@/lib/deliveries";
+import { DeliveryError, REASONS, receiveReturn, recordClaim, recordAttempt, reportLost, startReturn } from "@/lib/deliveries";
 
 async function run<T>(where: string, f: () => Promise<T>) {
   try { const r = await f(); refresh(); return { ok: true as const, result: r }; } catch (e) {
@@ -45,4 +45,13 @@ export async function receiveReturnAction(input: z.input<typeof receiveSchema>) 
 export async function reportLostAction(orderId: string, note: string) {
   const me = await requirePermission("orders");
   return run("reportLost", () => db.$transaction((tx) => reportLost(tx, me, { orderId: String(orderId), note: String(note ?? "").slice(0, 300) })));
+}
+
+const claimSchema = z.object({ orderId: z.string(), amount: z.number().int().min(0), reference: z.string().max(80) });
+/** What a courier paid for a lost parcel. Money coming in: for those who handle couriers' payments. */
+export async function recordClaimAction(input: z.input<typeof claimSchema>) {
+  const me = await requirePermission("closing");
+  const p = claimSchema.safeParse(input);
+  if (!p.success) return { ok: false as const, error: "Check the amount and the reference." };
+  return run("recordClaim", () => db.$transaction((tx) => recordClaim(tx, me, p.data)));
 }

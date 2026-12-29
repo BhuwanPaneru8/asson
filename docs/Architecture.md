@@ -290,7 +290,28 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 - Times are stored in UTC and displayed in `Asia/Kathmandu` (dashboard SQL uses the same zone).
 - **Storefront language** (English / नेपाली): `src/lib/i18n` holds typed dictionaries (`en.ts` is the source, `ne.ts` must match it), `getT()` for server components, `useT()` (via `I18nProvider` in the root layout) for client ones, and `rich()` for sentences with links. The choice lives in the `asson_lang` cookie (default: browser's first language, else English). Shopper-facing server actions return English and are wrapped in `localiseResult`, which maps each message onto its dictionary template. Prices stay `Rs.` with 0–9 digits in both languages; admin is English only.
 
-### 8.4 Configuration
+### 8.4 Profit rules
+
+Approved by the owner on 29 Dec 2026. `lib/finance.ts` (company), `lib/shop-pl.ts` (per location, adds up to the company to the paisa), `lib/profit-costs.ts` (costs nobody types) and `lib/vat-basis.ts` (VAT) all follow them; `tests/integration/profit-rules.test.ts` has a case for each.
+
+| Rule | How |
+|---|---|
+| **VAT isn't income** | Sales, discounts, refunds and delivery income lose their VAT from `store.vatRegisteredFrom`; `vatCollected` is a separate line. **While it is `null` (now), VAT stays in and the screens say so.** The sale's own day decides, also for its return. |
+| **Costs without VAT when it can be claimed** | A service bill's VAT is left out once registered and if the supplier has a PAN. Purchase costs are used as typed; the forms say which figure to type. |
+| **A sale counts on the day of delivery or collection** | `Order.soldAt`, set once by the trigger `order_sale_dates`; till sales at once. Undelivered orders are "on the way" (`onTheWay`). |
+| **A return counts on the day it comes in** | `Return.createdAt`, or `Order.returnedAt` (same trigger) for a whole order. Neither can move. |
+| **Part return, then the rest** | The whole return counts what tills hadn't already taken back (`remainderOf`). |
+| **Delivery charge refunded** | Reduces delivery income, on the day of the refund. |
+| **Lost stock is a cost** | `InventoryLog.lost` × `unitCost` (cost that day): count differences, transfer losses, damaged, retired, lost by a courier. Repairs and found units give it back. A unit sold and returned damaged stays in cost of goods instead. Courier claim payments (`ReturnToOrigin.claimReceived`) come off. |
+| **Courier costs** | Return fees (`courierCharge`) and short COD payments, less the part already recorded elsewhere (`CodRemittance.alreadyCounted`). |
+| **Service bills** | `SupplierBill.expenseCategory` + `storeId`: a cost in the month of the bill. Never together with a purchase order (database check). A credit note doesn't reduce it: void the bill and record it again. |
+| **A closed month is frozen** | `closeMonth` saves the whole P&L and shop split; `monthPl` and `shopPl` read it. Months closed before these rules show the saved figures, marked "old rules". A late offline till sale for a closed month counts now. |
+
+Not built yet: **store credit spent online as a payment, not a discount**. It needs the part-payment work done for gift cards on another branch.
+
+Dashboard, KPI pulse, scorecard and network reports count **orders taken** by order date (they show demand as it happens), so they don't add up to the P&L.
+
+### 8.5 Configuration
 
 | Variable | Purpose |
 |---|---|
@@ -304,7 +325,7 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 
 Business settings (free-delivery threshold, express fee, default zone rates, COD limit, return window, brand, `onlinePaymentsLive`) live in `src/lib/config.ts`. Per-district delivery prices live in the `DeliveryRate` table and are edited in the admin.
 
-### 8.5 Testing
+### 8.6 Testing
 
 | Layer | Tool | Scope | Command |
 |---|---|---|---|
@@ -313,11 +334,11 @@ Business settings (free-delivery threshold, express fee, default zone rates, COD
 | End-to-end | Playwright (local Chrome) | Production build on :3100 with a freshly seeded `asson_e2e` database | `npm run test:e2e` |
 | CI | GitHub Actions | typecheck → lint → unit → integration → build → E2E | `.github/workflows/ci.yml` |
 
-### 8.6 Notifications (outbox)
+### 8.7 Notifications (outbox)
 
 Customer SMS rows are written in the same transaction as the order event (`queueOrderNotice`), then `dispatchNotifications()` sends them after the response (`after()`) and from `/api/cron/notifications`. Claims use a conditional update so concurrent dispatchers never double-send. Provider is set by `NOTIFY_SMS_PROVIDER`; in production with none set, messages wait in the queue.
 
-### 8.7 Errors and observability
+### 8.8 Errors and observability
 
 - Server actions return `{ ok, error, fieldErrors }` for expected failures and log unexpected ones with context.
 - Route segments have `error.tsx` and `not-found.tsx`.

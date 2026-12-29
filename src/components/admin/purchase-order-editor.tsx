@@ -81,6 +81,7 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
             {hits.map((h) => <button key={h.variantId} onClick={() => addHit(h)} className="flex items-center gap-1 rounded border border-line bg-white px-2 py-1 text-[12.5px] hover:border-ink"><Plus className="h-3 w-3" />{h.name} · {h.color} {h.size}</button>)}
           </div>
         )}
+        {editable && <p className="border-b border-line px-4 py-2.5 text-[12.5px] text-muted">Unit cost: with a VAT bill, type the price <b className="font-medium text-ink">without VAT</b> (we record that VAT on the supplier&apos;s bill). Without a VAT bill, type the full price you pay.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-4 py-2">Item</th><th className="px-2 text-right">Ordered</th><th className="px-2 text-right">Unit cost (Rs)</th><th className="px-2 text-right">Landed/unit</th><th className="px-2 text-right">Received</th>{receivable && <th className="px-2 text-right">Count now: good · damaged</th>}<th /></tr></thead>

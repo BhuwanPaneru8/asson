@@ -54,7 +54,7 @@ Each SKU gets a Code 128 barcode. Print shelf or swing-tag labels from Labels.
 Inventory shows each variant's stock per location, what's reserved for orders, and what's available. **Low stock** is flagged (3 or fewer of an active product). Click through to see the full movement history of one item: who, what, when and why.
 
 ## Adjusting stock
-Only managers adjust stock (on each item's row in Inventory: the location, how many in or out, and the **reason**: Received, Count correction, Damaged or Return restock). Every adjustment is recorded with who and when. Prefer the proper flow when there is one:
+Only managers adjust stock (on each item's row in Inventory: the location, how many in or out, and the **reason**: Received, Count correction, Damaged, Return restock or Entered by mistake). Every adjustment is recorded with who and when. Units taken out as Count correction or Damaged count as **lost stock** in the profit figures; use **Entered by mistake** to undo a wrong entry. Prefer the proper flow when there is one:
 | Situation | Use |
 |---|---|
 | Goods from a supplier | Purchasing → receive (not an adjustment) |

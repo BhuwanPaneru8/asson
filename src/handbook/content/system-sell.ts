@@ -191,7 +191,7 @@ HQ sees every location's position on one page: cash in safes, in open tills, dep
     summary: "Making sure every rupee couriers collect on delivery reaches our bank.",
     audience: ["accountant", "ops-manager", "owner", "shop-manager"],
     minutes: 3,
-    version: 1,
+    version: 2,
     open: [{ label: "COD remittance", href: "/admin/cod" }],
     related: ["sys-bank-close", "sys-fulfilment"],
     body: `Most online orders in Nepal are paid cash on delivery. The courier's rider collects the money, and the courier pays it to us later in a batch (a **remittance**).
@@ -199,7 +199,8 @@ HQ sees every location's position on one page: cash in safes, in open tills, dep
 COD remittance shows, for each courier, the delivered COD orders not yet paid (**Expected**). When a remittance arrives:
 1. Open the courier, tick the orders the remittance covers (or **Select all**).
 2. Type the **Amount received** and the **Remittance reference** (bank or statement reference).
-3. **Record remittance**. If it's less than expected, the gap shows as **Short** and stays open.
+3. If it's less than expected, say how much of the gap is **already recorded**: return fees typed in when parcels came back, or a courier's bill in Payables. The rest counts as a delivery cost.
+4. **Record remittance**. The gap shows as **Short** in the history.
 
 The bank import in Finance also matches courier remittances automatically when the reference matches.
 

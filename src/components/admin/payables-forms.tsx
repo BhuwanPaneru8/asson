@@ -12,8 +12,12 @@ type PO = { id: string; supplierId: string; label: string; received: number };
 type OpenBill = { id: string; supplierId: string; label: string; outstanding: number; due: string };
 const rs = (paisa: number) => formatPrice(paisa);
 
-export function RecordBill({ suppliers, pos, today }: { suppliers: Supplier[]; pos: PO[]; today: string }) {
-  const [f, setF] = useState({ supplierId: "", reference: "", billDate: today, dueDate: "", amount: "", vatAmount: "", purchaseOrderId: "", note: "" });
+/** What a bill can be for: goods, or a service that is a cost of the bill's month. */
+type Service = "" | "RENT" | "UTILITIES" | "MARKETING" | "PACKAGING" | "DELIVERY" | "EQUIPMENT" | "FEES" | "OTHER";
+const SERVICES: [Service, string][] = [["", "Goods for sale"], ["RENT", "Rent"], ["UTILITIES", "Utilities"], ["MARKETING", "Marketing & ads"], ["PACKAGING", "Packaging"], ["DELIVERY", "Courier & delivery"], ["EQUIPMENT", "Equipment & fit-out"], ["FEES", "Bank / wallet / govt fees"], ["OTHER", "Other service"]];
+
+export function RecordBill({ suppliers, pos, locations, today }: { suppliers: Supplier[]; pos: PO[]; locations: { id: string; name: string }[]; today: string }) {
+  const [f, setF] = useState({ supplierId: "", reference: "", billDate: today, dueDate: "", amount: "", vatAmount: "", purchaseOrderId: "", note: "", expenseCategory: "" as Service, storeId: "" });
   const [pending, start] = useTransition();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const supplier = suppliers.find((s) => s.id === f.supplierId);
@@ -28,7 +32,7 @@ export function RecordBill({ suppliers, pos, today }: { suppliers: Supplier[]; p
       const r = await recordSupplierBill(f);
       if (!r.ok) return void toast.error(r.error);
       toast.success(`Bill recorded${r.creditUsed ? `; ${rs(r.creditUsed)} paid from credit` : ""}`);
-      setF({ ...f, reference: "", amount: "", vatAmount: "", purchaseOrderId: "", note: "", dueDate: "" });
+      setF({ ...f, reference: "", amount: "", vatAmount: "", purchaseOrderId: "", note: "", dueDate: "", expenseCategory: "", storeId: "" });
     });
   };
   return (
@@ -39,9 +43,14 @@ export function RecordBill({ suppliers, pos, today }: { suppliers: Supplier[]; p
       <label className={label}>Due date<input type="date" className={input} value={f.dueDate} onChange={set("dueDate")} placeholder={defaultDue} /><span className="text-[11.5px] font-normal text-muted">{defaultDue ? `Leave empty for ${defaultDue} (${supplier?.terms}-day terms)` : "Defaults to the supplier's terms"}</span></label>
       <label className={label}>Total incl. VAT (Rs.)<input className={input} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" required /></label>
       <label className={label}>of which VAT (Rs.)<input className={input} value={f.vatAmount} onChange={(e) => setF({ ...f, vatAmount: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder="0" /><span className="text-[11.5px] font-normal text-muted">13% of the goods value on a VAT bill{f.amount ? ` ≈ ${(Number(f.amount) - Number(f.amount) / 1.13).toFixed(2)}` : ""}</span></label>
-      <label className={`${label} sm:col-span-2`}>Purchase order (optional)<select className={input} value={f.purchaseOrderId} onChange={set("purchaseOrderId")} disabled={!myPos.length}><option value="">{myPos.length ? "Not linked" : "No orders from this supplier"}</option>{myPos.map((p) => <option key={p.id} value={p.id}>{p.label} · received {rs(p.received)}</option>)}</select>
+      <label className={label}>What it&apos;s for<select className={input} value={f.expenseCategory} onChange={(e) => setF({ ...f, expenseCategory: e.target.value as Service, purchaseOrderId: "" })}>{SERVICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      {f.expenseCategory
+        ? <label className={label}>Cost of<select className={input} value={f.storeId} onChange={set("storeId")}><option value="">HQ / central</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        : <span className="hidden sm:block" />}
+      {f.expenseCategory && <p className="text-[12.5px] text-muted sm:col-span-2">This bill counts as a cost in the month of its date. Don&apos;t add it under Finance → Expenses too.</p>}
+      {!f.expenseCategory && <label className={`${label} sm:col-span-2`}>Purchase order (optional)<select className={input} value={f.purchaseOrderId} onChange={set("purchaseOrderId")} disabled={!myPos.length}><option value="">{myPos.length ? "Not linked" : "No orders from this supplier"}</option>{myPos.map((p) => <option key={p.id} value={p.id}>{p.label} · received {rs(p.received)}</option>)}</select>
         {off !== 0 && Math.abs(off) > Math.max(10_000, (po?.received ?? 0) / 100) && <span className="mt-1 block text-[12.5px] font-normal text-warn">Goods on this bill ({rs(goods)}) differ from what was received ({rs(po!.received)}) by {rs(Math.abs(off))}. Check before paying.</span>}
-      </label>
+      </label>}
       <label className={`${label} sm:col-span-2`}>Note<input className={input} value={f.note} onChange={set("note")} placeholder="Optional" /></label>
       <div className="flex justify-end sm:col-span-2"><button disabled={pending} className="h-10 rounded-md bg-ink px-5 text-[14px] font-medium text-white disabled:opacity-40">{pending ? "Saving…" : "Record bill"}</button></div>
     </form>

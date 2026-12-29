@@ -9,12 +9,12 @@ import { invoicingStart } from "./invoices";
 import { bsIso, toBs } from "./nepali-calendar";
 
 // Registers for the accountant (sales, sales returns, purchases, supplier payments, expenses) and a
-// VAT summary, for any Nepal date range. Sales follow the same rules as Finance → P&L (accrual by order
-// date, cancelled orders excluded; returns on the day they come back). Since tax invoices (lib/invoices.ts) the
-// sales register lists invoices by issue date and the returns register credit notes, so the two reconcile with
-// the P&L except for timing: online orders placed but not yet delivered are in the P&L, not yet invoiced
-// (`uninvoiced` in the summary). Before the first invoice:
-//   sales register total − returns register total = P&L net sales + delivery income
+// VAT summary, for any Nepal date range. The sales register lists tax invoices by issue date and the returns
+// register credit notes. The P&L counts a sale on the day its invoice is issued and a return on the day of its
+// credit note, so:
+//   sales register total − returns register total = P&L net sales + delivery income (+ VAT collected once registered)
+// except delivery charges refunded without a credit note, and sales from before invoicing started (listed by order
+// date, as before). `uninvoiced` in the summary is what's still on its way.
 // All selling prices and delivery fees include VAT (`store.vatPercent`); VAT is split out per document.
 
 export type Period = { from: string; to: string }; // YYYY-MM-DD, both days included
@@ -79,14 +79,14 @@ export async function returnsRegister(p: Period) {
     db.creditNote.findMany({ where: { issuedAt: { gte: start, lt: end } }, orderBy: [{ issuedAt: "asc" }, { number: "asc" }], include: { invoice: { select: { number: true } }, return: { select: { refundMethod: true } } } }),
     db.return.findMany({ where: { createdAt: { gte: start, lt: end }, creditNote: null, order: { invoice: null } }, orderBy: { createdAt: "asc" }, select: { number: true, createdAt: true, refundMethod: true, refundAmount: true, reason: true, order: { select: { number: true } } } }),
     // online orders returned through the admin workflow (no store Return rows): the goods value came back
-    db.order.findMany({ where: { status: "RETURNED", updatedAt: { gte: start, lt: end }, returns: { none: {} }, invoice: null }, orderBy: { updatedAt: "asc" }, select: { number: true, updatedAt: true, paymentMethod: true, subtotal: true, discount: true, pointsDiscount: true } }),
+    db.order.findMany({ where: { returnedAt: { gte: start, lt: end }, returns: { none: {} }, invoice: null }, orderBy: { returnedAt: "asc" }, select: { number: true, returnedAt: true, paymentMethod: true, subtotal: true, discount: true, pointsDiscount: true } }),
   ]);
   return [
     ...notes.map((c) => ({ date: c.dateAd, note: c.number, invoice: c.invoice.number, refund: (c.return?.refundMethod as string | undefined) ?? "ORDER_RETURNED", reason: c.reason, amount: c.total, taxable: c.taxable, vat: c.vat })),
     ...storeReturns.map((r) => ({ date: ktmDate(r.createdAt), note: `R${r.number}`, invoice: formatOrderNumber(r.order.number), refund: r.refundMethod as string, reason: r.reason, amount: r.refundAmount, ...splitVat(r.refundAmount) })),
     ...fullReturns.map((o) => {
       const amount = o.subtotal - o.discount - o.pointsDiscount;
-      return { date: ktmDate(o.updatedAt), note: `RET-${formatOrderNumber(o.number)}`, invoice: formatOrderNumber(o.number), refund: o.paymentMethod as string, reason: "Online order returned", amount, ...splitVat(amount) };
+      return { date: ktmDate(o.returnedAt!), note: `RET-${formatOrderNumber(o.number)}`, invoice: formatOrderNumber(o.number), refund: o.paymentMethod as string, reason: "Online order returned", amount, ...splitVat(amount) };
     }),
   ].sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -96,9 +96,9 @@ export async function purchaseRegister(p: Period) {
   const bills = await db.supplierBill.findMany({
     where: { status: { not: "VOID" }, billDate: { gte: start, lt: end } },
     orderBy: [{ billDate: "asc" }, { number: "asc" }],
-    select: { number: true, billDate: true, dueDate: true, reference: true, amount: true, vatAmount: true, paid: true, status: true, supplier: { select: { name: true, pan: true } }, purchaseOrder: { select: { number: true } } },
+    select: { number: true, billDate: true, dueDate: true, expenseCategory: true, reference: true, amount: true, vatAmount: true, paid: true, status: true, supplier: { select: { name: true, pan: true } }, purchaseOrder: { select: { number: true } } },
   });
-  return bills.map((b) => ({ date: ktmDate(b.billDate), bill: billNo(b.number), supplier: b.supplier.name, pan: b.supplier.pan ?? "", invoice: b.reference, taxable: b.amount - b.vatAmount, vat: b.vatAmount, total: b.amount, paid: b.paid, due: ktmDate(b.dueDate), po: b.purchaseOrder ? `PO-${String(b.purchaseOrder.number).padStart(5, "0")}` : "" }));
+  return bills.map((b) => ({ date: ktmDate(b.billDate), bill: billNo(b.number), supplier: b.supplier.name, pan: b.supplier.pan ?? "", invoice: b.reference, taxable: b.amount - b.vatAmount, vat: b.vatAmount, total: b.amount, paid: b.paid, due: ktmDate(b.dueDate), kind: b.expenseCategory ? EXPENSE_LABEL[b.expenseCategory] : "Goods", po: b.purchaseOrder ? `PO-${String(b.purchaseOrder.number).padStart(5, "0")}` : "" }));
 }
 
 export async function paymentsRegister(p: Period) {
@@ -121,7 +121,7 @@ export async function accountingSummary(p: Period) {
   const { start, end } = periodBounds(p);
   const since = await invoicingStart();
   const [sales, returns, purchases, payments, expenses, uninvoiced] = await Promise.all([salesRegister(p), returnsRegister(p), purchaseRegister(p), paymentsRegister(p), expensesRegister(p),
-    // orders placed in the period that aren't invoiced yet (on their way): the timing difference with the P&L
+    // orders placed in the period that aren't invoiced yet (on their way): neither in the registers nor in the P&L
     since ? db.order.aggregate({ where: { createdAt: { gte: since > start ? since : start, lt: end }, status: { not: "CANCELLED" }, invoice: null, total: { gt: 0 } }, _count: { _all: true }, _sum: { total: true } }) : null]);
   const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + f(r), 0);
   const outputVat = sum(sales, (r) => r.vat) - sum(returns, (r) => r.vat);
@@ -142,7 +142,7 @@ export async function accountingSummary(p: Period) {
 export const REGISTERS = {
   sales: { label: "Sales register", load: salesRegister, header: ["Date", "Invoice", "Customer", "Buyer PAN", "Date (BS)", "Order", "Channel", "Payment", "Status", "Payment status", "Goods", "Discount", "Delivery", "Total (incl. VAT)", "Taxable value", "VAT"], row: (r: Awaited<ReturnType<typeof salesRegister>>[number]) => [r.date, r.invoice, r.customer, r.pan, r.dateBs, r.order, r.channel, r.payment, r.status, r.paid, rs(r.goods), rs(r.discount), rs(r.delivery), rs(r.total), rs(r.taxable), rs(r.vat)] },
   returns: { label: "Sales returns", load: returnsRegister, header: ["Date", "Credit note", "Original invoice", "Refund method", "Reason", "Amount (incl. VAT)", "Taxable value", "VAT"], row: (r: Awaited<ReturnType<typeof returnsRegister>>[number]) => [r.date, r.note, r.invoice, r.refund, r.reason, rs(r.amount), rs(r.taxable), rs(r.vat)] },
-  purchases: { label: "Purchase register", load: purchaseRegister, header: ["Bill date", "Bill", "Supplier", "Supplier PAN", "Supplier invoice", "Taxable value", "VAT", "Total", "Paid so far", "Due date", "Purchase order"], row: (r: Awaited<ReturnType<typeof purchaseRegister>>[number]) => [r.date, r.bill, r.supplier, r.pan, r.invoice, rs(r.taxable), rs(r.vat), rs(r.total), rs(r.paid), r.due, r.po] },
+  purchases: { label: "Purchase register", load: purchaseRegister, header: ["Bill date", "Bill", "Supplier", "Supplier PAN", "Supplier invoice", "Taxable value", "VAT", "Total", "Paid so far", "Due date", "Purchase order", "For"], row: (r: Awaited<ReturnType<typeof purchaseRegister>>[number]) => [r.date, r.bill, r.supplier, r.pan, r.invoice, rs(r.taxable), rs(r.vat), rs(r.total), rs(r.paid), r.due, r.po, r.kind] },
   payments: { label: "Supplier payments", load: paymentsRegister, header: ["Date", "Payment", "Supplier", "Supplier PAN", "Method", "Reference", "Amount", "Against bills", "Kept as credit"], row: (r: Awaited<ReturnType<typeof paymentsRegister>>[number]) => [r.date, r.payment, r.supplier, r.pan, r.method, r.reference, rs(r.amount), r.bills, rs(r.credit)] },
   expenses: { label: "Expenses", load: expensesRegister, header: ["Date", "Category", "Description", "Paid via", "Amount"], row: (r: Awaited<ReturnType<typeof expensesRegister>>[number]) => [r.date, r.category, r.description, r.paidVia, rs(r.amount)] },
 } as const;

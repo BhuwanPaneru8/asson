@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { netPrice } from "./vat-basis";
 import { db } from "./db";
 import { provinceOf } from "./config";
 import { ktmDate } from "./pos";
@@ -70,7 +71,7 @@ export async function networkReport(opts: { days: number; scope: Scope; group: G
   const rows: NetworkRow[] = [...groups.values()].map(({ cost, ...g }) => ({
     ...g,
     growth: g.previous ? Math.round(((g.revenue - g.previous) / g.previous) * 1000) / 10 : null,
-    margin: g.revenue ? Math.round(((g.revenue - cost) / g.revenue) * 1000) / 10 : null,
+    margin: g.revenue ? Math.round(((netPrice(g.revenue) - cost) / netPrice(g.revenue)) * 1000) / 10 : null,
     coverDays: g.units ? Math.round(g.stockUnits / (g.units / opts.days)) : null,
     sellThrough: g.units + g.stockUnits ? Math.round((g.units / (g.units + g.stockUnits)) * 1000) / 10 : null,
   })).sort((a, b) => b.revenue - a.revenue);
@@ -78,7 +79,7 @@ export async function networkReport(opts: { days: number; scope: Scope; group: G
   const cost = [...sales.values()].filter((s) => locations.some((l) => l.id === s.storeId)).reduce((t, s) => t + s.cost, 0);
   return {
     rows,
-    total: { ...total, growth: total.previous ? Math.round(((total.revenue - total.previous) / total.previous) * 1000) / 10 : null, margin: total.revenue ? Math.round(((total.revenue - cost) / total.revenue) * 1000) / 10 : null, locations: locations.length },
+    total: { ...total, growth: total.previous ? Math.round(((total.revenue - total.previous) / total.previous) * 1000) / 10 : null, margin: total.revenue ? Math.round(((netPrice(total.revenue) - cost) / netPrice(total.revenue)) * 1000) / 10 : null, locations: locations.length },
   };
 }
 

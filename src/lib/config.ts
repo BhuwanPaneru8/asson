@@ -16,6 +16,13 @@ export const store = {
   vatNumber: "999999999",
   /** Registered business name for tax invoices (as on the PAN certificate); empty = `name`. */
   legalName: "Asson Pvt. Ltd. (sample details)",
+  /**
+   * The day the business became VAT-registered ("YYYY-MM-DD"), from its VAT certificate. null = not confirmed yet.
+   * While null, profit figures keep the VAT inside prices and say so. Once set, sales from that day on are shown
+   * without VAT, and VAT on service bills from PAN-registered suppliers is no longer a cost. Set it only when the
+   * accountant confirms the date, together with the real `vatNumber`. Closed months don't change.
+   */
+  vatRegisteredFrom: null as string | null,
   /** Tax invoices (docs/Tax-Invoices.md). Rules to be confirmed by the accountant before switching anything on. */
   invoices: {
     /** Abbreviated tax invoices at the till need the tax officer's permission (VAT Rules r.18): off until granted. */

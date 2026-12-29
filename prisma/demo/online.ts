@@ -195,11 +195,12 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
       // back where the units came from, or at the pickup shop if they had been moved there; a parcel back
       // from the courier goes on sale where it arrived (the warehouse) unless it was damaged
       for (const a of alloc) {
-        if (outcome === "lost") continue; // nothing comes back: the claim covers it
+        const unitCost = c.products.flatMap((p) => p.variants).find((v) => v.id === a.variantId)?.costPrice ?? null;
+        if (outcome === "lost") { c.ledger.add(a.storeId, a.variantId, 0, "COURIER_LOST", cancelled, { orderId: id, actorId: staff.desk.id, lost: a.quantity, unitCost, note: `${c.ref(number)} lost by the courier ×${a.quantity}` }); continue; }
         if (outcome === "rto") {
           if (damagedBack) {
-            c.ledger.add(wh.id, a.variantId, 0, "DAMAGED", cancelled, { orderId: id, actorId: staff.desk.id, note: `${c.ref(number)} came back damaged ×${a.quantity}, quarantined` });
-            c.rows.damage.push({ storeId: wh.id, variantId: a.variantId, kind: "IN", quantity: a.quantity, unitCost: c.products.flatMap((p) => p.variants).find((v) => v.id === a.variantId)?.costPrice ?? null, source: `Parcel back ${c.ref(number)}`, note: "Box crushed, shirt torn at the seam", createdById: staff.desk.id, createdAt: cancelled });
+            c.ledger.add(wh.id, a.variantId, 0, "DAMAGED", cancelled, { orderId: id, actorId: staff.desk.id, note: `${c.ref(number)} came back damaged ×${a.quantity}, quarantined`, lost: a.quantity, unitCost });
+            c.rows.damage.push({ storeId: wh.id, variantId: a.variantId, kind: "IN", quantity: a.quantity, unitCost, source: `Parcel back ${c.ref(number)}`, note: "Box crushed, shirt torn at the seam", createdById: staff.desk.id, createdAt: cancelled });
           } else c.ledger.add(wh.id, a.variantId, a.quantity, "CANCEL_RESTOCK", cancelled, { orderId: id, actorId: staff.desk.id });
         } else c.ledger.add(pickup && picked && picked <= cancelled ? pickup.id : a.storeId, a.variantId, a.quantity, "CANCEL_RESTOCK", cancelled, { orderId: id, actorId: pickup ? c.people.manager.id : confirmer.id });
       }
@@ -255,7 +256,7 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
       carrier: shipped ? carrier : null, trackingNumber: shipped ? tracking : null, callOutcome, callAttempts, pickupStoreId: pickup?.id ?? null,
       shiftId, cashierId,
       customerNote: chance(0.06) ? pick(["Please call before coming", "Gift wrap if possible", "Leave with the guard if I'm out", "Deliver after 5 pm"]) : null,
-      createdAt: t, updatedAt: done[done.length - 1].t,
+      createdAt: t, updatedAt: done[done.length - 1].t, soldAt: delivered ?? null, returnedAt: returned ?? null,
     });
   };
 }
@@ -296,7 +297,7 @@ function exchange(c: Ctx, d: { id: string; number: number; cust: Customer; price
   const done = path.filter(([, t]) => t <= NOW);
   for (const [s, t, m] of done) c.event(repId, s, m, s === "CONFIRMED" ? "nisha.lama@asson.test" : d.packer.email, t);
   const status = done[done.length - 1][0];
-  c.rows.orders.push({ id: repId, number: repNo, userId: d.cust.id, email: d.cust.email, phone: d.cust.phone, status, paymentStatus: "PAID", paymentMethod: "ONLINE", paymentRef: `exchange of ${c.ref(d.number)}`, subtotal: line.unitPrice, discount: line.unitPrice, shippingFee: 0, total: 0, shippingMethod: "standard", shippingAddress: d.address as object, carrier: done.length > 2 ? d.carrier : null, trackingNumber: done.length > 2 ? `EX${int(100000, 999999)}` : null, customerNote: `Exchange for ${c.ref(d.number)}: collect the old item at the door`, createdAt: d.t, updatedAt: done[done.length - 1][1] });
+  c.rows.orders.push({ id: repId, number: repNo, userId: d.cust.id, email: d.cust.email, phone: d.cust.phone, status, paymentStatus: "PAID", paymentMethod: "ONLINE", paymentRef: `exchange of ${c.ref(d.number)}`, subtotal: line.unitPrice, discount: line.unitPrice, shippingFee: 0, total: 0, shippingMethod: "standard", shippingAddress: d.address as object, carrier: done.length > 2 ? d.carrier : null, trackingNumber: done.length > 2 ? `EX${int(100000, 999999)}` : null, customerNote: `Exchange for ${c.ref(d.number)}: collect the old item at the door`, createdAt: d.t, soldAt: status === "DELIVERED" ? tDel : null, updatedAt: done[done.length - 1][1] });
   const back = new Date(tDel.getTime() + DAY);
   const doneEx = back <= NOW;
   const exId = newId("ex");

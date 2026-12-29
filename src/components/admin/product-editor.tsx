@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, Wand2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
+import { netPrice, vatApplies } from "@/lib/vat-basis";
 import { saveProduct, type ProductInput } from "@/actions/admin/catalog";
 import { formatPrice, slugify } from "@/lib/utils";
 import { Card } from "./ui";
@@ -157,7 +158,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
             </div>
             <div className="max-h-[480px] overflow-auto">
               <table className="w-full text-[13.5px]">
-                <thead className="sticky top-0 bg-white shadow-[0_1px_0_var(--color-line)]"><tr className="text-left text-[12px] uppercase tracking-wider text-muted"><th className="px-4 py-2">Colour</th><th className="px-2 py-2">Size</th><th className="px-2 py-2">SKU</th><th className="px-2 py-2">Stock</th>{showCost && <th className="px-2 py-2">Cost (Rs)</th>}<th /></tr></thead>
+                <thead className="sticky top-0 bg-white shadow-[0_1px_0_var(--color-line)]"><tr className="text-left text-[12px] uppercase tracking-wider text-muted"><th className="px-4 py-2">Colour</th><th className="px-2 py-2">Size</th><th className="px-2 py-2">SKU</th><th className="px-2 py-2">Stock</th>{showCost && <th className="px-2 py-2" title="Without VAT when the supplier gives a VAT bill">Cost (Rs)</th>}<th /></tr></thead>
                 <tbody className="divide-y divide-line">
                   {variants.map((v, i) => (
                     <tr key={v.id ?? `${v.color}-${v.size}-${i}`}>
@@ -195,7 +196,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
               <div><label className={label}>Selling price (Rs)<input disabled={!canPrice} className={input} inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></label>{err("price")}</div>
               <div><label className={label}>MRP (Rs, optional)<input disabled={!canPrice} className={input} inputMode="decimal" value={f.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} /></label>{err("compareAtPrice")}</div>
               {Number(f.compareAtPrice) > Number(f.price) && Number(f.price) > 0 && <p className="col-span-2 text-[12.5px] text-success">Shows as {Math.round((1 - Number(f.price) / Number(f.compareAtPrice)) * 100)}% off</p>}
-              {showCost && (() => { const costs = variants.map((v) => v.costPrice).filter((c): c is number => c != null); if (!costs.length || !Number(f.price)) return null; const avg = costs.reduce((a, b) => a + b, 0) / costs.length; const m = Math.round((1 - avg / (Number(f.price) * 100)) * 1000) / 10; return <p className={`col-span-2 text-[12.5px] ${m < 35 ? "text-warn" : "text-muted"}`}>Avg cost {formatPrice(Math.round(avg))} · gross margin {m}%</p>; })()}
+              {showCost && (() => { const costs = variants.map((v) => v.costPrice).filter((c): c is number => c != null); if (!costs.length || !Number(f.price)) return null; const avg = costs.reduce((a, b) => a + b, 0) / costs.length; const m = Math.round((1 - avg / netPrice(Math.round(Number(f.price) * 100))) * 1000) / 10; return <p className={`col-span-2 text-[12.5px] ${m < 35 ? "text-warn" : "text-muted"}`}>Avg cost {formatPrice(Math.round(avg))} · gross margin {m}%{vatApplies() ? " after VAT" : ""}</p>; })()}
             </div>
           </Card>
           <Card title="Organisation">

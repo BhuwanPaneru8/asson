@@ -161,7 +161,7 @@ export async function writeStatement(db: PrismaClient, c: Ctx) {
 export async function writeCounts(db: PrismaClient, c: Ctx) {
   const pkr = c.shops.PKR, ltp = c.shops.LTP;
   const cat = await db.category.findUnique({ where: { slug: "men-t-shirts" } });
-  const lines = await db.storeStock.findMany({ where: { storeId: pkr.id, variant: { product: { categoryId: cat?.id } } }, select: { variantId: true, quantity: true }, take: 40 });
+  const lines = await db.storeStock.findMany({ where: { storeId: pkr.id, variant: { product: { categoryId: cat?.id } } }, select: { variantId: true, quantity: true, variant: { select: { costPrice: true } } }, take: 40 });
   const t = at(addDays(TODAY, -12), 18, 30);
   const approver = c.people.manager, counter = c.people.sujan;
   const diffs = lines.map((l, i) => ({ ...l, counted: i % 13 === 4 && l.quantity > 0 ? l.quantity - 1 : i === 7 ? l.quantity + 1 : l.quantity }));
@@ -169,7 +169,7 @@ export async function writeCounts(db: PrismaClient, c: Ctx) {
   for (const d of diffs.filter((x) => x.counted !== x.quantity)) {
     const delta = d.counted - d.quantity;
     await db.storeStock.update({ where: { storeId_variantId: { storeId: pkr.id, variantId: d.variantId } }, data: { quantity: { increment: delta } } });
-    await db.inventoryLog.create({ data: { variantId: d.variantId, storeId: pkr.id, delta, reason: "COUNT", note: `Count SC-61: counted ${d.counted}, system ${d.quantity}`, actorId: approver.id, createdAt: new Date(t.getTime() + 14 * 3_600_000) } });
+    await db.inventoryLog.create({ data: { variantId: d.variantId, storeId: pkr.id, delta, lost: -delta, unitCost: d.variant.costPrice, reason: "COUNT", note: `Count SC-61: counted ${d.counted}, system ${d.quantity}`, actorId: approver.id, createdAt: new Date(t.getTime() + 14 * 3_600_000) } });
   }
   // one waiting for a manager to approve at Labim
   const cat2 = await db.category.findUnique({ where: { slug: "women-tops" } });

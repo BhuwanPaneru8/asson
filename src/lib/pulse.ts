@@ -2,11 +2,13 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
 import { ktmDate } from "./pos";
+import { netPrice } from "./vat-basis";
 import { change, monthEnd, unusual, type Verdict } from "./kpi-core";
 
 // KPI pulse: the business's vital signs, each read against its own usual level (maths in kpi-core.ts). Days are
-// Nepal calendar days. "Yesterday" is the last full day; today is still running. Revenue is what customers paid
-// for orders that weren't cancelled (online and till, VAT included); margin needs the cost on each order line.
+// Nepal calendar days. "Yesterday" is the last full day; today is still running. Money is the value
+// of orders taken that day and not cancelled (online and till, without VAT once registered): it shows demand as it
+// happens. The P&L counts an online order only when it's delivered. Margin needs the cost on each order line.
 
 const DAY = 86_400_000, BACK = 63; // nine weeks: eight of history for every weekday, plus this one
 
@@ -38,7 +40,10 @@ async function daily(from: string) {
     db.funnelStat.findMany({ where: { day: { gte: from } } }),
   ]);
   const by = new Map<string, DayRow>();
-  for (const r of sales) by.set(r.day, { ...r, revenue: Number(r.revenue), cost: Number(r.cost), costed: Number(r.costed), views: 0, adds: 0 });
+  for (const r of sales) {
+    const net = (n: number) => netPrice(n, new Date(`${r.day}T12:00:00+05:45`));
+    by.set(r.day, { ...r, revenue: net(Number(r.revenue)), cost: Number(r.cost), costed: net(Number(r.costed)), views: 0, adds: 0 });
+  }
   for (const f of funnel) {
     const r = by.get(f.day) ?? { day: f.day, orders: 0, revenue: 0, units: 0, cost: 0, costed: 0, online: 0, newCustomers: 0, cancelled: 0, returns: 0, views: 0, adds: 0 };
     if (f.step === "view") r.views = f.count;
@@ -65,8 +70,8 @@ async function compute(today: string) {
   const ratio = (num: (r: DayRow) => number, den: (r: DayRow) => number) => (r: DayRow | undefined) => (r && den(r) ? num(r) / den(r) : null);
 
   const defs: Omit<Kpi, "yesterday" | "verdict" | "last7" | "prev7" | "change" | "spark">[] = [
-    { key: "revenue", label: "Sales", format: "money", goodWhen: "high" },
-    { key: "orders", label: "Orders", format: "count", goodWhen: "high" },
+    { key: "revenue", label: "Orders taken", format: "money", goodWhen: "high" },
+    { key: "orders", label: "Number of orders", format: "count", goodWhen: "high" },
     { key: "aov", label: "Average order", format: "money", goodWhen: "high" },
     { key: "units", label: "Units sold", format: "count", goodWhen: "high" },
     { key: "newCustomers", label: "New customers", format: "count", goodWhen: "high" },

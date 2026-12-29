@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 test("the owner adds monthly rent for a shop and sees it in profit by shop, adding up to the company P&L", async ({ page }, info) => {
   const tag = `${Date.now() % 100000}-${info.retry}`;
   const digits = (t: string) => t.replace(/[^\d]/g, "");
-  const rentAtFlagship = async () => Number(digits((await page.getByRole("row", { name: /Asson Flagship/ }).locator("td").nth(4).innerText()).split("\n")[0]) || 0);
+  const rentAtFlagship = async () => Number(digits((await page.getByRole("row", { name: /Asson Flagship/ }).locator("td").nth(5).innerText()).split("\n")[0]) || 0);
   await signIn(page, "owner", "/admin/finance/shops");
   const before = await rentAtFlagship();
   await page.goto("/admin/finance");
@@ -21,7 +21,7 @@ test("the owner adds monthly rent for a shop and sees it in profit by shop, addi
   expect(await rentAtFlagship()).toBe(before + 45_000); // shown in rupees
   await expect(page.getByRole("row", { name: /^Company/ })).toBeVisible();
   // the company line here equals the Finance page's net profit (same figure, digit for digit)
-  const company = digits((await page.getByRole("row", { name: /^Company/ }).locator("td").nth(4).innerText()).split("\n")[0]);
+  const company = digits((await page.getByRole("row", { name: /^Company/ }).locator("td").nth(5).innerText()).split("\n")[0]);
   await page.getByRole("link", { name: "Company P&L" }).click();
   const net = page.locator("div.flex.justify-between", { hasText: /^Net profit/ });
   expect(digits(await net.innerText())).toBe(company);

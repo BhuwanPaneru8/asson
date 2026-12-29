@@ -64,7 +64,7 @@ Shows everything about one order: items, customer, address, delivery (Standard o
     summary: "How the warehouse turns confirmed orders into parcels, hands them to couriers and handles what comes back.",
     audience: ["warehouse", "ops-manager", "owner"],
     minutes: 7,
-    version: 1,
+    version: 2,
     open: [{ label: "Fulfilment", href: "/admin/fulfilment" }, { label: "Deliveries", href: "/admin/fulfilment/deliveries" }, { label: "Exchanges", href: "/admin/fulfilment/exchanges" }],
     related: ["sop-pick-pack", "sop-courier-handover", "sop-failed-deliveries", "sys-bins-picking"],
     body: `## Waves: picking many orders in one walk
@@ -82,6 +82,7 @@ When a rider comes, open that courier's manifest and scan each parcel's slip and
 - **With couriers (oldest first)**: parcels in transit, so stuck ones get chased.
 - **Failed attempts**: record each attempt the courier reports; the customer gets an SMS.
 - **Coming back** (RTO): refused or undeliverable parcels. **Receive a returned parcel** at whichever location it arrives; good items go back to stock, damaged ones to the damaged register, lost parcels are claimed from the courier.
+- **Claims couriers owe**: when a courier pays for a lost parcel, record the amount and reference (0 and the reason if they refuse). Until then the parcel's goods count as a loss. Only people who handle couriers' payments can record it.
 - **Why parcels came back** and **Districts returning the most**: the return rate by courier and district, which also feeds the COD risk rating.
 
 ## Exchanges

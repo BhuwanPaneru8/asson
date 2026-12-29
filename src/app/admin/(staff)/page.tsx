@@ -60,8 +60,8 @@ export default async function Dashboard() {
   const topImgs = await db.productImage.findMany({ where: { productId: { in: top.map((t) => t.productId) }, position: 0 }, select: { productId: true, url: true } });
 
   const kpis = [
-    { label: "Revenue · 30 days", value: formatPrice(rev), d: delta(rev, prevRev) },
-    { label: "Orders · 30 days", value: cur._count._all.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */), d: delta(cur._count._all, prev._count._all) },
+    { label: "Orders taken · 30 days", value: formatPrice(rev), d: delta(rev, prevRev) },
+    { label: "Number of orders · 30 days", value: cur._count._all.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */), d: delta(cur._count._all, prev._count._all) },
     { label: "Avg. order value", value: formatPrice(aov), d: delta(aov, prevAov) },
     { label: "Today", value: formatPrice(todayAgg._sum.total ?? 0), sub: `${todayAgg._count._all} orders` },
   ];
@@ -97,8 +97,8 @@ export default async function Dashboard() {
       {pl && stock && (
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            ["Gross profit · 30 days", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin on net sales`],
-            ["Net profit · 30 days", formatPrice(pl.netProfit), `after ${formatPrice(pl.totalExpenses)} expenses`],
+            ["Gross profit · 30 days", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin on delivered sales`],
+            ["Net profit · 30 days", formatPrice(pl.netProfit), `after ${formatPrice(pl.totalExpenses + pl.stockLosses)} expenses and lost stock`],
             ["Stock value at cost", formatPrice(stock.atCost), `${stock.units.toLocaleString("en-IN")} units on hand`],
             ["Returns & refunds · 30 days", formatPrice(pl.refunds), pl.unitsWithoutCost ? `${pl.unitsWithoutCost} units sold without cost` : "all sales costed"],
           ].map(([l, v, sub]) => (
@@ -121,7 +121,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card title="Daily revenue · last 30 days" className="xl:col-span-2">
+        <Card title="Orders taken per day · last 30 days" className="xl:col-span-2">
           <RevenueChart data={daily.map((d) => ({ day: new Date(d.day).toISOString(), revenue: Number(d.revenue), orders: Number(d.orders) }))} />
         </Card>
         <Card title="Top sellers · 30 days">

@@ -4,7 +4,7 @@ import { Fragment, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import type { DeliveryFailReason } from "@prisma/client";
-import { receiveReturnAction, recordAttemptAction, reportLostAction, startReturnAction } from "@/actions/admin/deliveries";
+import { receiveReturnAction, recordAttemptAction, recordClaimAction, reportLostAction, startReturnAction } from "@/actions/admin/deliveries";
 import { cn, formatOrderNumber, formatPrice } from "@/lib/utils";
 
 const input = "h-10 rounded-md border border-line bg-white px-2.5 text-[14px] outline-none focus:border-ink placeholder:font-sans";
@@ -92,5 +92,26 @@ export function ReceiveReturn({ locations, defaultStoreId }: { locations: { id: 
       <button className={btn} disabled={pending || !f.order.trim()}>{pending ? "Receiving…" : "Receive parcel"}</button>
       {last && <p role="status" className={cn("rounded-md px-3 py-2 text-[13.5px]", last.ok ? "bg-success/10 text-success" : "bg-danger/10 text-danger")}>{last.text}</p>}
     </form>
+  );
+}
+
+/** Settle a lost parcel's claim: what the courier paid, or 0 and why they refused. */
+export function SettleClaim({ orderId, claim }: { orderId: string; claim: number }) {
+  const [amount, setAmount] = useState(String(claim / 100));
+  const [reference, setReference] = useState("");
+  const [pending, start] = useTransition();
+  const paisa = Math.round(Number(amount || 0) * 100);
+  return (
+    <details className="print:hidden">
+      <summary className="cursor-pointer list-none text-[12.5px] text-muted underline underline-offset-4 hover:text-ink">Record what they paid</summary>
+      <form className="mt-2 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (amount === "") return; start(async () => {
+        const r = await recordClaimAction({ orderId, amount: paisa, reference });
+        if (r.ok) toast.success(paisa ? "Claim payment recorded" : "Claim closed as refused"); else toast.error(r.error);
+      }); }}>
+        <input className={input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} aria-label="Amount the courier paid" placeholder="Rs (0 if refused)" required />
+        <input className={input} value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Claim reference" placeholder={paisa ? "Bank or statement reference" : "Why they refused"} required />
+        <button className={btn} disabled={pending || amount === "" || reference.trim().length < 3}>{pending ? "Saving…" : "Save"}</button>
+      </form>
+    </details>
   );
 }

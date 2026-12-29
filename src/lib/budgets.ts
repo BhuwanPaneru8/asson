@@ -7,7 +7,7 @@ import { ktmDate } from "./pos";
 import { netSalesAt, shopPl, type PlRow } from "./shop-pl";
 import { formatPrice } from "./utils";
 
-// Budgets per location: a monthly sales target (same basis as the P&L: net sales incl. VAT), an optional
+// Budgets per location: a monthly sales target (same basis as the P&L: net sales, without VAT once registered), an optional
 // gross-margin target and a cost budget. The owner sets them for all shops at once (seeded from the same
 // month last year or last month, plus an uplift). The report compares the month's actuals (lib/shop-pl.ts)
 // with the plan and, for the month in progress, the pace: where a shop should be by now and where it's heading.

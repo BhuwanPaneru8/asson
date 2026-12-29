@@ -198,7 +198,7 @@ export async function adjustStock(variantId: string, delta: number, reason: stri
       const at = await activeLocation(tx, storeId);
       await requireStoreAccess(staff, at.id, tx); // only at a location this person works at
       // never let a location go negative, even under concurrent sales
-      await moveStockOrThrow(tx, { variantId, storeId: at.id, delta, reason: reason as StockReason, note, actorId: staff.id }, `Stock can't go below zero: ${at.name} doesn't have that many.`);
+      await moveStockOrThrow(tx, { variantId, storeId: at.id, delta, ...(reason === "MANUAL_ADJUST" || reason === "DAMAGED" ? { lost: -delta } : {}), reason: reason as StockReason, note, actorId: staff.id }, `Stock can't go below zero: ${at.name} doesn't have that many.`);
       const v = await tx.variant.findUniqueOrThrow({ where: { id: variantId }, select: { sku: true, color: true, size: true, stock: true, productId: true, product: { select: { name: true } }, storeStock: { where: { storeId: at.id }, select: { quantity: true } } } });
       const here = v.storeStock[0]?.quantity ?? 0;
       await audit(tx, staff, { action: "stock.adjust", entity: ["Product", v.productId], summary: `${v.product.name} ${v.color} ${v.size} (${v.sku}) at ${at.name}: ${delta > 0 ? "+" : ""}${delta} ${reason.toLowerCase().replace("_", " ")}${note ? ` — ${note.slice(0, 80)}` : ""} → ${here} there, ${v.stock} in stock`, changes: { sku: v.sku, storeId: at.id, delta, reason, stockAfter: v.stock, locationAfter: here } });

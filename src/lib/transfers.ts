@@ -84,7 +84,7 @@ export async function receiveTransfer(tx: Tx, actor: NonNullable<AuditActor>, id
     if (got > 0) await moveStock(tx, { variantId: i.variantId, storeId: t.toId, delta: got, reason: "TRANSFER_IN", note: `${transferNo(t.number)} from ${t.from.name}`, actorId: actor.id });
     if (got < i.quantity) {
       // the units already left the source when sent; this records why they never arrived
-      await moveStock(tx, { variantId: i.variantId, storeId: t.toId, delta: 0, reason: "TRANSFER_LOSS", note: `${transferNo(t.number)}: ${i.quantity - got} of ${i.quantity} missing on arrival`, actorId: actor.id });
+      await moveStock(tx, { variantId: i.variantId, storeId: t.toId, delta: 0, lost: i.quantity - got, reason: "TRANSFER_LOSS", note: `${transferNo(t.number)}: ${i.quantity - got} of ${i.quantity} missing on arrival`, actorId: actor.id });
       short.push(`${i.variant.sku} −${i.quantity - got}`);
     }
   }

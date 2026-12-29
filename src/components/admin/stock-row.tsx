@@ -17,11 +17,12 @@ export function StockRow({ v, canAdjust, locations, adjustAt, columns }: { v: V;
   const [reason, setReason] = useState("RECEIVED");
   const [at, setAt] = useState(adjustAt);
   const [pending, start] = useTransition();
+  // removing stock is a loss in the P&L (missing or damaged), except when it only undoes a wrong entry
   const apply = (sign: 1 | -1) => {
     const n = Number(qty);
     if (!Number.isInteger(n) || n <= 0) return toast.error("Enter a quantity");
     start(async () => {
-      const r = await adjustStock(v.id, sign * n, sign > 0 ? reason : reason === "RECEIVED" ? "MANUAL_ADJUST" : reason, undefined, at);
+      const r = await adjustStock(v.id, sign * n, reason === "MISTAKE" ? "RECEIVED" : sign < 0 && reason === "RECEIVED" ? "MANUAL_ADJUST" : reason, reason === "MISTAKE" ? "Entered by mistake" : undefined, at);
       const where = locations.find((l) => l.id === at)?.name;
       if (r.ok) { toast.success(`${v.sku}: ${r.here} at ${where}, ${r.stock} in total`); setQty(""); } else toast.error(r.error);
     });
@@ -43,7 +44,7 @@ export function StockRow({ v, canAdjust, locations, adjustAt, columns }: { v: V;
           )}
           <input value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Qty" aria-label={`Quantity for ${v.sku}`} className="h-8 w-16 rounded border border-line px-2 text-[13px]" />
           <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" className="h-8 rounded border border-line px-1 text-[12.5px]">
-            <option value="RECEIVED">Received</option><option value="MANUAL_ADJUST">Count correction</option><option value="DAMAGED">Damaged</option><option value="RETURN_RESTOCK">Return restock</option>
+            <option value="RECEIVED">Received</option><option value="MANUAL_ADJUST">Count correction</option><option value="DAMAGED">Damaged</option><option value="RETURN_RESTOCK">Return restock</option><option value="MISTAKE">Entered by mistake</option>
           </select>
           <button disabled={pending} onClick={() => apply(1)} className="h-8 rounded border border-line px-2.5 text-[13px] hover:border-ink" aria-label="Add stock">+ Add</button>
           <button disabled={pending} onClick={() => apply(-1)} className="h-8 rounded border border-line px-2.5 text-[13px] hover:border-ink" aria-label="Remove stock">− Remove</button>

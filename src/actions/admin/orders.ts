@@ -148,6 +148,8 @@ const remitSchema = z.object({
   carrier: z.string().trim().min(2).max(60),
   reference: z.string().trim().min(2, "Enter the bank / statement reference").max(80),
   received: z.number().int().min(0),
+  // the part of a short payment that is already a cost elsewhere, so it isn't counted twice
+  alreadyCounted: z.number().int().min(0).default(0),
   orderIds: z.array(z.string()).min(1).max(1000),
   note: z.string().trim().max(300).optional(),
 });
@@ -163,7 +165,9 @@ export async function recordCodRemittance(input: z.input<typeof remitSchema>): P
       const orders = await tx.order.findMany({ where: { id: { in: d.orderIds }, paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, select: { id: true, total: true } });
       if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders are not delivered COD orders awaiting remittance (or were already remitted). Refresh and try again.");
       const expected = orders.reduce((s, o) => s + o.total, 0);
-      const rem = await tx.codRemittance.create({ data: { carrier: d.carrier, reference: d.reference, expected, received: d.received, note: d.note || null, createdById: staff.id } });
+      const short = Math.max(0, expected - d.received);
+      if (d.alreadyCounted > short) throw new TransitionError(short ? `They paid ${formatPrice(short)} short, so no more than that can already be recorded.` : "They didn't pay short, so leave the fees already recorded empty.");
+      const rem = await tx.codRemittance.create({ data: { carrier: d.carrier, reference: d.reference, expected, received: d.received, alreadyCounted: d.alreadyCounted, note: d.note || null, createdById: staff.id } });
       const res = await tx.order.updateMany({ where: { id: { in: d.orderIds }, codRemittanceId: null }, data: { codRemittanceId: rem.id } });
       if (res.count !== d.orderIds.length) throw new TransitionError("Another remittance just claimed some of these orders.");
       await tx.orderEvent.createMany({ data: orders.map((o) => ({ orderId: o.id, actor: staff.email, message: `COD remitted by ${d.carrier} (ref ${d.reference})` })) });

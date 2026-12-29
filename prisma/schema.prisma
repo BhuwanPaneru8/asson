@@ -418,6 +418,10 @@ model InventoryLog {
   /// location whose stock changed (null on rows from before locations existed)
   storeId   String?
   store     Store?   @relation(fields: [storeId], references: [id])
+  /// units lost by this move (missing, damaged, lost by a courier); negative when found or repaired. Null: not a
+  /// loss (a sale, a transfer…). `unitCost` is what one of them cost then. Profit counts lost × unitCost.
+  lost      Int?
+  unitCost  Int?
   createdAt DateTime @default(now())
 
   @@index([variantId, createdAt])
@@ -511,6 +515,10 @@ model Order {
   /// referral: the customer whose code gave this first order its discount, and when they were rewarded
   referrerId           String?
   referralRewardedAt   DateTime?
+  /// when the sale counts: a till sale at once, an online order when delivered or collected. When a whole return
+  /// was received. Set once by a database trigger (order_sale_dates) and never moved: profit is dated by these.
+  soldAt               DateTime?
+  returnedAt           DateTime?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
@@ -544,6 +552,8 @@ model Order {
   @@index([pickupStoreId, status])
   @@index([takenAtStoreId, createdAt])
   @@index([referrerId])
+  @@index([soldAt])
+  @@index([returnedAt])
 }
 
 /// A physical shop. One today (flagship); more later.
@@ -606,6 +616,7 @@ model Store {
   rosterWeeks      RosterWeek[]
   absences         Absence[]
   damage           DamageEntry[]
+  serviceBills     SupplierBill[]
   /// fewest people the roster should have on each open day
   minStaff         Int               @default(2)
 
@@ -981,16 +992,18 @@ model Notification {
 
 /// A payout from a courier for COD it collected on our behalf.
 model CodRemittance {
-  id            String         @id @default(cuid())
-  carrier       String
-  reference     String // bank transfer / statement ref
-  expected      Int // sum of COD totals of the linked orders
-  received      Int // what actually arrived
-  note          String?
-  createdById   String
-  createdAt     DateTime       @default(now())
-  orders        Order[]
-  statementLine StatementLine?
+  id             String         @id @default(cuid())
+  carrier        String
+  reference      String // bank transfer / statement ref
+  expected       Int // sum of COD totals of the linked orders
+  received       Int // what actually arrived
+  /// how much of a short payment is already a cost elsewhere (return fees entered with the parcels, a courier bill)
+  alreadyCounted Int            @default(0)
+  note           String?
+  createdById    String
+  createdAt      DateTime       @default(now())
+  orders         Order[]
+  statementLine  StatementLine?
 }
 
 /// Append-only loyalty ledger. User.points is the running balance.
@@ -1295,6 +1308,11 @@ model SupplierBill {
   amount            Int
   /// VAT part of `amount` (input VAT for the VAT return)
   vatAmount         Int                 @default(0)
+  /// a bill for a service (rent, marketing…) is this kind of cost, for this location (null = HQ). No category:
+  /// goods, whose cost reaches profit when they sell.
+  expenseCategory   ExpenseCategory?
+  storeId           String?
+  store             Store?              @relation(fields: [storeId], references: [id])
   /// sum of live payment allocations, kept in step in each transaction (CHECK 0 <= paid <= amount)
   paid              Int                 @default(0)
   status            BillStatus          @default(OPEN)
@@ -1306,6 +1324,7 @@ model SupplierBill {
   creditAllocations CreditAllocation[]
 
   @@unique([supplierId, reference])
+  @@index([billDate])
   @@index([status, dueDate])
   @@index([supplierId, billDate])
 }
@@ -2518,26 +2537,33 @@ enum RtoState {
 
 /// A parcel coming back undelivered (return to origin), and how it came back.
 model ReturnToOrigin {
-  orderId       String             @id
-  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  reason        DeliveryFailReason
-  carrier       String
-  startedAt     DateTime           @default(now())
-  startedById   String
-  state         RtoState           @default(IN_TRANSIT)
+  orderId           String             @id
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reason            DeliveryFailReason
+  carrier           String
+  startedAt         DateTime           @default(now())
+  startedById       String
+  state             RtoState           @default(IN_TRANSIT)
   /// receipt
-  storeId       String?
-  store         Store?             @relation(fields: [storeId], references: [id])
-  closedAt      DateTime?
-  closedById    String?
-  damaged       Boolean            @default(false)
+  storeId           String?
+  store             Store?             @relation(fields: [storeId], references: [id])
+  closedAt          DateTime?
+  closedById        String?
+  damaged           Boolean            @default(false)
   /// the courier's return fee, and what we claim from them for a lost parcel (paisa)
-  courierCharge Int                @default(0)
-  claimAmount   Int                @default(0)
-  note          String             @default("")
+  courierCharge     Int                @default(0)
+  claimAmount       Int                @default(0)
+  /// what the courier paid for a lost parcel (0 = refused), recorded once
+  claimReceived     Int?
+  claimReceivedAt   DateTime?
+  claimReference    String?
+  claimReceivedById String?
+  note              String             @default("")
 
   @@index([state, startedAt])
   @@index([startedAt])
+  @@index([closedAt])
+  @@index([claimReceivedAt])
 }
 
 // ---------- People: rosters (Phase 16a) ----------

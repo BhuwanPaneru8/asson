@@ -33,7 +33,7 @@ export const deliveryScope = (scope: Scope): Prisma.OrderWhereInput => (scope.al
 
 async function loadForDesk(tx: Tx, user: Actor, orderId: string, checkAccess = true) {
   const o = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, carrier: true, pickupStoreId: true, total: true, shippingFee: true,
-    items: { select: { variantId: true, quantity: true } }, manifestOrder: { select: { manifest: { select: { storeId: true } } } }, allocations: { select: { storeId: true } }, rto: true } });
+    items: { select: { variantId: true, quantity: true, unitCost: true } }, manifestOrder: { select: { manifest: { select: { storeId: true } } } }, allocations: { select: { storeId: true } }, rto: true } });
   if (!o) throw new DeliveryError("Order not found.");
   if (checkAccess) await requireAnyStoreAccess(user, [...(o.manifestOrder ? [o.manifestOrder.manifest.storeId] : []), ...o.allocations.map((a) => a.storeId)], tx);
   return o;
@@ -90,7 +90,7 @@ export async function receiveReturn(tx: Tx, user: Actor, d: { order: string; sto
   const here = await tx.store.findUniqueOrThrow({ where: { id: d.storeId }, select: { name: true } });
   await wrap(() => transitionOrder({ orderId: o.id, to: "CANCELLED", actor: user.name, actorId: user.id, rto: { restockTo: d.damaged ? null : d.storeId }, message: `Came back undelivered: received at ${here.name}${d.damaged ? ", damaged (not back on sale)" : ", back on sale"}` }, tx));
   if (d.damaged) for (const it of o.items) if (it.variantId && it.quantity > 0) {
-    await moveStock(tx, { variantId: it.variantId, storeId: d.storeId, delta: 0, reason: "DAMAGED", orderId: o.id, actorId: user.id, note: `${ref} came back damaged from the courier (${it.quantity} unit${it.quantity > 1 ? "s" : ""})` });
+    await moveStock(tx, { variantId: it.variantId, storeId: d.storeId, delta: 0, lost: it.quantity, reason: "DAMAGED", orderId: o.id, actorId: user.id, note: `${ref} came back damaged from the courier (${it.quantity} unit${it.quantity > 1 ? "s" : ""})` });
     await quarantine(tx, { storeId: d.storeId, variantId: it.variantId, quantity: it.quantity, source: `${ref} back from ${o.carrier ?? "the courier"}`, actorId: user.id, ledger: false });
   }
   await tx.returnToOrigin.update({ where: { orderId: o.id }, data: { state: "RECEIVED", storeId: d.storeId, closedAt: now, closedById: user.id, damaged: d.damaged, courierCharge: d.courierCharge, note: [unannounced ? "Arrived back without notice" : o.rto?.note, note].filter(Boolean).join(" · ").slice(0, 300) } });
@@ -107,8 +107,25 @@ export async function reportLost(tx: Tx, user: Actor, d: { orderId: string; note
   else if (o.status !== "RETURNING") throw new DeliveryError(`${formatOrderNumber(o.number)} isn't with a courier.`);
   const claim = Math.max(0, o.total - o.shippingFee);
   await wrap(() => transitionOrder({ orderId: o.id, to: "CANCELLED", actor: user.name, actorId: user.id, rto: { restockTo: null }, message: `Lost by ${o.carrier ?? "the courier"}: claiming ${formatPrice(claim)}. ${note}` }, tx));
+  // the goods are gone: their cost is a stock loss of the locations they came from, until the courier pays
+  const taken = await tx.orderAllocation.findMany({ where: { orderId: o.id, quantity: { gt: 0 } }, select: { variantId: true, storeId: true, quantity: true, orderItem: { select: { unitCost: true } } } });
+  for (const a of taken) if (a.variantId) await moveStock(tx, { variantId: a.variantId, storeId: a.storeId, delta: 0, lost: a.quantity, unitCost: a.orderItem.unitCost ?? undefined, reason: "COURIER_LOST", orderId: o.id, actorId: user.id, note: `Lost by ${o.carrier ?? "the courier"}` });
   await tx.returnToOrigin.update({ where: { orderId: o.id }, data: { state: "LOST", closedAt: now, closedById: user.id, claimAmount: claim, note } });
   await audit(tx, user, { action: "delivery.lost", entity: ["Order", o.id], summary: `${formatOrderNumber(o.number)} lost by ${o.carrier ?? "the courier"}; claim ${formatPrice(claim)} (${note})` });
+}
+
+/** What the courier paid for a parcel it lost (0 = refused). Once per parcel; it comes off that day's stock losses. */
+export async function recordClaim(tx: Tx, user: Actor, d: { orderId: string; amount: number; reference: string }, now = new Date()) {
+  const o = await loadForDesk(tx, user, d.orderId);
+  if (o.rto?.state !== "LOST") throw new DeliveryError(`${formatOrderNumber(o.number)} wasn't reported lost.`);
+  if (!Number.isInteger(d.amount) || d.amount < 0) throw new DeliveryError("Enter what the courier paid (0 if they refused).");
+  if (d.amount > o.total) throw new DeliveryError(`That's more than the parcel was worth (${formatPrice(o.total)}). Check the amount.`);
+  const reference = d.reference.trim().slice(0, 80);
+  if (reference.length < 3) throw new DeliveryError(d.amount ? "Enter the bank or statement reference." : "Say why the courier refused.");
+  const res = await tx.returnToOrigin.updateMany({ where: { orderId: o.id, state: "LOST", claimReceivedAt: null }, data: { claimReceived: d.amount, claimReceivedAt: now, claimReference: reference, claimReceivedById: user.id } });
+  if (!res.count) throw new DeliveryError("This claim is already settled.");
+  await tx.orderEvent.create({ data: { orderId: o.id, actor: user.name, message: d.amount ? `${o.carrier ?? "The courier"} paid ${formatPrice(d.amount)} for the lost parcel (${reference})` : `${o.carrier ?? "The courier"} refused the claim: ${reference}` } });
+  await audit(tx, user, { action: "delivery.claim", entity: ["Order", o.id], summary: `${formatOrderNumber(o.number)}: claim of ${formatPrice(o.rto.claimAmount)} from ${o.carrier ?? "the courier"} ${d.amount ? `paid ${formatPrice(d.amount)} (${reference})` : `refused (${reference})`}` });
 }
 
 // ---------- the desk ----------
@@ -124,7 +141,7 @@ export async function deliveriesDesk(scope: Scope, now = new Date()) {
   const stuckBefore = new Date(now.getTime() - storeCfg.delivery.stuckDays * 86_400_000);
   const chaseBefore = new Date(now.getTime() - storeCfg.delivery.chaseReturnDays * 86_400_000);
   const since = new Date(now.getTime() - 90 * 86_400_000);
-  const [onWay, returning, byCarrier, byDistrict, reasons, money] = await Promise.all([
+  const [onWay, returning, byCarrier, byDistrict, reasons, money, claims] = await Promise.all([
     db.$queryRawUnsafe<{ id: string; number: number; status: string; carrier: string | null; trackingNumber: string | null; paymentMethod: string; paymentStatus: string; total: number; shippingAddress: Addr; shippedAt: Date | null; attempts: number; lastReason: DeliveryFailReason | null }[]>(`
       SELECT o."id", o."number", o."status"::text, o."carrier", o."trackingNumber", o."paymentMethod"::text, o."paymentStatus"::text, o."total", o."shippingAddress",
         (SELECT MAX(e."createdAt") FROM "OrderEvent" e WHERE e."orderId" = o."id" AND e."status" = 'SHIPPED') AS "shippedAt",
@@ -144,7 +161,9 @@ export async function deliveriesDesk(scope: Scope, now = new Date()) {
       WHERE EXISTS (SELECT 1 FROM "OrderEvent" e WHERE e."orderId" = o."id" AND e."status" = 'SHIPPED' AND e."createdAt" >= $${p.length + 1}) ${scopeSql("o")}
       GROUP BY 1 HAVING COUNT(r."orderId") > 0 ORDER BY COUNT(r."orderId")::float / COUNT(*) DESC, 3 DESC LIMIT 15`, ...p, since),
     db.returnToOrigin.groupBy({ by: ["reason"], where: { startedAt: { gte: since }, order: deliveryScope(scope) }, _count: { _all: true } }),
-    db.returnToOrigin.aggregate({ where: { startedAt: { gte: since }, order: deliveryScope(scope) }, _sum: { courierCharge: true, claimAmount: true }, _count: { _all: true } }),
+    db.returnToOrigin.aggregate({ where: { startedAt: { gte: since }, order: deliveryScope(scope) }, _sum: { courierCharge: true, claimAmount: true, claimReceived: true }, _count: { _all: true } }),
+    // lost parcels the courier still has to pay for (or refuse)
+    db.returnToOrigin.findMany({ where: { state: "LOST", claimReceivedAt: null, claimAmount: { gt: 0 }, order: deliveryScope(scope) }, orderBy: { closedAt: "asc" }, take: 100, select: { orderId: true, carrier: true, claimAmount: true, closedAt: true, note: true, order: { select: { number: true } } } }),
   ]);
   const parcels = onWay.map((o) => ({ ...o, cod: o.paymentMethod === "COD" && o.paymentStatus !== "PAID" ? o.total : 0, name: o.shippingAddress?.fullName ?? "", district: o.shippingAddress?.district ?? o.shippingAddress?.city ?? "", stuck: !!o.shippedAt && o.shippedAt < stuckBefore, days: o.shippedAt ? Math.floor((now.getTime() - o.shippedAt.getTime()) / 86_400_000) : null }));
   const shipped = byCarrier.reduce((s, c) => s + c.shipped, 0), returned = byCarrier.reduce((s, c) => s + c.returned, 0);
@@ -153,6 +172,7 @@ export async function deliveriesDesk(scope: Scope, now = new Date()) {
     returning: returning.map((r) => ({ ...r, chase: r.startedAt < chaseBefore, days: Math.floor((now.getTime() - r.startedAt.getTime()) / 86_400_000) })),
     byCarrier, byDistrict, reasons: reasons.map((r) => ({ reason: r.reason, count: r._count._all })).sort((a, b) => b.count - a.count),
     rate: { shipped, returned, pct: shipped ? Math.round((returned / shipped) * 1000) / 10 : 0 },
-    fees: money._sum.courierCharge ?? 0, claims: money._sum.claimAmount ?? 0,
+    fees: money._sum.courierCharge ?? 0, claims: money._sum.claimAmount ?? 0, claimsPaid: money._sum.claimReceived ?? 0,
+    owed: claims.map((c) => ({ orderId: c.orderId, number: c.order.number, carrier: c.carrier, claim: c.claimAmount, days: c.closedAt ? Math.floor((now.getTime() - c.closedAt.getTime()) / 86_400_000) : 0, note: c.note })),
   };
 }

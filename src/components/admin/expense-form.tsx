@@ -26,7 +26,7 @@ export function ExpenseForm({ defaultDate, locations }: { defaultDate: string; l
       <input value={f.paidVia} onChange={(e) => setF({ ...f, paidVia: e.target.value })} placeholder="Paid via (cash, bank…)" aria-label="Paid via" className={`${input} w-40`} />
       <input value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.-]/g, "") })} placeholder="Rs" inputMode="decimal" aria-label="Amount" className={`${input} w-28 text-right`} />
       <button disabled={pending} className="h-9 rounded-md bg-ink px-4 text-[13.5px] text-white disabled:opacity-50">Add</button>
-      <p className="w-full text-[12px] text-muted">Expenses are never deleted. To correct one, add the same category with a negative amount.</p>
+      <p className="w-full text-[12px] text-muted">Type the full amount paid. If it comes with a VAT bill or you&apos;ll pay later, record it under Payables instead (choose what it&apos;s for there): it counts as a cost by itself, and its VAT can be claimed. Expenses are never deleted. To correct one, add the same category with a negative amount.</p>
     </form>
   );
 }

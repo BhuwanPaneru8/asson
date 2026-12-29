@@ -19,7 +19,7 @@ export class StockError extends Error {
 
 export type StockReason =
   | "SALE" | "CANCEL_RESTOCK" | "RETURN_RESTOCK" | "MANUAL_ADJUST" | "RECEIVED" | "DAMAGED"
-  | "TRANSFER_OUT" | "TRANSFER_IN" | "TRANSFER_LOSS" | "COUNT" | "PRODUCED";
+  | "TRANSFER_OUT" | "TRANSFER_IN" | "TRANSFER_LOSS" | "COUNT" | "PRODUCED" | "COURIER_LOST";
 
 export type StockMove = {
   variantId: string;
@@ -29,6 +29,11 @@ export type StockMove = {
   note?: string | null;
   orderId?: string | null;
   actorId?: string | null;
+  /** units this move lost (missing, damaged, gone with a courier), negative when found or repaired: their cost is
+   *  a stock loss in the P&L. Leave out when the units were sold, moved or received. */
+  lost?: number;
+  /** what one lost unit cost; the size's cost now when not given */
+  unitCost?: number | null;
 };
 
 /**
@@ -51,8 +56,10 @@ export async function moveStock(tx: Tx, m: StockMove): Promise<boolean> {
     });
     if (!res.count) return false;
   }
+  const lost = m.lost || null;
+  const unitCost = !lost ? null : m.unitCost !== undefined ? m.unitCost : (await tx.variant.findUnique({ where: { id: m.variantId }, select: { costPrice: true } }))?.costPrice ?? null;
   await tx.inventoryLog.create({
-    data: { variantId: m.variantId, storeId: m.storeId, delta: m.delta, reason: m.reason, note: m.note?.slice(0, 200) || null, orderId: m.orderId ?? null, actorId: m.actorId ?? null },
+    data: { lost, unitCost, variantId: m.variantId, storeId: m.storeId, delta: m.delta, reason: m.reason, note: m.note?.slice(0, 200) || null, orderId: m.orderId ?? null, actorId: m.actorId ?? null },
   });
   return true;
 }
@@ -240,5 +247,5 @@ export async function restockOrder(tx: Tx, opts: {
 /** Remove every unit of a variant from every location (variant retired from the catalogue). */
 export async function zeroVariant(tx: Tx, variantId: string, actorId: string, note: string) {
   const rows = await tx.storeStock.findMany({ where: { variantId, quantity: { gt: 0 } }, select: { storeId: true, quantity: true } });
-  for (const r of rows) await moveStockOrThrow(tx, { variantId, storeId: r.storeId, delta: -r.quantity, reason: "MANUAL_ADJUST", note, actorId }, "Stock changed while removing this size. Try again.");
+  for (const r of rows) await moveStockOrThrow(tx, { variantId, storeId: r.storeId, delta: -r.quantity, reason: "MANUAL_ADJUST", note, actorId, lost: r.quantity }, "Stock changed while removing this size. Try again.");
 }

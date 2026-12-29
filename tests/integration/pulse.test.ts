@@ -43,7 +43,7 @@ describe("KPI pulse", () => {
     expect(k("aov")).toMatchObject({ yesterday: null, verdict: { strength: null } });
     const owner = await makeUser("ADMIN");
     const items = await attention(owner, await scopeFor(owner), new Date(`${TODAY}T10:00:00+05:45`));
-    expect(items.find((i) => i.key === "kpi-revenue")).toMatchObject({ tone: "danger", href: "/admin/insights?tab=pulse", text: expect.stringContaining("Sales unusually low yesterday") });
+    expect(items.find((i) => i.key === "kpi-revenue")).toMatchObject({ tone: "danger", href: "/admin/insights?tab=pulse", text: expect.stringContaining("Orders taken unusually low yesterday") });
   });
 
   it("forecasts the month end from the days left, each at its weekday's usual level", async () => {
