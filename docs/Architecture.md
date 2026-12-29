@@ -186,6 +186,8 @@ erDiagram
 
 | `SupplierBill` / `SupplierPayment` / `PaymentAllocation` | Accounts payable. Bills (amount incl. VAT, `paid`, OPEN/PAID/VOID) and payments (`unallocated` = supplier credit) joined by allocations; all money moves in `lib/payables.ts` under row locks and conditional updates, with DB CHECKs on the bounds. Voids, never deletes |
 
+| `Dealer` / `DealerPriceList` / `DealerPrice` / `WholesaleOrder` / `WholesaleItem` / `DealerPayment` / `DealerPaymentAllocation` | Wholesale on credit, apart from retail `Order`s. Every change to what a dealer owes takes the dealer's row lock first (`lockDealer`), so concurrent orders can't share the last of a credit limit. Dispatch moves stock (reason `WHOLESALE`), snapshots cost, issues the `DLR` invoice and applies credit in one transaction. `lib/dealers.ts` (accounts, prices, reports), `lib/wholesale.ts` (orders, payments), `lib/dealer-shared.ts` (pure sums) |
+
 **Planned tables:** `Shipment` (NCM).
 
 ## 7. Key flows

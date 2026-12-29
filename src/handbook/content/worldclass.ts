@@ -37,7 +37,7 @@ export const WORLDCLASS: HandbookPage[] = [
 | Finance and tax | Strong | Exact cost of goods, P&L and profit by shop, budgets, cash books, bank import and matching, month and year close with locks, VAT returns, TDS/SSF, auditor's pack Real-time CBMS sync is built but off until the IRD enlists the software and the accountant confirms the rules (tax invoices, credit notes and per-year series are done); direct accounting-software sync; fixed assets and depreciation; cash-flow forecast |
 | People and HR | Strong | Jobs and permissions, attendance, leave by Labour Act, rosters with checks, swaps, missed shifts, payroll with SSF/TDS, commission, Training sign-offs, this Handbook with quizzes and onboarding tracking | **Recruitment pipeline** (vacancies, candidates, interviews); **performance reviews and goals** in the system; employee documents; mid-year leaver tax settlement |
 | CRM and marketing | Partial | Loyalty with tiers, referrals, birthdays, back-in-stock and price-drop alerts, RFM segments, cohorts, ad measurement with consent, product feeds | **Campaigns** (SMS, WhatsApp, email to segments, with opt-out); email as a channel; WhatsApp Business; NPS |
-| Channels | Partial | Own website and app, own shops | **Marketplaces** (Daraz); **wholesale, dealers and franchise** (credit limits, dealer prices, consignment) |
+| Channels | Partial | Own website and app, own shops, **dealers and wholesale** (credit limits, dealer prices, tax invoices, ageing statements) | **Marketplaces** (Daraz); returns from dealers, consignment stock, franchise, a dealer sign-in |
 | Analytics and AI | Strong | Insights, funnel, demand radar, KPI pulse with anomalies, network league tables | AI assistant for questions in plain words; in-store footfall (conversion); BI export |
 | Security and privacy | Strong | Roles, jobs and location scope, PIN approvals, **two-step sign-in for staff** (authenticator app, backup codes, trusted devices), full activity log, database locks, rate limits, no deletes of money records | Customer data export and deletion on request; a yearly security test |
 | Reliability and scale | Partial | Tested at national scale, zero-downtime deploys, hourly and off-site backups, watchdog texts | Production on a small server; one server (no failover); no managed database with point-in-time restore; outside uptime monitor not set up |
@@ -50,7 +50,7 @@ Asson OS is already beyond what most retailers in Nepal run, and in several area
 2. **Tax invoices must meet IRD rules** before volume grows. Built (15 Nov 2026): the business PAN, the accountant's answers and, when turnover requires it, IRD enlistment for CBMS remain.
 3. **Staff accounts must have two-factor sign-in**, as more people in more places can touch money. *Built (Nov 2026): required for owners and managers, optional or required per person for others.*
 4. **Production infrastructure** must match the launch (owner accounts and a bigger server).
-5. **Growth tools**: campaigns, online payments, recruitment at scale, and new channels (dealers, marketplaces) for districts without a shop yet.
+5. **Growth tools**: campaigns, online payments, recruitment at scale, and new channels for districts without a shop yet (✅ dealers and wholesale; marketplaces to come).
 
 The next page turns these into an ordered roadmap.`,
   },
@@ -88,7 +88,7 @@ The next page turns these into an ordered roadmap.`,
 ## Tier 3: national dominance (new channels and depth)
 | # | Improvement | Why it matters | Who | Size |
 |---|---|---|---|---|
-| 12 | **Dealers, wholesale and franchise**: accounts with credit limits, dealer prices, orders, consignment stock, statements | Reach districts before we open our own shop | Developer + owner | L |
+| 12 | **Dealers, wholesale and franchise**: ✅ first part built (accounts with credit limits, dealer prices, orders with owner approval over the limit, dispatch with a tax invoice, payments, ageing statements). Left: returns and credit notes for dealers, consignment stock, franchise, a dealer sign-in | Reach districts before we open our own shop | Developer + owner | L |
 | 13 | **Marketplace (Daraz)**: stock and orders synced | Customers who shop only on marketplaces | Developer | M |
 | 14 | **Scale steps**: managed database with point-in-time restore, several app processes, a reporting replica | Only when traffic triggers are met (see developer docs) | Developer + owner | M |
 | 15 | **Accounting sync, fixed assets, cash-flow forecast** | Fewer manual steps for the accountant at scale | Developer + accountant | M |

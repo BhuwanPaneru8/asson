@@ -175,6 +175,8 @@ async function main() {
     // own production first: it points at products, suppliers and locations
     db.productionReceipt.deleteMany(), db.materialLog.deleteMany(), db.productionLine.deleteMany(), db.productionOrder.deleteMany(),
     db.bomLine.deleteMany(), db.materialStock.deleteMany(), db.material.deleteMany(),
+    // dealers and wholesale (their invoices are truncated above): they point at products and locations
+    db.dealerPaymentAllocation.deleteMany(), db.dealerPayment.deleteMany(), db.wholesaleItem.deleteMany(), db.wholesaleOrder.deleteMany(), db.dealer.deleteMany(), db.dealerPrice.deleteMany(), db.dealerPriceList.deleteMany(),
     db.creditAllocation.deleteMany(), db.supplierCredit.deleteMany(), db.paymentAllocation.deleteMany(), db.supplierPayment.deleteMany(), db.supplierBill.deleteMany(),
     db.absence.deleteMany(), db.attendance.deleteMany(), db.leaveRequest.deleteMany(),
     db.statutoryDeposit.deleteMany(), db.payslip.deleteMany(), db.payrollRun.deleteMany(), db.employment.deleteMany(), db.payrollTaxYear.deleteMany(),

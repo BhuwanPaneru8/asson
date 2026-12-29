@@ -80,6 +80,13 @@ export async function requireAdmin() {
   return user;
 }
 
+/** Gate a page on having at least one of these permissions (each action on it still checks its own). */
+export async function requireAnyPermission(...perms: Permission[]) {
+  const user = await requireStaff();
+  if (!perms.some((p) => can(user, p))) redirect(homeFor(user));
+  return user;
+}
+
 /** Gate a page or server action on a single permission (see lib/permissions.ts). */
 export async function requirePermission(p: Permission) {
   const user = await requireStaff();

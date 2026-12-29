@@ -38,13 +38,15 @@ export type Permission =
   | "payroll" // salaries, tax bands, payslips: owner only
   | "ops.manage" // send announcements, set checklists, see every shop's checklists
   | "giftcards" // look up gift cards, block one, give a lost one a new code (selling needs only the till)
+  | "dealers" // dealer accounts, wholesale orders and dispatch
+  | "dealers.credit" // credit limits, dealer prices, approving over the limit: owner only
   | "care"; // customer care queue: answer complaints and order problems
 
 const MAP: Record<StaffRole, Permission[]> = {
   CASHIER: ["pos.sell", "catalog.view", "stock.count", "self.time"],
   STAFF: ["dashboard", "orders", "catalog.view", "reviews", "transfers", "stock.count", "self.time", "care"],
-  MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care", "giftcards"],
-  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care", "giftcards"],
+  MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care", "giftcards", "dealers"],
+  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care", "giftcards", "dealers", "dealers.credit"],
 };
 
 export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Customer", CASHIER: "Cashier", STAFF: "Fulfilment staff", MANAGER: "Manager", ADMIN: "Owner" };
@@ -61,6 +63,8 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
   "approve.return": { label: "Approve returns (with their PIN)", group: "Selling" },
   giftcards: { label: "Gift cards: look up, block, replace a lost code", group: "Selling" },
   closing: { label: "Close the day, count cash, bank deposits, COD remittance", group: "Selling" },
+  dealers: { label: "Dealers: accounts, wholesale orders, dispatch", group: "Selling" },
+  "dealers.credit": { label: "Dealer credit limits, dealer prices, approve over the limit", group: "Selling" },
   dashboard: { label: "Dashboard and Needs attention", group: "Orders" },
   orders: { label: "Online orders, fulfilment, pick lists, notifications", group: "Orders" },
   care: { label: "Customer care queue", group: "Orders" },
@@ -88,8 +92,8 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
 };
 export const PERMISSIONS = Object.keys(PERMISSION_INFO) as Permission[];
 
-/** Only the owner: whoever can change access or the system could give themselves anything. */
-export const OWNER_ONLY: Permission[] = ["team.manage", "system"];
+/** Only the owner: whoever can change access or the system could give themselves anything; dealer credit is the owner's money at risk. */
+export const OWNER_ONLY: Permission[] = ["team.manage", "system", "dealers.credit"];
 
 export type JobKey = "owner" | "ops-manager" | "shop-manager" | "cashier" | "warehouse" | "care" | "buyer" | "accountant" | "marketing";
 export type Job = { key: JobKey; label: string; description: string; role: StaffRole; permissions: Permission[] };
@@ -97,7 +101,7 @@ export type Job = { key: JobKey; label: string; description: string; role: Staff
 const EVERYONE: Permission[] = ["self.time"];
 export const JOBS: Job[] = [
   { key: "owner", label: "Owner", description: "Everything, including the team, prices, costs and payroll.", role: "ADMIN", permissions: MAP.ADMIN },
-  { key: "ops-manager", label: "Operations manager", description: "Runs the shops and the warehouse across the network: orders, stock, people, approvals, insights and purchasing. No payroll or finance.", role: "MANAGER", permissions: MAP.MANAGER },
+  { key: "ops-manager", label: "Operations manager", description: "Runs the shops and the warehouse across the network: orders, dealers, stock, people, approvals, insights and purchasing. No payroll or finance.", role: "MANAGER", permissions: MAP.MANAGER },
   { key: "shop-manager", label: "Shop manager", description: "Runs one or more shops: the till, approvals, closing and cash, stock, transfers and the shop's team.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "pos.sell", "approve.discount", "approve.return", "closing", "catalog.view", "inventory.adjust", "stock.count", "transfers", "people", "ops.manage", "care", "orders", "customers", "giftcards"] },
   { key: "cashier", label: "Cashier", description: "Sells at the till and counts stock. Nothing else.", role: "CASHIER", permissions: MAP.CASHIER },
   { key: "warehouse", label: "Warehouse & fulfilment", description: "Picks, packs and ships online orders, moves stock between locations, counts and receives.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "orders", "catalog.view", "transfers", "stock.count"] },

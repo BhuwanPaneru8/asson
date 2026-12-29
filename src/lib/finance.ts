@@ -17,13 +17,28 @@ export function monthBounds(month: string) {
 }
 
 /**
+ * Wholesale to dealers (lib/wholesale.ts) in a period, by dispatch date (when the invoice is issued). VAT included,
+ * like the retail figures. Kept apart from them everywhere: retail sales, margins and shop P&Ls don't include it.
+ */
+export async function wholesaleTotals(start: Date, end: Date) {
+  const [r] = await db.$queryRaw<{ orders: number; sales: bigint; cogs: bigint; noCost: number }[]>`
+    SELECT COUNT(DISTINCT o."id")::int AS "orders", COALESCE(SUM(i."unitPrice"::bigint * i."quantity"), 0)::bigint AS "sales",
+      COALESCE(SUM(COALESCE(i."unitCost", 0)::bigint * i."quantity"), 0)::bigint AS "cogs", COALESCE(SUM(i."quantity") FILTER (WHERE i."unitCost" IS NULL), 0)::int AS "noCost"
+    FROM "WholesaleOrder" o JOIN "WholesaleItem" i ON i."orderId" = o."id"
+    WHERE o."status" = 'DISPATCHED' AND o."dispatchedAt" >= (${start}::timestamptz AT TIME ZONE 'UTC') AND o."dispatchedAt" < (${end}::timestamptz AT TIME ZONE 'UTC')`;
+  const sales = Number(r.sales), cogs = Number(r.cogs);
+  return { orders: r.orders, sales, cogs, grossProfit: sales - cogs, grossMargin: marginPercent(sales, cogs), unitsWithoutCost: r.noCost };
+}
+
+/**
  * Profit & loss for a period on an accrual basis (by order date).
  * COGS uses the cost snapshotted on each order line at the time of sale; units that come back
  * resellable are credited back to COGS, damaged ones stay as a loss.
+ * Every figure is retail (shops and online) except `wholesale`, and `totalProfit` = net profit + wholesale gross profit.
  */
 export async function profitAndLoss(start: Date, end: Date, expenseFrom: string, expenseTo: string) {
   const live = { createdAt: { gte: start, lt: end }, status: { not: "CANCELLED" as const } };
-  const [orders, items, storeReturns, fullReturns, expenses, damageCredits] = await Promise.all([
+  const [orders, items, storeReturns, fullReturns, expenses, damageCredits, wholesale] = await Promise.all([
     db.order.aggregate({ where: live, _sum: { subtotal: true, discount: true, pointsDiscount: true, shippingFee: true }, _count: { _all: true } }),
     db.orderItem.findMany({ where: { order: live }, select: { productId: true, name: true, unitPrice: true, unitCost: true, quantity: true, order: { select: { subtotal: true, discount: true, pointsDiscount: true } } } }),
     db.returnItem.findMany({ where: { return: { createdAt: { gte: start, lt: end } } }, select: { quantity: true, amount: true, condition: true, orderItem: { select: { unitCost: true } } } }),
@@ -32,6 +47,7 @@ export async function profitAndLoss(start: Date, end: Date, expenseFrom: string,
     db.expense.groupBy({ by: ["category"], where: { date: { gte: expenseFrom, lt: expenseTo } }, _sum: { amount: true } }),
     // supplier credit notes for damaged goods sent back: their cost was already in COGS, so the credit comes off it
     db.supplierCredit.findMany({ where: { voidedAt: null, date: { gte: start, lt: end }, damage: { some: {} } }, select: { amount: true, vatAmount: true } }),
+    wholesaleTotals(start, end),
   ]);
 
   const gross = orders._sum.subtotal ?? 0;
@@ -70,6 +86,7 @@ export async function profitAndLoss(start: Date, end: Date, expenseFrom: string,
     cogs, supplierCredits, grossProfit, grossMargin: marginPercent(netSales, cogs),
     expenses: expenseRows, totalExpenses,
     netProfit: grossProfit + deliveryIncome - totalExpenses,
+    wholesale, totalProfit: grossProfit + deliveryIncome - totalExpenses + wholesale.grossProfit,
     unitsWithoutCost,
     products: [...byProduct.entries()]
       .map(([id, p]) => ({ id, ...p, profit: p.revenue - p.cost, margin: marginPercent(p.revenue, p.cost) }))

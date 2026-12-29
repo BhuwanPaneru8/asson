@@ -24,6 +24,8 @@ export const store = {
     abbreviatedMax: 1_000_000,
     /** Series for online orders (each shop's till uses its location code). */
     onlineSeries: "WEB",
+    /** Series for dealers' wholesale invoices, whichever location sends the goods. */
+    wholesaleSeries: "DLR",
     /** A CBMS post this soon after issue counts as real time (isrealtime). */
     cbmsRealtimeMinutes: 10,
   },
