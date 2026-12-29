@@ -94,7 +94,7 @@ export async function attention(user: { id: string; role: string; permissions?: 
 
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday
   if (can(role, "insights")) jobs.push((async () => {
-    const { kpis } = await pulse(today);
+    const { kpis } = await pulse(today); // cached per day, shared with the KPI pulse page
     for (const k of kpis) {
       if (k.ownerOnly && !can(role, "finance")) continue;
       const bad = k.verdict.strength === "unusual" && (k.verdict.level === "low") === (k.goodWhen === "high");
