@@ -70,6 +70,42 @@ Customers lists everyone who has an account or ordered: orders, lifetime spend, 
 > **Tip:** at the till, always ask for the mobile number. It's how a customer becomes a repeat customer we can recognise.`,
   },
   {
+    slug: "sys-campaigns",
+    section: "system",
+    title: "Campaigns: offers by SMS",
+    summary: "Who we may text, how a campaign is written, approved and sent, and how to tell whether it worked.",
+    audience: ["marketing", "owner", "care", "ops-manager"],
+    minutes: 4,
+    version: 1,
+    related: ["sys-customers-loyalty", "sys-coupons-markdowns", "sys-insights"],
+    body: `## Only people who agreed
+We text offers only to numbers that said yes: the box at checkout, the switch in their profile, or the sign-up at the bottom of the shop. Nobody is added for them. Every message ends with a link to stop.
+
+If a customer calls or writes to ask us to stop, enter their number under **Customers → Offers by SMS**. It works at once. Texts about their orders still go out.
+
+## Sending a campaign
+1. Under **Campaigns**, choose who gets it: new customers, loyal ones, those going quiet, and so on. Add districts if it's local.
+2. Write the message. {name} becomes their first name and {code} the coupon. The preview shows how many SMS each person costs; one or two is right.
+3. Press **Count people** to see the reach and **Text it to me** to see it on your own phone.
+4. Choose the time and send it to the owner, who approves it.
+
+## Rules the system keeps
+| Rule | Why |
+|---|---|
+| Between 10:00 and 19:00 only | Nobody wants an offer at night |
+| At most one per person every 7 days | Too many messages make people stop |
+| Order texts always go first | A campaign never delays a delivery update |
+| Stops when its coupon ends | Nobody gets a code that doesn't work |
+
+## Keep it running
+Tick **Keep it running** and the system texts people as they newly enter the group, once each. For example, choose **At risk** to win back good customers when they go quiet, without anyone having to remember.
+
+## Did it work?
+A few people are left out on purpose. Comparing how many of them bought anyway with how many bought after the message shows what it really changed. Wait 7 days before judging, and trust it only for larger campaigns.
+
+> **Why:** a message people didn't ask for costs more trust than it brings in sales. Few, useful messages to people who want them keep working for years.`,
+  },
+  {
     slug: "sys-coupons-markdowns",
     section: "system",
     title: "Coupons, markdowns and sale prices",

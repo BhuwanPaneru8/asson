@@ -192,6 +192,7 @@ async function main() {
     db.posException.deleteMany(), db.posDevice.deleteMany(),
     db.orderEvent.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
     db.application.deleteMany(), db.vacancy.deleteMany(),
+    db.campaign.deleteMany(), db.consentEvent.deleteMany(), db.marketingConsent.deleteMany(),
     db.staffLocation.deleteMany(), db.look.deleteMany(), db.dayClose.deleteMany(), db.shift.deleteMany(), db.stockTransfer.deleteMany(),
     db.inventoryLog.deleteMany(), db.cartItem.deleteMany(), db.cart.deleteMany(),
     db.wishlistItem.deleteMany(), db.review.deleteMany(), db.productImage.deleteMany(),

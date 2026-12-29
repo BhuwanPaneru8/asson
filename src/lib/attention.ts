@@ -101,6 +101,10 @@ export async function attention(user: { id: string; role: string; permissions?: 
     add("offers", "warn", h.offers, (n) => `${s(n, "job offer")} to approve`, "/admin/hiring");
   })());
 
+  if (can(role, "team.manage")) jobs.push((async () => {
+    add("campaigns", "warn", await db.campaign.count({ where: { status: "PENDING" } }), (n) => `${s(n, "campaign")} to approve`, "/admin/campaigns");
+  })());
+
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday
   if (can(role, "insights")) jobs.push((async () => {
     const { kpis } = await pulse(today);

@@ -28,6 +28,7 @@ import type { GiftCard } from "@prisma/client";
 import { GiftCardError, lookupCode, spendGiftCard } from "@/lib/gift-cards";
 import { maskedCard } from "@/lib/gift-card-shared";
 import { enqueue } from "@/lib/jobs";
+import { setConsent } from "@/lib/consent";
 import { metaCapiOn, readConsent } from "@/lib/marketing";
 
 const methodIds = ["standard", "express"] as [ShippingMethodId, ...ShippingMethodId[]];
@@ -98,6 +99,8 @@ const orderSchema = z.object({
   usePoints: z.boolean().default(false),
   /** a gift card and how much the shopper was shown it would pay */
   giftCard: z.object({ code: z.string().trim().min(1).max(60), amount: z.number().int().positive() }).optional(),
+  /** they ticked "text me offers" */
+  offers: z.boolean().default(false),
   /** click-and-collect instead of courier delivery */
   pickupStoreId: z.string().optional(),
   pickupName: z.string().trim().min(2, "Enter the name of the person collecting").max(80).optional(),
@@ -250,6 +253,7 @@ async function placeOrderImpl(input: z.input<typeof orderSchema>): Promise<Place
       if (user && !user.phone) await tx.user.update({ where: { id: user.id }, data: { phone: data.phone } });
       if (user && referral?.check.ok) await tx.user.updateMany({ where: { id: user.id, referredById: null }, data: { referredById: referral.referrerId } });
       if (points.used > 0) await tx.pointsEntry.create({ data: { userId: user!.id, delta: -points.used, reason: "REDEEM", orderId: order.id } });
+      if (data.offers) await setConsent(tx, data.phone, true, { source: "CHECKOUT", userId: user?.id });
       await queueOrderNotice(tx, order.id, "placed");
       if (adReport) await enqueue(tx, "ads.purchase", { orderId: order.id, ...adReport }, { key: `ads.purchase:${order.id}` });
       return order.id;

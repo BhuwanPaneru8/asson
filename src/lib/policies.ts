@@ -133,7 +133,7 @@ export const POLICIES: Policy[] = [
           "To run your account, loyalty points and referrals.",
           "To prevent fraud and keep the site secure.",
           "To keep the accounting and tax records the law requires.",
-          "To send offers, only if you've agreed. You can unsubscribe at any time.",
+          `To send offers by SMS, only if you've agreed (at checkout, in your profile or in the footer). At most one every ${store.campaigns.everyDays} days, and every message has a link to stop.`,
         ] },
       ] },
       { id: "share", title: "4. Who we share it with", blocks: [

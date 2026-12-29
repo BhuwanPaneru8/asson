@@ -43,6 +43,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
   const [quote, setQuote] = useState<Quote | null>(null);
   const [usePoints, setUsePoints] = useState(false);
   const [showSummary, setShowSummary] = useState(false); // phones: the bag at the top of checkout, folded
+  const [offers, setOffers] = useState(false); // never ticked for them: agreeing is their choice
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -93,6 +94,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
         usePoints: usePoints && (quote?.points.used ?? 0) > 0,
         giftCard: gift && giftCode ? { code: giftCode, amount: gift.used } : undefined,
         note: note || undefined,
+        offers,
       });
       // success redirects; anything returned is an error
       if (res?.error) {
@@ -337,6 +339,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
             {totals && totals.total - totals.shippingFee >= store.loyalty.earnPer && (
               <p className="mt-1 text-[12.5px] text-muted">{t(user ? (pickup ? "co.earnPickup" : "co.earnDelivery") : pickup ? "co.earnGuestPickup" : "co.earnGuestDelivery", { n: Math.floor((totals.total - totals.shippingFee) / store.loyalty.earnPer) })}</p>
             )}
+            <label className="mt-4 flex items-start gap-2.5 text-[13.5px] leading-snug"><input type="checkbox" checked={offers} onChange={(e) => setOffers(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-ink" /> {t("offers.agree")}</label>
             <Button type="submit" size="lg" className="mt-5 w-full" loading={placing} disabled={!totals || (pickup ? !pickupId : notServiceable) || (!covered && payment === "COD" && codBlocked)}>
               {covered || payment === "COD" ? t("co.place") : t("co.continuePay")}
             </Button>

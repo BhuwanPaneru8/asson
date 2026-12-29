@@ -1042,22 +1042,25 @@ model GoodsReceiptItem {
 
 /// Outbox: every customer message is recorded first, then sent by a provider (retryable, auditable).
 model Notification {
-  id          String              @id @default(cuid())
-  orderId     String?
-  order       Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  channel     NotificationChannel
-  template    String
-  to          String
-  body        String
-  status      NotificationStatus  @default(QUEUED)
-  provider    String?
-  providerRef String?
-  error       String?
-  attempts    Int                 @default(0)
+  id                String              @id @default(cuid())
+  orderId           String?
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  channel           NotificationChannel
+  template          String
+  to                String
+  body              String
+  status            NotificationStatus  @default(QUEUED)
+  provider          String?
+  providerRef       String?
+  error             String?
+  attempts          Int                 @default(0)
   /// when a dispatcher claimed it (SENDING); a stale claim (crash mid-send) becomes retryable
-  claimedAt   DateTime?
-  createdAt   DateTime            @default(now())
-  sentAt      DateTime?
+  claimedAt         DateTime?
+  /// campaign messages: sent after every order text and sign-in code, and only in the daytime
+  bulk              Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  sentAt            DateTime?
+  campaignRecipient CampaignRecipient?
 
   @@index([status, createdAt])
   @@index([orderId])
@@ -3473,4 +3476,101 @@ model ApplicationEvent {
   createdAt     DateTime          @default(now())
 
   @@index([applicationId, createdAt])
+}
+
+// ---------- campaigns (lib/campaigns.ts) ----------
+
+/// May we text this number offers? One row per mobile number; no row = never asked = no.
+model MarketingConsent {
+  /// 10-digit mobile number
+  phone     String   @id
+  optedIn   Boolean
+  /// the account that agreed, when signed in
+  userId    String?
+  /// unguessable: the stop link in every campaign message
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Proof of when and how someone agreed or stopped. Append-only by convention.
+model ConsentEvent {
+  id         String   @id @default(cuid())
+  phone      String
+  optedIn    Boolean
+  /// CHECKOUT | PROFILE | FOOTER | STOP_LINK | STAFF
+  source     String
+  byName     String?
+  /// a stop after a campaign message counts against that campaign
+  campaignId String?
+  createdAt  DateTime @default(now())
+
+  @@index([phone, createdAt])
+  @@index([campaignId])
+}
+
+enum CampaignStatus {
+  PENDING // waiting for the owner
+  SCHEDULED
+  SENDING
+  DONE
+  CANCELLED
+}
+
+model Campaign {
+  id             String         @id @default(cuid())
+  number         Int            @unique @default(autoincrement())
+  name           String
+  /// {name} and {code} are filled in per person; the stop link is always added
+  body           String
+  segments       String[]
+  /// empty = everywhere
+  districts      String[]
+  couponCode     String?
+  /// percent of the audience not messaged, to measure what the message really changed
+  holdout        Int            @default(0)
+  /// keeps running: every day, messages people who have newly entered these groups (once each)
+  alwaysOn       Boolean        @default(false)
+  status         CampaignStatus @default(PENDING)
+  sendAt         DateTime
+  createdById    String
+  createdByName  String
+  approvedById   String?
+  approvedByName String?
+  stopReason     String?
+  /// when the audience was last worked out
+  audienceAt     DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  recipients CampaignRecipient[]
+
+  @@index([status, sendAt])
+}
+
+enum RecipientStatus {
+  PENDING
+  QUEUED // handed to the outbox; delivery is on the notification
+  CONTROL // left out on purpose, for comparison
+  SKIPPED // stopped offers before their turn, or the campaign was stopped
+}
+
+model CampaignRecipient {
+  id             String          @id @default(cuid())
+  campaignId     String
+  campaign       Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  phone          String
+  name           String?
+  segment        String
+  status         RecipientStatus @default(PENDING)
+  notificationId String?         @unique
+  notification   Notification?   @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+
+  @@unique([campaignId, phone])
+  @@index([campaignId, status])
+  @@index([phone, createdAt])
 }
