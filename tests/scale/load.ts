@@ -51,6 +51,8 @@ async function main() {
       0, 0, 'standard', '{"fullName":"Scale Shopper","district":"Kathmandu"}'::jsonb, (CASE WHEN g % 3 = 0 THEN 'STORE' ELSE 'ONLINE' END)::"SalesChannel",
       now() - ((g::float / ${orders}) * 365) * interval '1 day', now()
     FROM generate_series(1, ${orders}) g`);
+  // triggers are off here, so stamp the sale dates the profit reports read
+  await step("sale dates", `UPDATE "Order" SET "soldAt" = "createdAt" WHERE status = 'DELIVERED'`);
   await step("order items (2 per order)", `INSERT INTO "OrderItem" (id, "orderId", "variantId", "productId", name, slug, sku, color, size, image, "unitPrice", quantity, "unitCost")
     SELECT 'oi'||g||'-'||k, 'o'||g, 'v'||p||'-'||(1 + (g + k) % 4)||'-'||(1 + (g * k) % 3), 'p'||p, 'Product '||p, 'product-'||p, 'AS-'||p, 'Black', 'M', '', (999 + (p % 40) * 100) * 100, 1 + (g % 2), (500 + (p % 30) * 40) * 100
     FROM generate_series(1, ${orders}) g, generate_series(1, 2) k, LATERAL (SELECT 1 + (abs(hashtext(g::text||k::text)) % 3000) AS p) x`);
