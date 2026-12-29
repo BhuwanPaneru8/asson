@@ -8,6 +8,8 @@ import { closeShift, createPosSale, openShift, posLookup, type PosItem } from "@
 import { ReturnPanel } from "./return-panel";
 import { PickupPanel } from "./pickup-panel";
 import { OrderPanel } from "./order-panel";
+import { GiftCardPanel } from "./gift-card-panel";
+import { checkGiftCard } from "@/actions/gift-cards";
 import { useTill } from "./use-till";
 import { OfflineReceipt, printOfflineReceipt, TillBanner } from "./offline-till";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
@@ -17,8 +19,8 @@ import {
 } from "@/lib/till-offline";
 
 type Line = PosItem & { quantity: number };
-type TenderMethod = "CASH" | "ESEWA_QR" | "KHALTI_QR" | "FONEPAY_QR" | "CARD" | "BANK" | "VOUCHER";
-type Tender = { method: TenderMethod; amount: number; tendered?: number; reference?: string };
+type TenderMethod = "CASH" | "ESEWA_QR" | "KHALTI_QR" | "FONEPAY_QR" | "CARD" | "BANK" | "VOUCHER" | "GIFT_CARD";
+type Tender = { method: TenderMethod; amount: number; tendered?: number; reference?: string; balance?: number };
 type Shift = { id: string; storeId: string; store: string; openedAt: string; openingFloat: number; expectedCash: number; sales: number; total: number } | null;
 type Cashier = { id: string; name: string; discountLimit: number; canApproveReturns: boolean };
 type Till = ReturnType<typeof useTill>;
@@ -26,7 +28,7 @@ type Till = ReturnType<typeof useTill>;
 const METHODS: { id: TenderMethod; label: string }[] = [
   { id: "CASH", label: "Cash" }, { id: "ESEWA_QR", label: "eSewa QR" }, { id: "KHALTI_QR", label: "Khalti QR" },
   { id: "FONEPAY_QR", label: "Fonepay QR" }, { id: "CARD", label: "Card" }, { id: "BANK", label: "Bank" },
-  { id: "VOUCHER", label: "Store credit" },
+  { id: "VOUCHER", label: "Store credit" }, { id: "GIFT_CARD", label: "Gift card" },
 ];
 const REASONS = ["Loyal customer", "Damaged / display piece", "Staff purchase", "Bulk purchase", "Price match", "Festival offer", "Other"];
 const rupees = (s: string) => Math.round((Number(s.replace(/[^\d.]/g, "")) || 0) * 100);
@@ -39,7 +41,7 @@ const newRef = () => `pos-${Date.now().toString(36)}-${Math.random().toString(36
  * with no internet; its cashier and shift come from the device.
  */
 export function PosTerminal({ cashier, shift, shops, standalone }: { cashier: Cashier; shift: Shift; shops: { id: string; name: string }[]; standalone?: boolean }) {
-  const [mode, setMode] = useState<"sale" | "order" | "return" | "pickup">("sale");
+  const [mode, setMode] = useState<"sale" | "order" | "return" | "pickup" | "gift">("sale");
   const session = useMemo<TillSession | null>(() => (shift ? {
     cashierId: cashier.id, cashierName: cashier.name, discountLimit: cashier.discountLimit,
     shift: { id: shift.id, storeId: shift.storeId, store: shift.store, openedAt: shift.openedAt, openingFloat: shift.openingFloat, expectedCash: shift.expectedCash, sales: shift.sales, total: shift.total },
@@ -55,13 +57,13 @@ export function PosTerminal({ cashier, shift, shops, standalone }: { cashier: Ca
     <div>
       {banner}
       <div className="no-scrollbar -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-line bg-white px-4 md:-mx-8 md:px-8">
-        {(["sale", "order", "return", "pickup"] as const).map((m) => (
+        {(["sale", "order", "return", "pickup", "gift"] as const).map((m) => (
           <button key={m} onClick={() => setMode(m)} disabled={!till.online && m !== "sale"} title={!till.online && m !== "sale" ? "Needs the internet" : undefined} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-[14px] font-medium disabled:opacity-40", active === m ? "border-ink" : "border-transparent text-muted hover:text-ink")}>
-            {m === "sale" ? "Sale" : m === "order" ? "Order for a customer" : m === "return" ? "Return / exchange" : "Pickups"}
+            {m === "sale" ? "Sale" : m === "order" ? "Order for a customer" : m === "return" ? "Return / exchange" : m === "pickup" ? "Pickups" : "Gift cards"}
           </button>
         ))}
       </div>
-      {active === "sale" ? <Terminal cashier={cashier} shift={shift} session={session} till={till} /> : active === "order" ? <OrderPanel shop={shift.store} /> : active === "return" ? <ReturnPanel canApprove={cashier.canApproveReturns} /> : <PickupPanel shop={shift.store} />}
+      {active === "sale" ? <Terminal cashier={cashier} shift={shift} session={session} till={till} /> : active === "order" ? <OrderPanel shop={shift.store} /> : active === "return" ? <ReturnPanel canApprove={cashier.canApproveReturns} /> : active === "pickup" ? <PickupPanel shop={shift.store} /> : <GiftCardPanel shop={shift.store} canApprove={cashier.canApproveReturns} />}
     </div>
   );
 }
@@ -188,8 +190,18 @@ function Terminal({ cashier, shift, session, till }: { cashier: Cashier; shift: 
 
   const addTender = (method: TenderMethod) => {
     if (remaining <= 0 || (offline && !(OFFLINE_METHODS as readonly string[]).includes(method))) return;
-    setTenders((ts) => [...ts, { method, amount: remaining, tendered: method === "CASH" ? remaining : undefined, reference: method === "VOUCHER" ? "" : undefined }]);
+    setTenders((ts) => [...ts, { method, amount: remaining, tendered: method === "CASH" ? remaining : undefined, reference: method === "VOUCHER" || method === "GIFT_CARD" ? "" : undefined }]);
   };
+
+  // what's on the card decides how much it pays; the rest stays to be paid another way
+  const checkCard = (i: number) => startPay(async () => {
+    const t = tenders[i];
+    if (!t?.reference?.trim()) return;
+    const r = await checkGiftCard(t.reference).catch(() => null);
+    if (!r?.ok) { toast.error(r?.error ?? "No connection. Gift cards need the internet."); return; }
+    if (!r.balance) { toast.error(`${r.no} has nothing left on it.`); return; }
+    setTenders((ts) => ts.map((x, j) => (j === i ? { ...x, amount: Math.min(r.balance, x.amount), balance: r.balance } : x)));
+  });
 
   const reset = () => { setLines([]); setDiscount(null); setPin(""); setTenders([]); setCustomer({ name: "", phone: "", pan: "" }); setResults([]); setQuery(""); clientRef.current = newRef(); };
 
@@ -223,7 +235,7 @@ function Terminal({ cashier, shift, session, till }: { cashier: Cashier; shift: 
     reset();
   });
 
-  const canComplete = offline ? lines.length > 0 && remaining === 0 && !offlineProblem : lines.length > 0 && remaining === 0 && tenders.every((t) => t.method !== "VOUCHER" || !!t.reference?.trim()) && (!discountAmount || (discount?.reason && (!needsPin || /^\d{4,6}$/.test(pin)))) && tenders.every((t) => t.method !== "CASH" || (t.tendered ?? 0) >= t.amount);
+  const canComplete = offline ? lines.length > 0 && remaining === 0 && !offlineProblem : lines.length > 0 && remaining === 0 && tenders.every((t) => (t.method !== "VOUCHER" && t.method !== "GIFT_CARD") || !!t.reference?.trim()) && (!discountAmount || (discount?.reason && (!needsPin || /^\d{4,6}$/.test(pin)))) && tenders.every((t) => t.method !== "CASH" || (t.tendered ?? 0) >= t.amount);
 
   return (
     <div className="-mx-4 -mb-4 flex min-h-[calc(100vh-110px)] flex-col md:-mx-8 md:-mb-8 lg:flex-row">
@@ -325,11 +337,17 @@ function Terminal({ cashier, shift, session, till }: { cashier: Cashier; shift: 
           {tenders.length > 0 && (
             <ul className="space-y-1.5">
               {tenders.map((t, i) => (
-                <li key={i} className="flex items-center gap-2 rounded-md bg-white p-2 text-[13px]">
+                <li key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-white p-2 text-[13px]">
                   <span className="w-20 font-medium">{METHODS.find((m) => m.id === t.method)?.label}</span>
                   <input value={t.amount / 100} onChange={(e) => setTenders((ts) => ts.map((x, j) => (j === i ? { ...x, amount: rupees(e.target.value), tendered: x.method === "CASH" ? Math.max(x.tendered ?? 0, rupees(e.target.value)) : undefined } : x)))} inputMode="decimal" aria-label="Amount" className="h-8 w-20 rounded border border-line px-2 tabular-nums" />
                   {t.method === "CASH" ? (
                     <label className="flex items-center gap-1 text-muted">received<input value={(t.tendered ?? 0) / 100} onChange={(e) => setTenders((ts) => ts.map((x, j) => (j === i ? { ...x, tendered: rupees(e.target.value) } : x)))} inputMode="decimal" aria-label="Cash received" className="h-8 w-20 rounded border border-line px-2 tabular-nums text-ink" /></label>
+                  ) : t.method === "GIFT_CARD" ? (
+                    <span className="order-last flex w-full items-center gap-2">
+                      {/* Enter: a scanned code is checked at once */}
+                      <input autoFocus value={t.reference ?? ""} onChange={(e) => setTenders((ts) => ts.map((x, j) => (j === i ? { ...x, reference: e.target.value.toUpperCase(), balance: undefined } : x)))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); checkCard(i); } }} placeholder="Scan or type the code" aria-label="Gift card code" autoComplete="off" className="h-8 min-w-0 flex-1 rounded border border-line px-2 font-mono" />
+                      {t.balance === undefined ? <button onClick={() => checkCard(i)} disabled={paying || !t.reference?.trim()} className="h-8 rounded border border-line px-2.5 hover:border-ink disabled:opacity-40">Check</button> : <span className="whitespace-nowrap text-success">{formatPrice(t.balance)} on card</span>}
+                    </span>
                   ) : (
                     <input value={t.reference ?? ""} onChange={(e) => setTenders((ts) => ts.map((x, j) => (j === i ? { ...x, reference: e.target.value } : x)))} placeholder={t.method === "VOUCHER" ? "Voucher code CR-…" : offline ? "Txn ID (needed offline)" : "Txn ID (optional)"} aria-label="Transaction reference" className="h-8 min-w-0 flex-1 rounded border border-line px-2" />
                   )}
@@ -399,7 +417,7 @@ function CloseShift({ shift, onClose }: { shift: NonNullable<Shift>; onClose: ()
       <h2 className="text-[20px] font-semibold">Close shift</h2>
       <dl className="mt-4 space-y-1.5 text-[14px]">
         <div className="flex justify-between"><dt className="text-muted">Opening cash</dt><dd className="tabular-nums">{formatPrice(shift.openingFloat)}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted">Cash sales</dt><dd className="tabular-nums">{formatPrice(shift.expectedCash - shift.openingFloat)}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted">Cash taken, less refunds</dt><dd className="tabular-nums">{formatPrice(shift.expectedCash - shift.openingFloat)}</dd></div>
         <div className="flex justify-between font-semibold"><dt>Expected in drawer</dt><dd className="tabular-nums">{formatPrice(shift.expectedCash)}</dd></div>
       </dl>
       <label className="mt-4 block text-[13px] font-medium text-ink-soft">Cash counted (Rs.)

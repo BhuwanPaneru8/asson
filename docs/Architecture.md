@@ -70,6 +70,7 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ core; returns ⬜ |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
+| Gift cards | Sell, spend, return, void, new code, liability | `lib/gift-cards.ts`, `lib/gift-card-shared.ts`, `actions/gift-cards.ts`, `components/pos/gift-card-panel.tsx`, `/admin/gift-cards`, `/gift-card` | ✅ |
 | Returns | Store returns and exchanges, store credit | `actions/returns.ts`, `components/pos/return-panel.tsx` | ✅ |
 | Shipping | NCM integration | — | ⬜ Phase 6 |
 | Reporting | Dashboard, daily closing | `app/admin/page.tsx` | 🟡 |
@@ -169,6 +170,7 @@ erDiagram
 | `Variant.costPrice` / `OrderItem.unitCost` | Weighted-average cost (owner-only) and the cost snapshotted on each sale line, so profit never changes retroactively |
 | `Return` / `ReturnItem` | Store return against any delivered order: lines with condition (RESELLABLE restocks, DAMAGED quarantined), refund method, approver, voucher code, idempotency `clientRef` |
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
+| `GiftCard` / `GiftCardEntry` | A sold gift card (code stored only as a SHA-256 hash plus its last 4 characters, `balance`, status) and its append-only ledger: SOLD, SPENT, RETURNED, VOIDED. Database rules: entries can't be changed or deleted, balance ≥ 0 and always Σ entries (deferred trigger). `Order.giftCardAmount` = what cards pay of an order now, so **what's left to collect is `payable(o)`, never `o.total`**; `Return.giftCardAmount` = the part of a refund put back on a card |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
 

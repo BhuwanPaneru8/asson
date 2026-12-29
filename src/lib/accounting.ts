@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
 import { store } from "./config";
-import { ktmDate } from "./pos";
+import { ktmDate, TENDER_LABEL } from "./pos";
+import { giftCardNo } from "./gift-card-shared";
 import { EXPENSE_LABEL } from "./finance";
 import { PAY_METHOD_LABEL, billNo, paymentNo } from "./payables";
 import { formatOrderNumber } from "./utils";
@@ -116,11 +117,22 @@ export async function expensesRegister(p: Period) {
   return rows.map((e) => ({ date: e.date, category: EXPENSE_LABEL[e.category], description: e.description, paidVia: e.paidVia ?? "", amount: e.amount }));
 }
 
+/** Every gift card movement: positive adds to what we owe, negative takes from it. Not sales: those are in the sales register. */
+export async function giftCardRegister(p: Period) {
+  const { start, end } = periodBounds(p);
+  const rows = await db.giftCardEntry.findMany({
+    where: { createdAt: { gte: start, lt: end } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { card: { select: { number: true, paidBy: true, store: { select: { name: true } } } }, order: { select: { number: true } } },
+  });
+  const KIND = { SOLD: "Sold", SPENT: "Spent", RETURNED: "Returned to card", VOIDED: "Sale undone" };
+  return rows.map((e) => ({ date: ktmDate(e.createdAt), card: giftCardNo(e.card.number), shop: e.card.store.name, kind: KIND[e.kind], order: e.order ? formatOrderNumber(e.order.number) : "", paidBy: e.kind === "SOLD" || e.kind === "VOIDED" ? TENDER_LABEL[e.card.paidBy] : "", amount: e.delta, balance: e.balanceAfter }));
+}
+
 /** Totals for the period, including the VAT position (output VAT on sales less returns, minus input VAT on supplier bills). */
 export async function accountingSummary(p: Period) {
   const { start, end } = periodBounds(p);
   const since = await invoicingStart();
-  const [sales, returns, purchases, payments, expenses, uninvoiced] = await Promise.all([salesRegister(p), returnsRegister(p), purchaseRegister(p), paymentsRegister(p), expensesRegister(p),
+  const [sales, returns, purchases, payments, expenses, giftCardMoves, uninvoiced] = await Promise.all([salesRegister(p), returnsRegister(p), purchaseRegister(p), paymentsRegister(p), expensesRegister(p), db.giftCardEntry.count({ where: { createdAt: { gte: start, lt: end } } }),
     // orders placed in the period that aren't invoiced yet (on their way): the timing difference with the P&L
     since ? db.order.aggregate({ where: { createdAt: { gte: since > start ? since : start, lt: end }, status: { not: "CANCELLED" }, invoice: null, total: { gt: 0 } }, _count: { _all: true }, _sum: { total: true } }) : null]);
   const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + f(r), 0);
@@ -132,6 +144,7 @@ export async function accountingSummary(p: Period) {
     purchases: { count: purchases.length, total: sum(purchases, (r) => r.total), taxable: sum(purchases, (r) => r.taxable), vat: inputVat, missingPan: purchases.filter((r) => r.vat > 0 && !r.pan).length },
     payments: { count: payments.length, total: sum(payments, (r) => r.amount) },
     expenses: { count: expenses.length, total: sum(expenses, (r) => r.amount) },
+    giftCards: { count: giftCardMoves },
     vat: { output: outputVat, input: inputVat, payable: outputVat - inputVat },
     uninvoiced: { count: uninvoiced?._count._all ?? 0, total: uninvoiced?._sum.total ?? 0 },
   };
@@ -145,5 +158,6 @@ export const REGISTERS = {
   purchases: { label: "Purchase register", load: purchaseRegister, header: ["Bill date", "Bill", "Supplier", "Supplier PAN", "Supplier invoice", "Taxable value", "VAT", "Total", "Paid so far", "Due date", "Purchase order"], row: (r: Awaited<ReturnType<typeof purchaseRegister>>[number]) => [r.date, r.bill, r.supplier, r.pan, r.invoice, rs(r.taxable), rs(r.vat), rs(r.total), rs(r.paid), r.due, r.po] },
   payments: { label: "Supplier payments", load: paymentsRegister, header: ["Date", "Payment", "Supplier", "Supplier PAN", "Method", "Reference", "Amount", "Against bills", "Kept as credit"], row: (r: Awaited<ReturnType<typeof paymentsRegister>>[number]) => [r.date, r.payment, r.supplier, r.pan, r.method, r.reference, rs(r.amount), r.bills, rs(r.credit)] },
   expenses: { label: "Expenses", load: expensesRegister, header: ["Date", "Category", "Description", "Paid via", "Amount"], row: (r: Awaited<ReturnType<typeof expensesRegister>>[number]) => [r.date, r.category, r.description, r.paidVia, rs(r.amount)] },
+  giftcards: { label: "Gift card movements", load: giftCardRegister, header: ["Date", "Gift card", "Sold at", "Movement", "Order", "Paid by", "Change in liability", "Card balance after"], row: (r: Awaited<ReturnType<typeof giftCardRegister>>[number]) => [r.date, r.card, r.shop, r.kind, r.order, r.paidBy, rs(r.amount), rs(r.balance)] },
 } as const;
 export type RegisterKey = keyof typeof REGISTERS;

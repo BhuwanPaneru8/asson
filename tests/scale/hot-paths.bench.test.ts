@@ -92,7 +92,7 @@ it("hot paths stay within budget at national scale", async () => {
       await time("deliveries: desk with return rates (whole network)", STAFF, () => deliveriesDesk({ all: true }));
       await time("deliveries: desk for one warehouse", STAFF, () => deliveriesDesk({ all: false, storeIds: [busy.storeId] }));
       // the call queue: COD risk for a page of 30 orders (history by phone, district return rates)
-      const page = await db.order.findMany({ where: { channel: "ONLINE" }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, phone: true, total: true, shippingAddress: true } });
+      const page = await db.order.findMany({ where: { channel: "ONLINE" }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, phone: true, total: true, giftCardAmount: true, shippingAddress: true } });
       await time("orders: COD risk for a page of the call queue", STAFF, () => codRiskFor(page));
       // 100 parcels packed, scanned onto a manifest and handed over (each shipping through transitionOrder), rolled back
       await time("manifests: scan 100 parcels and hand them over", REPORT, () => db.$transaction(async (tx) => {

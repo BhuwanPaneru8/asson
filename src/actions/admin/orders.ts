@@ -13,6 +13,7 @@ import { TransitionError, transitionOrder } from "@/lib/orders";
 import { after } from "next/server";
 import { dispatchNotifications } from "@/lib/notifications";
 import { changeAddress, EditError, reduceItem, swapSize } from "@/lib/order-edits";
+import { payable } from "@/lib/gift-card-shared";
 
 const sendSoon = () => after(() => dispatchNotifications().catch(reportErrorSoon("dispatchNotifications")));
 
@@ -67,8 +68,8 @@ export async function markPaid(orderId: string, reference?: string): Promise<R> 
     const res = await tx.order.updateMany({ where: { id: orderId, paymentStatus: "PENDING" }, data: { paymentStatus: "PAID", paymentRef: reference?.slice(0, 100) || undefined } });
     if (!res.count) return false;
     await tx.orderEvent.create({ data: { orderId, message: `Payment marked as received${reference ? ` (${reference})` : ""}`, actor: staff.email } });
-    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { number: true, total: true, paymentMethod: true } });
-    await audit(tx, staff, { action: "order.paid", entity: ["Order", orderId], summary: `${formatOrderNumber(o.number)}: marked paid ${formatPrice(o.total)} (${o.paymentMethod})${reference ? ` ref ${reference.slice(0, 60)}` : ""}`, changes: { paymentStatus: ["PENDING", "PAID"] } });
+    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { number: true, total: true, giftCardAmount: true, paymentMethod: true } });
+    await audit(tx, staff, { action: "order.paid", entity: ["Order", orderId], summary: `${formatOrderNumber(o.number)}: marked paid ${formatPrice(payable(o))} (${o.paymentMethod})${reference ? ` ref ${reference.slice(0, 60)}` : ""}`, changes: { paymentStatus: ["PENDING", "PAID"] } });
     return true;
   });
   if (!ok) return { ok: false, error: "Payment is not pending." };
@@ -118,9 +119,9 @@ export async function recordCodRemittance(input: z.input<typeof remitSchema>): P
   const d = p.data;
   try {
     await db.$transaction(async (tx) => {
-      const orders = await tx.order.findMany({ where: { ...COURIER_OWES, id: { in: d.orderIds } }, select: { id: true, total: true } });
+      const orders = await tx.order.findMany({ where: { ...COURIER_OWES, id: { in: d.orderIds } }, select: { id: true, total: true, giftCardAmount: true } });
       if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders aren't COD cash a courier owes us (not delivered, collected at a shop, or already remitted). Refresh and try again.");
-      const expected = orders.reduce((s, o) => s + o.total, 0);
+      const expected = orders.reduce((s, o) => s + payable(o), 0);
       const rem = await tx.codRemittance.create({ data: { carrier: d.carrier, reference: d.reference, expected, received: d.received, note: d.note || null, createdById: staff.id } });
       const res = await tx.order.updateMany({ where: { id: { in: d.orderIds }, codRemittanceId: null }, data: { codRemittanceId: rem.id } });
       if (res.count !== d.orderIds.length) throw new TransitionError("Another remittance just claimed some of these orders.");

@@ -151,7 +151,7 @@ Use **Order for a customer**: see where it's in stock, choose pickup here or del
     summary: "Checking the item, choosing the condition, the manager's PIN, and how the money goes back.",
     audience: ["cashier", "shop-manager"],
     minutes: 3,
-    version: 1,
+    version: 2,
     related: ["sys-pos", "sys-damaged", "shop-policies"],
     body: `1. Find the sale (receipt number or phone). Online orders can be returned at a shop too: find by order number.
 2. Check the policy: within 7 days, unworn, unwashed, unaltered, tags on. Innerwear, socks and altered items only if faulty. Outside policy: call your manager before saying no.
@@ -160,7 +160,7 @@ Use **Order for a customer**: see where it's in stock, choose pickup here or del
    - **DAMAGED**: worn, marked, broken or faulty. It goes to the damaged register by itself. Put it in the damaged box, never on the shelf.
 4. Choose the reason: size too small or large, colour, quality / defect, changed mind.
 5. A manager types their PIN to approve.
-6. **Refund as**: the original method (cash from the drawer, card, wallet) or **store credit**.
+6. **Refund as**: the original method (cash from the drawer, card, wallet) or **store credit**. What a gift card paid goes back on that gift card first, by itself; never give it as cash.
 7. Give the customer the return receipt.
 
 ## Size swap

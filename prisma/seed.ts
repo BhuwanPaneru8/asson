@@ -164,7 +164,7 @@ async function main() {
   const started = Date.now();
   console.log(`Resetting data… (${IS_E2E ? "E2E database" : "development"})`);
   // append-only tables (triggers block DELETE): the cash book, the damaged register, statement lines, the audit trail
-  await db.$executeRawUnsafe(`TRUNCATE "StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
+  await db.$executeRawUnsafe(`TRUNCATE "GiftCardEntry","GiftCard","StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
   // issued invoices and credit notes can't be deleted (triggers): TRUNCATE them and their prints/CBMS outbox, and restart numbering
   await db.$executeRawUnsafe(`TRUNCATE "CbmsSync", "InvoicePrint", "CreditNote", "TaxInvoice", "InvoiceSeries"`);
   // closed months and filed VAT returns lock expenses, bills and payments (triggers): clear them before wiping

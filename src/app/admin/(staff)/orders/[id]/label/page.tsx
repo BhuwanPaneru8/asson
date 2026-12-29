@@ -5,6 +5,7 @@ import { store } from "@/lib/config";
 import { code128Svg } from "@/lib/barcode";
 import { addressLines, formatOrderNumber, formatPrice } from "@/lib/utils";
 import { PrintButton } from "@/components/admin/print-button";
+import { payable } from "@/lib/gift-card-shared";
 
 export const metadata = { title: "Shipping label" };
 
@@ -33,7 +34,7 @@ export default async function ShippingLabel({ params }: { params: Promise<{ id: 
           {a.district && <p className="mt-[2mm] inline-block bg-black px-[2mm] py-[0.5mm] text-[14pt] font-bold uppercase text-white">{a.district}</p>}
         </div>
         <div className={`mb-[3mm] border-2 border-black p-[2mm] text-center ${cod ? "" : "border-dashed"}`}>
-          {order.exchangeFor ? <><p className="text-[13pt] font-bold uppercase">Exchange — collect {order.exchangeFor.items.reduce((s, i) => s + i.quantity, 0)} old item(s)</p><p className="text-[9pt]">EX-{order.exchangeFor.number} · from {formatOrderNumber(order.exchangeFor.order.number)} · no cash</p></> : cod ? <><p className="text-[9pt] font-bold uppercase">Cash on delivery — collect</p><p className="text-[22pt] font-bold leading-none">{formatPrice(order.total)}</p></> : <p className="text-[13pt] font-bold uppercase">Prepaid — do not collect</p>}
+          {order.exchangeFor ? <><p className="text-[13pt] font-bold uppercase">Exchange — collect {order.exchangeFor.items.reduce((s, i) => s + i.quantity, 0)} old item(s)</p><p className="text-[9pt]">EX-{order.exchangeFor.number} · from {formatOrderNumber(order.exchangeFor.order.number)} · no cash</p></> : cod ? <><p className="text-[9pt] font-bold uppercase">Cash on delivery — collect</p><p className="text-[22pt] font-bold leading-none">{formatPrice(payable(order))}</p></> : <p className="text-[13pt] font-bold uppercase">Prepaid — do not collect</p>}
         </div>
         <div className="h-[16mm] [&_svg]:h-full [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: code128Svg(number) }} />
         <div className="mt-[1mm] flex justify-between text-[9pt]"><span className="font-mono font-bold">{number}</span><span>{order.items.reduce((s, i) => s + i.quantity, 0)} item(s){order.trackingNumber ? ` · AWB ${order.trackingNumber}` : ""}</span></div>

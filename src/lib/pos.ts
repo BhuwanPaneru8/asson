@@ -15,10 +15,11 @@ export const TENDER_LABEL: Record<TenderMethod, string> = {
   CARD: "Card",
   BANK: "Bank transfer",
   VOUCHER: "Store credit",
+  GIFT_CARD: "Gift card",
 };
 
 export const REFUND_LABEL: Record<RefundMethod, string> = {
-  CASH: "Cash", ESEWA_QR: "eSewa", KHALTI_QR: "Khalti", FONEPAY_QR: "Fonepay", CARD: "Card", BANK: "Bank transfer", STORE_CREDIT: "Store credit", EXCHANGE: "Size exchange (no refund)",
+  CASH: "Cash", ESEWA_QR: "eSewa", KHALTI_QR: "Khalti", FONEPAY_QR: "Fonepay", CARD: "Card", BANK: "Bank transfer", STORE_CREDIT: "Store credit", EXCHANGE: "Size exchange (no refund)", GIFT_CARD: "Gift card",
 };
 
 /** Calendar date (YYYY-MM-DD) in Nepal for a moment in time. */
@@ -50,14 +51,16 @@ export async function getOpenShift(cashierId: string) {
   return db.shift.findFirst({ where: { cashierId, status: "OPEN" }, orderBy: { openedAt: "desc" } });
 }
 
-/** Cash that should be in the drawer: opening float + cash sales − cash refunds on this shift. */
+/** Cash that should be in the drawer: opening float + cash sales + gift cards sold for cash − cash refunds on this shift. */
 export async function expectedCashForShift(shiftId: string) {
-  const [shift, cash, refunds] = await Promise.all([
+  const [shift, cash, refunds, giftCards] = await Promise.all([
     db.shift.findUniqueOrThrow({ where: { id: shiftId } }),
     db.tender.aggregate({ where: { method: "CASH", order: { shiftId } }, _sum: { amount: true } }),
-    db.return.aggregate({ where: { shiftId, refundMethod: "CASH" }, _sum: { refundAmount: true } }),
+    db.return.aggregate({ where: { shiftId, refundMethod: "CASH" }, _sum: { refundAmount: true, giftCardAmount: true } }),
+    // (a sale undone while the shift was open gave its cash back)
+    db.giftCard.aggregate({ where: { shiftId, paidBy: "CASH", voidedAt: null }, _sum: { initialValue: true } }),
   ]);
-  return shift.openingFloat + (cash._sum.amount ?? 0) - (refunds._sum.refundAmount ?? 0);
+  return shift.openingFloat + (cash._sum.amount ?? 0) + (giftCards._sum.initialValue ?? 0) - ((refunds._sum.refundAmount ?? 0) - (refunds._sum.giftCardAmount ?? 0));
 }
 
 export async function isDayLocked(storeId: string, date: string) {
@@ -71,7 +74,7 @@ export async function buildDaySummary(storeId: string, date: string) {
   const { start, end } = dayBounds(date);
   const storeSales = { channel: "STORE" as const, shift: { storeId }, createdAt: { gte: start, lt: end } };
 
-  const [sales, units, tenders, discounted, shifts, online, cancelled, adjustments, staff, returns, soldItems, pickups] = await Promise.all([
+  const [sales, units, tenders, discounted, shifts, online, cancelled, adjustments, staff, returns, soldItems, pickups, giftCardSales] = await Promise.all([
     db.order.aggregate({ where: storeSales, _count: { _all: true }, _sum: { subtotal: true, discount: true, total: true } }),
     db.orderItem.aggregate({ where: { order: storeSales }, _sum: { quantity: true } }),
     db.tender.groupBy({ by: ["method"], where: { order: storeSales }, _sum: { amount: true }, _count: { _all: true } }),
@@ -91,10 +94,12 @@ export async function buildDaySummary(storeId: string, date: string) {
     }),
     db.user.findMany({ where: { role: { not: "CUSTOMER" } }, select: { id: true, name: true } }),
     // only returns taken at this shop (cash refunds also sit on its shifts); exchanges refund nothing
-    db.return.findMany({ where: { storeId, createdAt: { gte: start, lt: end }, refundMethod: { not: "EXCHANGE" } }, select: { id: true, number: true, refundAmount: true, refundMethod: true, reason: true, processedById: true, approvedById: true, voucherCode: true, items: { select: { quantity: true, condition: true } } }, orderBy: { createdAt: "asc" } }),
+    db.return.findMany({ where: { storeId, createdAt: { gte: start, lt: end }, refundMethod: { not: "EXCHANGE" } }, select: { id: true, number: true, refundAmount: true, giftCardAmount: true, refundMethod: true, reason: true, processedById: true, approvedById: true, voucherCode: true, items: { select: { quantity: true, condition: true } } }, orderBy: { createdAt: "asc" } }),
     db.orderItem.findMany({ where: { order: storeSales }, select: { unitPrice: true, unitCost: true, quantity: true, order: { select: { subtotal: true, discount: true } } } }),
     // click-and-collect orders paid at this shop's counter (online orders, so not in store sales)
     db.tender.findMany({ where: { createdAt: { gte: start, lt: end }, order: { channel: "ONLINE", shift: { storeId } } }, select: { method: true, amount: true } }),
+    // gift cards sold here: money taken, but not a sale until the card is spent
+    db.giftCard.groupBy({ by: ["paidBy"], where: { storeId, voidedAt: null, createdAt: { gte: start, lt: end } }, _sum: { initialValue: true }, _count: { _all: true } }),
   ]);
 
   const [offlineWaiting, offlineToCheck] = await Promise.all([
@@ -102,6 +107,9 @@ export async function buildDaySummary(storeId: string, date: string) {
     db.posException.count({ where: { storeId, resolvedAt: null, order: { createdAt: { gte: start, lt: end } } } }),
   ]);
   const name = (id: string | null | undefined) => staff.find((s) => s.id === id)?.name ?? (id ? "Unknown" : "—");
+
+  /** what left the drawer (or came back as store credit): the part of a refund that didn't go back on a gift card */
+  const paidOut = (method: RefundMethod) => returns.filter((r) => r.refundMethod === method).reduce((s, r) => s + r.refundAmount - r.giftCardAmount, 0);
 
   // Live expected cash for shifts that are still open
   const shiftRows = await Promise.all(
@@ -157,15 +165,23 @@ export async function buildDaySummary(storeId: string, date: string) {
       floats: shiftRows.reduce((s, r) => s + r.openingFloat, 0),
       sales: tenders.find((t) => t.method === "CASH")?._sum.amount ?? 0,
       pickups: pickups.filter((t) => t.method === "CASH").reduce((s, t) => s + t.amount, 0),
-      refunds: returns.filter((r) => r.refundMethod === "CASH").reduce((s, r) => s + r.refundAmount, 0),
+      refunds: paidOut("CASH"),
+      giftCards: giftCardSales.find((g) => g.paidBy === "CASH")?._sum.initialValue ?? 0,
       expected: shiftRows.reduce((s, r) => s + r.expectedCash, 0),
       counted: shiftRows.every((r) => r.countedCash != null) ? shiftRows.reduce((s, r) => s + (r.countedCash ?? 0), 0) : null,
       difference: cashDifference,
     },
-    returns: returns.map((r) => ({ id: r.id, number: r.number, amount: r.refundAmount, method: r.refundMethod, reason: r.reason, voucher: r.voucherCode, by: name(r.processedById), approver: name(r.approvedById), units: r.items.reduce((s, i) => s + i.quantity, 0) })),
-    refunds: { total: returns.reduce((s, r) => s + r.refundAmount, 0), cash: returns.filter((r) => r.refundMethod === "CASH").reduce((s, r) => s + r.refundAmount, 0), credit: returns.filter((r) => r.refundMethod === "STORE_CREDIT").reduce((s, r) => s + r.refundAmount, 0), damagedUnits },
+    returns: returns.map((r) => ({ id: r.id, number: r.number, amount: r.refundAmount, onGiftCard: r.giftCardAmount, method: r.refundMethod, reason: r.reason, voucher: r.voucherCode, by: name(r.processedById), approver: name(r.approvedById), units: r.items.reduce((s, i) => s + i.quantity, 0) })),
+    refunds: { total: returns.reduce((s, r) => s + r.refundAmount, 0), cash: paidOut("CASH"), credit: paidOut("STORE_CREDIT"), damagedUnits },
     profit: { revenue: storeRevenue, cogs: storeCogs, gross: storeRevenue - storeCogs, uncosted: soldItems.filter((i) => i.unitCost == null).reduce((s, i) => s + i.quantity, 0) },
     pickups: { count: pickups.length, total: pickups.reduce((s, t) => s + t.amount, 0) },
+    giftCards: {
+      count: giftCardSales.reduce((s, g) => s + g._count._all, 0),
+      total: giftCardSales.reduce((s, g) => s + (g._sum.initialValue ?? 0), 0),
+      /** put back on cards by today's returns */
+      returned: returns.reduce((s, r) => s + r.giftCardAmount, 0),
+      byMethod: giftCardSales.map((g) => ({ method: g.paidBy, label: TENDER_LABEL[g.paidBy], amount: g._sum.initialValue ?? 0, count: g._count._all })),
+    },
     alerts,
     allShiftsClosed: shiftRows.every((r) => r.status === "CLOSED"),
     offline: { waiting: offlineWaiting.sales, toCheck: offlineToCheck },

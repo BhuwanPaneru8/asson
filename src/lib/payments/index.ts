@@ -7,13 +7,14 @@ import { TransitionError, transitionOrder } from "../orders";
 import { formatOrderNumber } from "../utils";
 import { buildEsewaForm, esewaEnabled, esewaStatus } from "./esewa";
 import { khaltiEnabled, khaltiInitiate, khaltiLookup } from "./khalti";
+import { payable } from "../gift-card-shared";
 
 /**
  * Online payments for Nepal (eSewa, Khalti).
  *
  * Invariants:
  *  - An order is marked PAID only after the provider confirms it server-to-server (signed eSewa
- *    response or Khalti lookup), and only if the confirmed amount equals the order total.
+ *    response or Khalti lookup), and only if the confirmed amount equals what the order still owes.
  *  - Settling is idempotent: duplicate callbacks, refreshes and reconciliation can't double-apply.
  *  - Unpaid online orders hold stock only until `paymentDueAt`; then they are reconciled once more
  *    with the provider and cancelled (restocking) if still unpaid.
@@ -51,7 +52,7 @@ export async function startPayment(orderId: string, provider: PaymentProvider): 
 
   // Each attempt needs a fresh, unique id (eSewa rejects reused transaction_uuids)
   const reference = `${formatOrderNumber(order.number)}-${randomBytes(4).toString("hex")}`;
-  const payment = await db.payment.create({ data: { orderId, provider, amount: order.total, reference } });
+  const payment = await db.payment.create({ data: { orderId, provider, amount: payable(order), reference } });
 
   // Give the customer a fresh window for this attempt, without holding stock indefinitely
   const cap = new Date(order.createdAt.getTime() + MAX_HOLD_MIN * 60_000);
@@ -61,8 +62,8 @@ export async function startPayment(orderId: string, provider: PaymentProvider): 
   if (provider === "ESEWA") {
     const { action, fields } = buildEsewaForm({
       reference,
-      total: order.total,
-      deliveryCharge: order.shippingFee,
+      total: payable(order),
+      deliveryCharge: order.giftCardAmount ? 0 : order.shippingFee, // eSewa wants the parts to add up to the total
       successUrl: `${siteUrl()}/api/payments/esewa/success/${reference}`,
       failureUrl: `${siteUrl()}/api/payments/esewa/failure/${reference}`,
     });
@@ -73,7 +74,7 @@ export async function startPayment(orderId: string, provider: PaymentProvider): 
   const r = await khaltiInitiate({
     reference,
     orderName: `${formatOrderNumber(order.number)}`,
-    amount: order.total,
+    amount: payable(order),
     returnUrl: `${siteUrl()}/api/payments/khalti/return`,
     websiteUrl: siteUrl(),
     customer: { name: addr?.fullName ?? "Customer", email: order.email, phone: order.phone },
@@ -91,10 +92,10 @@ export async function startPayment(orderId: string, provider: PaymentProvider): 
 export async function settlePaid(paymentId: string, opts: { amount: number; providerTxn: string | null; raw: unknown }) {
   return db.$transaction(async (tx) => {
     const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: true } });
-    if (opts.amount !== p.order.total || opts.amount !== p.amount) {
+    if (opts.amount !== payable(p.order) || opts.amount !== p.amount) {
       // Amount mismatch = possible tampering. Never mark paid; flag for a human.
       await tx.payment.update({ where: { id: p.id }, data: { status: "AMBIGUOUS", raw: opts.raw as Prisma.InputJsonValue } });
-      await tx.orderEvent.create({ data: { orderId: p.orderId, actor: "system", message: `⚠ ${PROVIDER_LABEL[p.provider]} reported ${opts.amount / 100} but order total is ${p.order.total / 100}. Not marked paid — review.` } });
+      await tx.orderEvent.create({ data: { orderId: p.orderId, actor: "system", message: `⚠ ${PROVIDER_LABEL[p.provider]} reported ${opts.amount / 100} but ${payable(p.order) / 100} is due. Not marked paid — review.` } });
       return { ok: false as const, orderId: p.orderId };
     }
     const changed = await tx.payment.updateMany({ where: { id: p.id, status: { not: "COMPLETED" } }, data: { status: "COMPLETED", providerTxn: opts.providerTxn, raw: opts.raw as Prisma.InputJsonValue } });

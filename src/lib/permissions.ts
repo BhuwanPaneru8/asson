@@ -37,13 +37,14 @@ export type Permission =
   | "self.time" // clock in/out and request leave (every staff member)
   | "payroll" // salaries, tax bands, payslips: owner only
   | "ops.manage" // send announcements, set checklists, see every shop's checklists
+  | "giftcards" // look up gift cards, block one, give a lost one a new code (selling needs only the till)
   | "care"; // customer care queue: answer complaints and order problems
 
 const MAP: Record<StaffRole, Permission[]> = {
   CASHIER: ["pos.sell", "catalog.view", "stock.count", "self.time"],
   STAFF: ["dashboard", "orders", "catalog.view", "reviews", "transfers", "stock.count", "self.time", "care"],
-  MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care"],
-  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care"],
+  MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care", "giftcards"],
+  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care", "giftcards"],
 };
 
 export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Customer", CASHIER: "Cashier", STAFF: "Fulfilment staff", MANAGER: "Manager", ADMIN: "Owner" };
@@ -58,6 +59,7 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
   "pos.sell": { label: "Sell at the till", group: "Selling" },
   "approve.discount": { label: "Approve discounts (with their PIN)", group: "Selling" },
   "approve.return": { label: "Approve returns (with their PIN)", group: "Selling" },
+  giftcards: { label: "Gift cards: look up, block, replace a lost code", group: "Selling" },
   closing: { label: "Close the day, count cash, bank deposits, COD remittance", group: "Selling" },
   dashboard: { label: "Dashboard and Needs attention", group: "Orders" },
   orders: { label: "Online orders, fulfilment, pick lists, notifications", group: "Orders" },
@@ -96,7 +98,7 @@ const EVERYONE: Permission[] = ["self.time"];
 export const JOBS: Job[] = [
   { key: "owner", label: "Owner", description: "Everything, including the team, prices, costs and payroll.", role: "ADMIN", permissions: MAP.ADMIN },
   { key: "ops-manager", label: "Operations manager", description: "Runs the shops and the warehouse across the network: orders, stock, people, approvals, insights and purchasing. No payroll or finance.", role: "MANAGER", permissions: MAP.MANAGER },
-  { key: "shop-manager", label: "Shop manager", description: "Runs one or more shops: the till, approvals, closing and cash, stock, transfers and the shop's team.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "pos.sell", "approve.discount", "approve.return", "closing", "catalog.view", "inventory.adjust", "stock.count", "transfers", "people", "ops.manage", "care", "orders", "customers"] },
+  { key: "shop-manager", label: "Shop manager", description: "Runs one or more shops: the till, approvals, closing and cash, stock, transfers and the shop's team.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "pos.sell", "approve.discount", "approve.return", "closing", "catalog.view", "inventory.adjust", "stock.count", "transfers", "people", "ops.manage", "care", "orders", "customers", "giftcards"] },
   { key: "cashier", label: "Cashier", description: "Sells at the till and counts stock. Nothing else.", role: "CASHIER", permissions: MAP.CASHIER },
   { key: "warehouse", label: "Warehouse & fulfilment", description: "Picks, packs and ships online orders, moves stock between locations, counts and receives.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "orders", "catalog.view", "transfers", "stock.count"] },
   { key: "care", label: "Customer care", description: "Answers customers: the care queue, orders, customer details and reviews.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "orders", "customers", "care", "reviews", "catalog.view"] },

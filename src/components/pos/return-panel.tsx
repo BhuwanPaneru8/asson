@@ -26,7 +26,7 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
   const [method, setMethod] = useState<Method>("STORE_CREDIT");
   const [reference, setReference] = useState("");
   const [pin, setPin] = useState("");
-  const [done, setDone] = useState<{ returnId: string; refund: number; voucherCode: string | null } | null>(null);
+  const [done, setDone] = useState<{ returnId: string; refund: number; onGiftCard: number; voucherCode: string | null } | null>(null);
   const [loading, startLoad] = useTransition();
   const [saving, startSave] = useTransition();
   const ref = useRef(newRef());
@@ -42,7 +42,11 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
 
   const total = order ? order.lines.reduce((s, l) => s + (picks[l.orderItemId]?.qty ?? 0) * l.refundPerUnit, 0) : 0;
   const count = Object.values(picks).reduce((s, p) => s + p.qty, 0);
-  const needsRef = method !== "STORE_CREDIT" && method !== "CASH";
+  // what a gift card paid goes back on it first; only the rest is refunded another way
+  const onCard = Math.min(total, order?.giftCardHeld ?? 0);
+  const rest = total - onCard;
+  const allOnCard = count > 0 && onCard > 0 && rest === 0;
+  const needsRef = !allOnCard && method !== "STORE_CREDIT" && method !== "CASH";
 
   const submit = () => startSave(async () => {
     if (!order) return;
@@ -50,7 +54,7 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
       clientRef: ref.current,
       orderId: order.orderId,
       lines: Object.entries(picks).filter(([, p]) => p.qty > 0).map(([orderItemId, p]) => ({ orderItemId, quantity: p.qty, condition: p.condition })),
-      reason, refundMethod: method, reference: reference || undefined,
+      reason, refundMethod: allOnCard ? "GIFT_CARD" : method, reference: reference || undefined,
       approverPin: canApprove ? undefined : pin,
     });
     if (!r.ok) { toast.error(r.error); return; }
@@ -68,6 +72,7 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
         <div className="mt-6 rounded-lg border border-line bg-white p-6">
           <p className="text-[13px] uppercase tracking-wider text-success">Return complete</p>
           <p className="mt-1 text-[24px] font-semibold">Refund {formatPrice(done.refund)}</p>
+          {done.onGiftCard > 0 && <p className="mt-1 text-[14px]">{formatPrice(done.onGiftCard)} is back on the gift card it was paid with. The same code works.{done.refund > done.onGiftCard && ` The other ${formatPrice(done.refund - done.onGiftCard)} was refunded the way you chose.`}</p>}
           {done.voucherCode && <p className="mt-3 rounded-md bg-accent-soft p-4 text-[15px]">Store credit code: <b className="font-mono text-[20px] tracking-wider">{done.voucherCode}</b><br /><span className="text-[13px] text-muted">For an exchange: switch to Sale, add the new item and pay with “Store credit”. Valid for 1 year, online too.</span></p>}
           <a href={`/admin/pos/return/${done.returnId}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-line px-4 hover:border-ink"><Printer className="h-4 w-4" /> Print return slip</a>
         </div>
@@ -78,7 +83,7 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
           <div className="rounded-lg border border-line bg-white">
             <div className="border-b border-line px-5 py-3 text-[13.5px]">
               <p className="font-semibold">{order.number} · {order.channel === "STORE" ? "Store sale" : "Online order"} · {order.customer}</p>
-              <p className="text-muted">Sold {formatDate(order.soldAt)} ({order.daysSince} days ago) · paid with {order.paidWith.join(", ").replace(/_QR/g, "")}</p>
+              <p className="text-muted">Sold {formatDate(order.soldAt)} ({order.daysSince} days ago) · paid with {order.paidWith.join(", ")}</p>
               {!order.withinWindow && <p className="mt-1 font-medium text-warn">Outside the return window — a manager must approve.</p>}
             </div>
             <ul className="divide-y divide-line">
@@ -119,8 +124,9 @@ export function ReturnPanel({ canApprove }: { canApprove: boolean }) {
               <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-line px-2 text-[14px]"><option value="">Select…</option>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
             </label>
             <fieldset>
-              <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Refund as</legend>
-              <div className="space-y-1.5">
+              <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{onCard > 0 && rest > 0 ? `Refund the other ${formatPrice(rest)} as` : "Refund as"}</legend>
+              {onCard > 0 && <p className="mb-1.5 rounded-md bg-accent-soft p-2.5 text-[13px]">{formatPrice(onCard)} goes back on the gift card it was paid with, never out as cash.</p>}
+              <div className={cn("space-y-1.5", allOnCard && "hidden")}>
                 {METHODS.map((m) => (
                   <label key={m.id} className={cn("flex cursor-pointer gap-2 rounded-md border p-2.5 text-[13.5px]", method === m.id ? "border-ink" : "border-line")}>
                     <input type="radio" checked={method === m.id} onChange={() => setMethod(m.id)} className="mt-0.5 accent-ink" />

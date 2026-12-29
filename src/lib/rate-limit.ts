@@ -16,3 +16,9 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   b.count++;
   return b.count <= limit;
 }
+
+/** Give a try back: for limits that should only count failures (count first, forgive on success). */
+export function forgive(key: string) {
+  const b = buckets.get(key);
+  if (b && b.count > 0) b.count--;
+}

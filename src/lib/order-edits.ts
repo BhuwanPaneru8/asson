@@ -7,6 +7,7 @@ import { allocateOrder, moveStock, StockError } from "./stock";
 import { queueOrderNotice } from "./notifications";
 import { addressFields, withProvince } from "./validators";
 import { formatOrderNumber, formatPrice } from "./utils";
+import { returnToGiftCards } from "./gift-cards";
 
 // Changing an order before it's packed, when the customer calls: a new address or phone, a different size, fewer
 // items. Stock follows exactly: units taken off the order go back to the location that reserved them (even if
@@ -61,7 +62,10 @@ async function reprice(tx: Tx, o: Loaded) {
     if (rate) shippingFee = deliveryFee(o.shippingMethod === "express" ? "express" : "standard", rate, subtotal - discount, false);
   }
   const total = subtotal - discount - o.pointsDiscount + shippingFee;
-  await tx.order.update({ where: { id: o.id }, data: { subtotal, discount, shippingFee, total } });
+  // part-paid by gift card: if the card now covers everything, the order is paid and the extra goes back on the card
+  const covered = o.giftCardAmount > 0 && o.giftCardAmount >= total;
+  await tx.order.update({ where: { id: o.id }, data: { subtotal, discount, shippingFee, total, ...(covered ? { giftCardAmount: total, paymentMethod: "ONLINE", paymentStatus: "PAID" } : {}) } });
+  if (covered) await returnToGiftCards(tx, { orderId: o.id, amount: o.giftCardAmount - total, note: "Order changed" });
   return { subtotal, discount, shippingFee, total };
 }
 
