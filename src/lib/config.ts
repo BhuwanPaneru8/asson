@@ -158,6 +158,18 @@ export const store = {
     rebalanceAfterDays: 60, // stock unsold this long at a shop can be moved to a shop that sells it
     autoDraft: false, // true: a nightly job drafts the suggested transfers by itself
   },
+  /** First allocation of a new product to the shops (Admin → Buying plan → Allocation). Owner to confirm. */
+  allocation: {
+    historyDays: 180, // store grades and size curves come from this many days of sales
+    gradeA: 1.25, // a shop selling this many times the average shop is an A …
+    gradeC: 0.75, // … under this many times is a C; in between is a B
+    weights: { A: 3, B: 2, C: 1 }, // units an A, B and C shop get relative to each other
+    newShopDays: 28, // a shop selling for less than this has no grade yet: treated as an average (B) shop
+    minGradeUnits: 100, // fewer shop sales than this in the department: grade on everything the shops sell
+    minCurveUnits: 30, // fewer sales than this in the category: use the department's size curve, then an even one
+    shopSharePercent: 60, // of what the warehouse holds goes to shops; the rest stays for online and restocking
+    minPerSize: 1, // every shop gets at least this many of each size and colour, best shops first
+  },
   /** Planning numbers for reorder and dead-stock insights (Admin → Insights). */
   insights: {
     leadTimeDays: 14, // typical days from placing a purchase order to counting it in

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, Gift, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen, Handshake } from "lucide-react";
+import { UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, Gift, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen, Handshake, Target } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { can, type Permission, type Subject } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Pe
   { href: "/admin/counts", label: "Stock counts", icon: ClipboardCheck, perm: "stock.count", group: "Stock" },
   { href: "/admin/damaged", label: "Damaged stock", icon: PackageX, perm: "inventory.adjust", group: "Stock" },
   { href: "/admin/purchasing", label: "Purchasing", icon: ClipboardList, perm: "purchasing", group: "Stock" },
+  { href: "/admin/buying", label: "Buying plan", icon: Target, perm: "purchasing", group: "Stock" },
   { href: "/admin/production", label: "Production", icon: Factory, perm: "production", group: "Stock" },
   { href: "/admin/network", label: "Network", icon: Network, perm: "insights", group: "Shops & team" },
   { href: "/admin/scorecard", label: "Shop scorecard", icon: Gauge, perm: "ops.manage", group: "Shops & team" },

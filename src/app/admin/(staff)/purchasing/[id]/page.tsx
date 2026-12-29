@@ -6,8 +6,10 @@ import { db } from "@/lib/db";
 import { scopeFor, canActAt } from "@/lib/scope";
 import { formatDateTime } from "@/lib/utils";
 import { landedUnitCost } from "@/lib/costing";
+import { checkOrder } from "@/lib/open-to-buy";
 import { defaultReceivingLocation, getLocations } from "@/lib/stock";
 import { Card } from "@/components/admin/ui";
+import { OrderBudget } from "@/components/admin/order-budget";
 import { PurchaseOrderEditor } from "@/components/admin/purchase-order-editor";
 
 export const metadata = { title: "Purchase order" };
@@ -18,7 +20,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
     where: { id: (await params).id },
     include: {
       supplier: true,
-      items: { include: { variant: { include: { product: { select: { name: true } } } } }, orderBy: { variant: { sku: "asc" } } },
+      items: { include: { variant: { include: { product: { select: { name: true, categoryId: true } } } } }, orderBy: { variant: { sku: "asc" } } },
       receipts: { include: { items: true }, orderBy: { createdAt: "desc" } },
     },
   });
@@ -28,6 +30,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const [main, locations, scope] = await Promise.all([defaultReceivingLocation(), getLocations(), scopeFor(me)]);
   // goods can be counted in only where the receiver works
   const receiving = [main, ...locations.filter((l) => l.id !== main.id)].filter((l) => canActAt(scope, l.id)).map((l) => ({ id: l.id, name: l.name }));
+  // what this order does to its season's buying budgets (closed orders no longer change them)
+  const budget = po.status === "RECEIVED" || po.status === "CANCELLED" ? null : await checkOrder(db, { id: po.id, expectedAt: po.expectedAt, orderedAt: po.orderedAt, landedCost: po.landedCost, lines: po.items.map((i) => ({ categoryId: i.variant.product.categoryId, ordered: i.quantityOrdered, received: i.quantityReceived, damaged: i.quantityDamaged, unitCost: i.unitCost })) });
   const goodsValue = po.items.reduce((s, i) => s + i.unitCost * i.quantityOrdered, 0);
 
   return (
@@ -46,6 +50,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           })),
         }}
       />
+      {budget && <OrderBudget check={budget} draft={po.status === "DRAFT"} />}
       {po.receipts.length > 0 && (
         <Card title="Goods received" className="mt-4">
           <ul className="divide-y divide-line text-[13.5px]">

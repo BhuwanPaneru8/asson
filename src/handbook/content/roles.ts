@@ -47,7 +47,7 @@ export const ROLE_PATHS: RolePath[] = [
   {
     job: "buyer",
     purpose: "The right products, in the right sizes and depth, at the right cost, in the right locations.",
-    read: [...FIRST, "job-buyer", ...BASICS, "sys-overview", "sys-products", "sys-inventory", "sys-insights", "sys-purchasing", "sop-receiving", "sys-transfers",
+    read: [...FIRST, "job-buyer", ...BASICS, "sys-overview", "sys-products", "sys-inventory", "sys-insights", "sys-purchasing", "sys-buying", "sop-receiving", "sys-transfers",
       "sys-coupons-markdowns", "sys-production", "sys-damaged", "sys-payables", "sys-scorecard-network", "owner-kpis", "owner-festival", ...END],
   },
   {
@@ -309,16 +309,17 @@ Head of retail operations → chief operating officer.`,
     title: "Job: Buyer / merchandiser",
     summary: "Deciding what we sell, in what sizes and depth, at what cost and price, and when to mark down.",
     audience: ["buyer", "owner"],
-    related: ["sys-insights", "sys-purchasing", "sys-coupons-markdowns", "owner-festival"],
+    related: ["sys-insights", "sys-purchasing", "sys-buying", "sys-coupons-markdowns", "owner-festival"],
     body: `## Purpose
 The right products, in the right sizes and depth, at the right cost, in the right locations.
 
 ## Responsibilities
 - Range planning: what we sell each season, true to "limited designs, made to last".
+- Budget: a buying budget per season and category, and staying within what's open to buy ([Buying plan](/admin/buying)).
 - Buying: purchase orders from the demand forecast and reorder signals; supplier negotiation; quality standards.
 - Own production: bills of materials, production orders with workshops.
 - Pricing and margin: cost, price, margin floor; markdowns at the right time.
-- Allocation: which shops get what (with replenishment), rebalancing slow stock.
+- Allocation: the [first allocation](/admin/buying/allocation) of new products, which shops get what (with replenishment), rebalancing slow stock.
 - Supplier performance: scorecards, credit notes for damaged goods.
 
 ## What good looks like

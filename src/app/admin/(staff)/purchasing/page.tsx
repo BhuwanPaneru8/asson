@@ -25,7 +25,7 @@ export default async function PurchasingPage() {
   const showCost = can(me, "finance");
   return (
     <>
-      <PageHeader title="Purchasing" description="Order from suppliers, count what arrives, and keep costs accurate." actions={<Link href="/admin/suppliers" className="flex h-10 items-center rounded-md border border-line bg-white px-4 text-[14px] hover:border-ink">Suppliers</Link>} />
+      <PageHeader title="Purchasing" description="Order from suppliers, count what arrives, and keep costs accurate." actions={<><Link href="/admin/buying" className="flex h-10 items-center rounded-md border border-line bg-white px-4 text-[14px] hover:border-ink">Buying plan</Link><Link href="/admin/suppliers" className="flex h-10 items-center rounded-md border border-line bg-white px-4 text-[14px] hover:border-ink">Suppliers</Link></>} />
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
         <Card title="Purchase orders">
           <div className="overflow-x-auto">

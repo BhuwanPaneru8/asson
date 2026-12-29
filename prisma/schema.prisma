@@ -264,18 +264,19 @@ model Address {
 }
 
 model Category {
-  id            String     @id @default(cuid())
+  id            String         @id @default(cuid())
   name          String
-  slug          String     @unique
+  slug          String         @unique
   description   String?
   nameNe        String? // Nepali name for the storefront (blank = English shown)
   descriptionNe String?
   image         String?
-  sortOrder     Int        @default(0)
+  sortOrder     Int            @default(0)
   parentId      String?
-  parent        Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children      Category[] @relation("CategoryTree")
+  parent        Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Category[]     @relation("CategoryTree")
   products      Product[]
+  buyingBudgets BuyingBudget[]
 
   @@index([parentId])
 }
@@ -3310,4 +3311,38 @@ model DealerPaymentAllocation {
 
   @@unique([paymentId, orderId])
   @@index([orderId])
+}
+
+/// A buying season (open-to-buy): purchase orders due inside these dates count against its budgets.
+/// Seasons never overlap, so every order belongs to one season at most (lib/open-to-buy.ts).
+model BuyingSeason {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  /// YYYY-MM-DD (Nepal), both inclusive: when the goods are due in
+  startsOn    String
+  endsOn      String
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  budgets     BuyingBudget[]
+
+  @@index([startsOn])
+}
+
+/// What may be spent on one category in one season, at landed cost. An order line counts against the nearest
+/// category up the tree that has a budget.
+model BuyingBudget {
+  id          String       @id @default(cuid())
+  seasonId    String
+  season      BuyingSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  /// paisa (BigInt: a national season's budget passes the 2.1 crore rupees an INT holds)
+  amount      BigInt
+  updatedById String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([seasonId, categoryId])
+  @@index([categoryId])
 }

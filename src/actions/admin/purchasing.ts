@@ -17,8 +17,10 @@ import { lookupVariants, type VariantHit } from "@/lib/pos";
 import { activeLocation, moveStock } from "@/lib/stock";
 import { requireStoreAccess } from "@/lib/scope";
 import { reorderPlan } from "@/lib/insights";
+import { guardBudget, OverBudgetError, overBudgetText, type OrderForCheck } from "@/lib/open-to-buy";
 
-type R<T = object> = ({ ok: true } & T) | { ok: false; error: string; fieldErrors?: Record<string, string> };
+/** overBudget: nothing was saved; ask the buyer, then call again with acceptOverBudget. */
+type R<T = object> = ({ ok: true } & T) | { ok: false; error: string; fieldErrors?: Record<string, string>; overBudget?: boolean };
 
 
 
@@ -83,6 +85,16 @@ const draftSchema = z.object({
   notes: z.string().trim().max(1000).optional(),
   landedCost: z.number().min(0).max(100_000_000), // paisa
   items: z.array(z.object({ variantId: z.string(), quantityOrdered: z.number().int().min(1).max(100_000), unitCost: z.number().int().min(0).max(100_000_000) })).max(500),
+  /** the buyer has seen that this order goes over its buying budget (open-to-buy) */
+  acceptOverBudget: z.boolean().optional(),
+});
+
+const budgetItems = { select: { variantId: true, quantityOrdered: true, quantityReceived: true, quantityDamaged: true, unitCost: true, variant: { select: { product: { select: { categoryId: true } } } } } } as const;
+type BudgetPo = { id: string; expectedAt: Date | null; orderedAt: Date | null; landedCost: number; items: { quantityOrdered: number; quantityReceived: number; quantityDamaged: number; unitCost: number; variant: { product: { categoryId: string } } }[] };
+/** An order as the open-to-buy check wants it. */
+const forCheck = (po: BudgetPo): OrderForCheck => ({
+  id: po.id, expectedAt: po.expectedAt, orderedAt: po.orderedAt, landedCost: po.landedCost,
+  lines: po.items.map((i) => ({ categoryId: i.variant.product.categoryId, ordered: i.quantityOrdered, received: i.quantityReceived, damaged: i.quantityDamaged, unitCost: i.unitCost })),
 });
 
 export async function savePurchaseOrder(input: z.input<typeof draftSchema>): Promise<R> {
@@ -102,42 +114,64 @@ export async function savePurchaseOrder(input: z.input<typeof draftSchema>): Pro
     if (next.quantityOrdered < r.quantityReceived + r.quantityDamaged) return { ok: false, error: "Ordered quantity can't be below what was received." };
   }
   if (received.length && d.landedCost !== po.landedCost) return { ok: false, error: "Landed cost is locked once goods have been received." };
-  await db.$transaction(async (tx) => {
-    await tx.purchaseOrder.update({ where: { id: po.id }, data: { landedCost: Math.round(d.landedCost), notes: d.notes || null, expectedAt: d.expectedAt ? new Date(`${d.expectedAt}T12:00:00+05:45`) : null } });
-    const keep = new Set(d.items.map((i) => i.variantId));
-    await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: po.id, variantId: { notIn: [...keep] }, quantityReceived: 0, quantityDamaged: 0 } });
-    for (const i of d.items) {
-      await tx.purchaseOrderItem.upsert({
-        where: { purchaseOrderId_variantId: { purchaseOrderId: po.id, variantId: i.variantId } },
-        update: { quantityOrdered: i.quantityOrdered, unitCost: i.unitCost },
-        create: { purchaseOrderId: po.id, variantId: i.variantId, quantityOrdered: i.quantityOrdered, unitCost: i.unitCost },
-      });
-    }
-    const value = (items: { quantityOrdered: number; unitCost: number }[]) => items.reduce((s, i) => s + i.quantityOrdered * i.unitCost, 0);
-    const before = value(po.items), after = value(d.items);
-    if (before !== after || po.landedCost !== Math.round(d.landedCost) || po.items.length !== d.items.length) {
-      await audit(tx, me, { action: "po.update", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} edited: ${d.items.length} lines, goods ${formatPrice(before)} → ${formatPrice(after)}${po.landedCost !== Math.round(d.landedCost) ? `, landed cost ${formatPrice(po.landedCost)} → ${formatPrice(Math.round(d.landedCost))}` : ""}`, changes: { lines: [po.items.length, d.items.length], goodsValue: [before, after], landedCost: [po.landedCost, Math.round(d.landedCost)] } });
-    }
-  });
+  try {
+    await db.$transaction(async (tx) => {
+      const was = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: po.id }, include: { items: budgetItems } });
+      await tx.purchaseOrder.update({ where: { id: po.id }, data: { landedCost: Math.round(d.landedCost), notes: d.notes || null, expectedAt: d.expectedAt ? new Date(`${d.expectedAt}T12:00:00+05:45`) : null } });
+      const keep = new Set(d.items.map((i) => i.variantId));
+      await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: po.id, variantId: { notIn: [...keep] }, quantityReceived: 0, quantityDamaged: 0 } });
+      for (const i of d.items) {
+        await tx.purchaseOrderItem.upsert({
+          where: { purchaseOrderId_variantId: { purchaseOrderId: po.id, variantId: i.variantId } },
+          update: { quantityOrdered: i.quantityOrdered, unitCost: i.unitCost },
+          create: { purchaseOrderId: po.id, variantId: i.variantId, quantityOrdered: i.quantityOrdered, unitCost: i.unitCost },
+        });
+      }
+      // an order already placed: making it bigger is a new commitment, so it's checked like a new one
+      const now = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: po.id }, include: { items: budgetItems } });
+      const budget = now.status === "DRAFT" ? null : await guardBudget(tx, forCheck(now), { accept: !!d.acceptOverBudget, was: forCheck(was) });
+      const value = (items: { quantityOrdered: number; unitCost: number }[]) => items.reduce((s, i) => s + i.quantityOrdered * i.unitCost, 0);
+      const before = value(po.items), after = value(d.items);
+      if (before !== after || po.landedCost !== Math.round(d.landedCost) || po.items.length !== d.items.length) {
+        await audit(tx, me, { action: "po.update", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} edited: ${d.items.length} lines, goods ${formatPrice(before)} → ${formatPrice(after)}${po.landedCost !== Math.round(d.landedCost) ? `, landed cost ${formatPrice(po.landedCost)} → ${formatPrice(Math.round(d.landedCost))}` : ""}`, changes: { lines: [po.items.length, d.items.length], goodsValue: [before, after], landedCost: [po.landedCost, Math.round(d.landedCost)] } });
+      }
+      if (budget?.over.length) await audit(tx, me, { action: "po.over_budget", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} raised over budget. ${overBudgetText(budget)}` });
+    });
+  } catch (e) {
+    if (e instanceof OverBudgetError) return { ok: false, error: e.message, overBudget: true };
+    throw e;
+  }
   refresh();
   return { ok: true };
 }
 
-export async function setPurchaseOrderStatus(poId: string, to: "ORDERED" | "CANCELLED"): Promise<R> {
+class StatusError extends Error {}
+
+export async function setPurchaseOrderStatus(poId: string, to: "ORDERED" | "CANCELLED", opts: { acceptOverBudget?: boolean } = {}): Promise<R> {
   const me = await requirePermission("purchasing");
-  const po = await db.purchaseOrder.findUnique({ where: { id: poId }, include: { items: true, supplier: { select: { name: true } } } });
-  if (!po) return { ok: false, error: "Not found." };
-  if (to === "ORDERED") {
-    if (po.status !== "DRAFT") return { ok: false, error: "Only drafts can be placed." };
-    if (!po.items.length) return { ok: false, error: "Add at least one item." };
-    if (po.items.some((i) => i.unitCost <= 0)) return { ok: false, error: "Every line needs a unit cost before ordering." };
-    await db.purchaseOrder.update({ where: { id: poId }, data: { status: "ORDERED", orderedAt: new Date() } });
-  } else {
-    if (po.items.some((i) => i.quantityReceived + i.quantityDamaged > 0)) return { ok: false, error: "Goods have been received — this order can't be cancelled." };
-    await db.purchaseOrder.update({ where: { id: poId }, data: { status: "CANCELLED" } });
+  try {
+    await db.$transaction(async (tx) => {
+      const po = await tx.purchaseOrder.findUnique({ where: { id: poId }, include: { items: budgetItems, supplier: { select: { name: true } } } });
+      if (!po) throw new StatusError("Not found.");
+      if (to === "ORDERED") {
+        if (po.status !== "DRAFT") throw new StatusError("Only drafts can be placed.");
+        if (!po.items.length) throw new StatusError("Add at least one item.");
+        if (po.items.some((i) => i.unitCost <= 0)) throw new StatusError("Every line needs a unit cost before ordering.");
+      } else if (po.items.some((i) => i.quantityReceived + i.quantityDamaged > 0)) throw new StatusError("Goods have been received — this order can't be cancelled.");
+      const orderedAt = new Date();
+      // only if nobody else moved it first
+      const moved = await tx.purchaseOrder.updateMany({ where: { id: poId, status: po.status }, data: to === "ORDERED" ? { status: "ORDERED", orderedAt } : { status: "CANCELLED" } });
+      if (!moved.count) throw new StatusError("Someone else just updated this order. Refresh and try again.");
+      const budget = to === "ORDERED" ? await guardBudget(tx, forCheck({ ...po, orderedAt }), { accept: opts.acceptOverBudget === true }) : null;
+      const goods = po.items.reduce((s, i) => s + i.quantityOrdered * i.unitCost, 0);
+      const over = budget?.over.length ? ` over budget. ${overBudgetText(budget)}` : "";
+      await audit(tx, me, { action: to === "ORDERED" ? "po.order" : "po.cancel", entity: ["PurchaseOrder", poId], summary: `PO-${String(po.number).padStart(5, "0")} (${po.supplier.name}, ${formatPrice(goods)}) ${to === "ORDERED" ? "placed" : "cancelled"}${over}`, changes: { status: [po.status, to] } });
+    });
+  } catch (e) {
+    if (e instanceof OverBudgetError) return { ok: false, error: e.message, overBudget: true };
+    if (e instanceof StatusError) return { ok: false, error: e.message };
+    throw e;
   }
-  const goods = po.items.reduce((s, i) => s + i.quantityOrdered * i.unitCost, 0);
-  await audit(db, me, { action: to === "ORDERED" ? "po.order" : "po.cancel", entity: ["PurchaseOrder", poId], summary: `PO-${String(po.number).padStart(5, "0")} (${po.supplier.name}, ${formatPrice(goods)}) ${to === "ORDERED" ? "placed" : "cancelled"}`, changes: { status: [po.status, to] } });
   refresh();
   return { ok: true };
 }

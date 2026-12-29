@@ -18,14 +18,15 @@ export type OpeningPlan =
   | { mode: "copy"; fromStoreId: string; percent: number }
   | { mode: "bestsellers"; products: number; perSize: number };
 
-/** What the warehouse can give: on hand − its own drafted outgoing − warehouseReserveDays of its online sales. */
-async function warehouseSpare(reader: Tx, warehouseId: string) {
+/** What the warehouse can give (of `variantIds`, or everything): on hand − its own drafted outgoing − warehouseReserveDays of its online sales. */
+export async function warehouseSpare(reader: Tx, warehouseId: string, variantIds?: string[]) {
+  const only = variantIds ? { variantId: { in: variantIds } } : {};
   const since30 = new Date(Date.now() - 30 * DAY), since90 = new Date(Date.now() - 90 * DAY);
   const [stock, drafts, s30, s90] = await Promise.all([
-    reader.storeStock.findMany({ where: { storeId: warehouseId, quantity: { gt: 0 } }, select: { variantId: true, quantity: true } }),
-    reader.stockTransferItem.groupBy({ by: ["variantId"], where: { transfer: { fromId: warehouseId, status: "DRAFT" } }, _sum: { quantity: true } }),
-    reader.inventoryLog.groupBy({ by: ["variantId"], where: { storeId: warehouseId, reason: "SALE", createdAt: { gte: since30 } }, _sum: { delta: true } }),
-    reader.inventoryLog.groupBy({ by: ["variantId"], where: { storeId: warehouseId, reason: "SALE", createdAt: { gte: since90 } }, _sum: { delta: true } }),
+    reader.storeStock.findMany({ where: { storeId: warehouseId, quantity: { gt: 0 }, ...only }, select: { variantId: true, quantity: true } }),
+    reader.stockTransferItem.groupBy({ by: ["variantId"], where: { transfer: { fromId: warehouseId, status: "DRAFT" }, ...only }, _sum: { quantity: true } }),
+    reader.inventoryLog.groupBy({ by: ["variantId"], where: { storeId: warehouseId, reason: "SALE", createdAt: { gte: since30 }, ...only }, _sum: { delta: true } }),
+    reader.inventoryLog.groupBy({ by: ["variantId"], where: { storeId: warehouseId, reason: "SALE", createdAt: { gte: since90 }, ...only }, _sum: { delta: true } }),
   ]);
   const spare = new Map<string, number>();
   for (const s of stock) {
