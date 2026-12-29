@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { transitionOrder } from "@/lib/orders";
 import { dispatchNotifications, providers, queueOrderNotice, renderSms } from "@/lib/notifications";
 import { recordCall, recordCodRemittance } from "@/actions/admin/orders";
-import { actAs, makeProduct, makeUser, resetDb } from "../support/db";
+import { codOwed, codPosition } from "@/lib/cash";
+import { actAs, makeLocation, makeProduct, makeUser, resetDb } from "../support/db";
 
 async function onlineOrder(opts: { phone?: string; total?: number; status?: "PENDING" | "DELIVERED"; carrier?: string } = {}) {
   const p = await makeProduct({ price: (opts.total ?? 150_000) / 100, stock: { M: 10 } });
@@ -125,6 +126,34 @@ describe("COD remittance", () => {
     const rem = await db.codRemittance.findFirstOrThrow();
     expect(rem).toMatchObject({ expected: 400_000, received: 395_000 });
     expect((await recordCodRemittance({ carrier: "NCM", reference: "BANK-2", received: 150_000, orderIds: [o1.id] })).ok).toBe(false);
+  });
+
+  it("still expects the courier's cash after the customer returns the order, aged from the delivery", async () => {
+    actAs(await makeUser("MANAGER"));
+    const o = await onlineOrder({ carrier: "NCM", total: 150_000 });
+    for (const to of ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const) await transitionOrder({ orderId: o.id, to, actor: "t" });
+    const delivered = new Date("2026-11-01T06:00:00Z");
+    await db.orderEvent.updateMany({ where: { orderId: o.id, status: "DELIVERED" }, data: { createdAt: delivered } });
+    for (const to of ["RETURN_REQUESTED", "RETURNED"] as const) {
+      await transitionOrder({ orderId: o.id, to, actor: "t" });
+      expect((await codPosition()).owed).toEqual([{ carrier: "NCM", amount: 150_000, orders: 1, oldest: delivered }]);
+      expect(await codOwed()).toMatchObject([{ id: o.id, total: 150_000, status: to, deliveredAt: delivered }]);
+    }
+    expect((await recordCodRemittance({ carrier: "NCM", reference: "BANK-9", received: 150_000, orderIds: [o.id] })).ok).toBe(true);
+    expect((await codPosition()).owedTotal).toBe(0);
+    expect(await codOwed()).toEqual([]);
+  });
+
+  it("never expects a courier to pay for an order collected at a shop, or one that was cancelled", async () => {
+    actAs(await makeUser("MANAGER"));
+    const shop = await makeLocation({ code: "PKR", pickup: true });
+    const collected = await onlineOrder({ status: "DELIVERED" });
+    await db.order.update({ where: { id: collected.id }, data: { pickupStoreId: shop.id } });
+    const cancelled = await onlineOrder({ carrier: "NCM" });
+    await transitionOrder({ orderId: cancelled.id, to: "CANCELLED", actor: "t" });
+    expect((await codPosition()).owedTotal).toBe(0);
+    expect(await codOwed()).toEqual([]);
+    for (const id of [collected.id, cancelled.id]) expect((await recordCodRemittance({ carrier: "NCM", reference: "BANK-9", received: 150_000, orderIds: [id] })).ok).toBe(false);
   });
 
   it("cashiers can't record remittances", async () => {
