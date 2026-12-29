@@ -3,6 +3,7 @@ import { signIn } from "./helpers";
 
 test("buying plan: a season's budget, an order that goes over it, then the new product shared out to the shops", async ({ page }) => {
   await signIn(page, "owner", "/admin");
+  await page.getByRole("button", { name: "Buying", exact: true }).click(); // the menu folds its sections
   await page.getByRole("link", { name: "Buying plan" }).click();
   await expect(page.getByRole("heading", { name: "Buying plan", level: 1 })).toBeVisible();
 
