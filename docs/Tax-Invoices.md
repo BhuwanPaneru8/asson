@@ -106,9 +106,9 @@ What the procedure asks of the software, and where we stand:
 10. **Customer's electronic copy** (`/orders/[id]/invoice`) is marked "Customer copy (electronic)" and not counted as a print. Is that the right marking, and should we email it (we have no email sender yet; the order page links it)?
 11. **Copies.** The Rules mention an original and copies kept by the seller; paper copies at the till are numbered reprints and everything is stored electronically. Is printing only the customer's original enough?
 12. **Signature** on the 80 mm roll: the format shows "Authorised signature"; the till roll omits it. OK?
-13. **Dealers.** Wholesale invoices have their own series (`DLR`), are dated when the goods leave, and dealer prices include VAT. Is that right, and what do we issue when a dealer returns goods (credit notes for wholesale aren't built yet)?
-
 13. **Gift cards.** Selling a gift card is recorded as money we owe (a liability), not as a sale: no tax invoice, no revenue, no VAT. The full tax invoice, with its VAT, is issued when the card is spent, for the whole price of the goods, with "Gift card" as the payment method. Is that right for our cards, or is VAT due when the card is sold? Cards never expire, so an unspent balance stays a liability for good: may old balances ever be written off as income, and after how long? The figures are on Finance → "Gift cards" and in the "Gift card movements" register.
+
+14. **Dealers.** Wholesale invoices have their own series (`DLR`), are dated when the goods leave, and dealer prices include VAT. Is that right, and what do we issue when a dealer returns goods (credit notes for wholesale aren't built yet)?
 
 ## 7. Calendar
 
