@@ -312,6 +312,8 @@ Business settings (free-delivery threshold, express fee, default zone rates, COD
 
 Customer SMS rows are written in the same transaction as the order event (`queueOrderNotice`), then `dispatchNotifications()` sends them after the response (`after()`) and from `/api/cron/notifications`. Claims use a conditional update so concurrent dispatchers never double-send. Provider is set by `NOTIFY_SMS_PROVIDER`; in production with none set, messages wait in the queue.
 
+**Campaigns** use the same outbox with `bulk = true`: the dispatcher sends those after everything else and only between `store.campaigns.fromHour` and `toHour`. `campaigns.run` works out the audience in one SQL statement under an advisory lock (so two campaigns can't pick the same person), then hands over at most 400 messages at a time; stopping a campaign or withdrawing consent therefore takes effect at once. Always change consent through `setConsent()` (`lib/consent.ts`), which also drops messages still waiting.
+
 ### 8.7 Errors and observability
 
 - Server actions return `{ ok, error, fieldErrors }` for expected failures and log unexpected ones with context.

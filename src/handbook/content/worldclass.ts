@@ -36,7 +36,7 @@ export const WORLDCLASS: HandbookPage[] = [
 | Own production | Partial | Materials at average cost, bills of materials, production orders, rejects, true cost per piece, workshop bills | Tech packs, per-size consumption, piece-rate by worker, quality stages |
 | Finance and tax | Strong | Exact cost of goods, P&L and profit by shop, budgets, cash books, bank import and matching, month and year close with locks, VAT returns, TDS/SSF, auditor's pack Real-time CBMS sync is built but off until the IRD enlists the software and the accountant confirms the rules (tax invoices, credit notes and per-year series are done); direct accounting-software sync; fixed assets and depreciation; cash-flow forecast |
 | People and HR | Strong | Jobs and permissions, attendance, leave by Labour Act, rosters with checks, swaps, missed shifts, payroll with SSF/TDS, commission, Training sign-offs, this Handbook with quizzes and onboarding tracking | **Recruitment pipeline** (vacancies, candidates, interviews); **performance reviews and goals** in the system; employee documents; mid-year leaver tax settlement |
-| CRM and marketing | Partial | Loyalty with tiers, referrals, birthdays, back-in-stock and price-drop alerts, RFM segments, cohorts, ad measurement with consent, product feeds | **Campaigns** (SMS, WhatsApp, email to segments, with opt-out); email as a channel; WhatsApp Business; NPS |
+| CRM and marketing | Partial | Loyalty with tiers, referrals, birthdays, back-in-stock and price-drop alerts, RFM segments, cohorts, ad measurement with consent, product feeds | Campaigns by SMS are built (Dec 2026); WhatsApp and email as channels; WhatsApp Business; NPS |
 | Channels | Partial | Own website and app, own shops | **Marketplaces** (Daraz); **wholesale, dealers and franchise** (credit limits, dealer prices, consignment) |
 | Analytics and AI | Strong | Insights, funnel, demand radar, KPI pulse with anomalies, network league tables | AI assistant for questions in plain words; in-store footfall (conversion); BI export |
 | Security and privacy | Strong | Roles, jobs and location scope, PIN approvals, **two-step sign-in for staff** (authenticator app, backup codes, trusted devices), full activity log, database locks, rate limits, no deletes of money records | Customer data export and deletion on request; a yearly security test |
@@ -61,7 +61,7 @@ The next page turns these into an ordered roadmap.`,
     summary: "The prioritised list of improvements, why each matters, who does what, and its size.",
     audience: ["owner"],
     minutes: 8,
-    version: 3,
+    version: 4,
     restricted: "system",
     related: ["worldclass-review", "owner-launch", "owner-switch-on"],
     body: `Ordered by risk to daily operations first, then growth. Size: **S** days, **M** 1–2 weeks, **L** several weeks.
@@ -78,7 +78,7 @@ The next page turns these into an ordered roadmap.`,
 ## Tier 2: the first six months (growth and scale of people)
 | # | Improvement | Why it matters | Who | Size |
 |---|---|---|---|---|
-| 6 | **Campaigns**: SMS and WhatsApp (later email) to customer segments, with consent and opt-out, results per campaign | Repeat customers are the cheapest growth | Developer + marketing | M |
+| 6 | ✅ **SMS campaigns** (built 29 Dec 2026): segments, consent and stop link, owner approval, always-on campaigns, results against a left-out group. Needs the SMS gateway (item 5) to send. Later: WhatsApp and email | Repeat customers are the cheapest growth | Developer + marketing | M |
 | 7 | **Recruitment and reviews**: vacancies, candidates, interview scorecards, offers; probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
 | 8 | **Open-to-buy and allocation**: buying budgets by season and category; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
 | 9 | **Online payments** (eSewa, Khalti, Fonepay) | Prepaid orders cut refusals and cash handling | Owner decision, developer | M (mostly built) |

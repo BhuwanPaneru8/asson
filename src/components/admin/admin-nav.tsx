@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen } from "lucide-react";
+import { Send, UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { can, type Permission, type Subject } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -47,6 +47,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Pe
   { href: "/admin/insights", label: "Insights", icon: Lightbulb, perm: "insights", group: "Grow" },
   { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers", group: "Grow" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, perm: "coupons", group: "Grow" },
+  { href: "/admin/campaigns", label: "Campaigns", icon: Send, perm: "coupons", group: "Grow" },
   { href: "/admin/markdowns", label: "Markdowns", icon: BadgePercent, perm: "catalog.edit", group: "Grow" },
   { href: "/admin/lookbook", label: "Lookbook", icon: Sparkles, perm: "catalog.edit", group: "Grow" },
   { href: "/admin/nepali", label: "Nepali names", icon: Languages, perm: "catalog.edit", group: "Grow" },

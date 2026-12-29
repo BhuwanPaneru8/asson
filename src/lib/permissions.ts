@@ -77,7 +77,7 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
   payroll: { label: "Payroll, salaries, tax", group: "Money" },
   finance: { label: "Finance: profit, costs, VAT, bank, month close", group: "Money" },
   audit: { label: "Activity log (who changed what)", group: "Money" },
-  coupons: { label: "Coupons", group: "Insights" },
+  coupons: { label: "Coupons and SMS campaigns", group: "Insights" },
   insights: { label: "Insights, KPI pulse, demand forecast, network", group: "Insights" },
   delivery: { label: "Delivery rates", group: "Settings" },
   locations: { label: "Shops and warehouses", group: "Settings" },

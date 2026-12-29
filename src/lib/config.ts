@@ -87,6 +87,12 @@ export const store = {
     referrerPoints: 200, // = Rs 200 in points, once the friend's order is delivered
     monthlyCap: 10, // referral rewards per customer per 30 days
   },
+  /** SMS campaigns (Admin → Campaigns). Owner to confirm the numbers. */
+  campaigns: {
+    fromHour: 10, toHour: 19, // Nepal time: never text offers outside these hours
+    everyDays: 7, // at most one campaign message per person in this many days
+    resultDays: 7, // orders this many days after the message count towards it
+  },
   /** Birthday treat (owner to confirm): points added on the day, once a year, for customers with a delivered order. */
   birthday: { points: 200 },
   /**

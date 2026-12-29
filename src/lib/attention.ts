@@ -6,7 +6,7 @@ import { type Permission, type Role, type Subject, can } from "./permissions";
 import { ktmDate } from "./pos";
 import type { Scope } from "./scope";
 import { addDays, rosterOverview, weekStartOf } from "./rosters";
-import { pulseToday } from "./pulse";
+import { pulse } from "./pulse";
 import { swapsToApprove } from "./shift-swaps";
 import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
@@ -92,9 +92,13 @@ export async function attention(user: { id: string; role: string; permissions?: 
     add("training", "warn", training.rows.filter((r) => r.of > 0 && r.done < r.of).length, (n) => `${s(n, "person", "people")} with training still to sign`, "/admin/training");
   })());
 
+  if (can(role, "team.manage")) jobs.push((async () => {
+    add("campaigns", "warn", await db.campaign.count({ where: { status: "PENDING" } }), (n) => `${s(n, "campaign")} to approve`, "/admin/campaigns");
+  })());
+
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday
   if (can(role, "insights")) jobs.push((async () => {
-    const { kpis } = await pulseToday();
+    const { kpis } = await pulse(today);
     for (const k of kpis) {
       if (k.ownerOnly && !can(role, "finance")) continue;
       const bad = k.verdict.strength === "unusual" && (k.verdict.level === "low") === (k.goodWhen === "high");

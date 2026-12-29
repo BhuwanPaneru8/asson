@@ -25,6 +25,7 @@ import { allocateOrder, StockError } from "@/lib/stock";
 import { resolveReferral } from "@/lib/referrals";
 import { getLocale, localiseResult } from "@/lib/i18n/server";
 import { enqueue } from "@/lib/jobs";
+import { setConsent } from "@/lib/consent";
 import { metaCapiOn, readConsent } from "@/lib/marketing";
 
 const methodIds = ["standard", "express"] as [ShippingMethodId, ...ShippingMethodId[]];
@@ -80,6 +81,8 @@ const orderSchema = z.object({
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   note: z.string().trim().max(500).optional(),
   usePoints: z.boolean().default(false),
+  /** they ticked "text me offers" */
+  offers: z.boolean().default(false),
   /** click-and-collect instead of courier delivery */
   pickupStoreId: z.string().optional(),
   pickupName: z.string().trim().min(2, "Enter the name of the person collecting").max(80).optional(),
@@ -216,6 +219,7 @@ async function placeOrderImpl(input: z.input<typeof orderSchema>): Promise<Place
       if (user && !user.phone) await tx.user.update({ where: { id: user.id }, data: { phone: data.phone } });
       if (user && referral?.check.ok) await tx.user.updateMany({ where: { id: user.id, referredById: null }, data: { referredById: referral.referrerId } });
       if (points.used > 0) await tx.pointsEntry.create({ data: { userId: user!.id, delta: -points.used, reason: "REDEEM", orderId: order.id } });
+      if (data.offers) await setConsent(tx, data.phone, true, { source: "CHECKOUT", userId: user?.id });
       await queueOrderNotice(tx, order.id, "placed");
       if (adReport) await enqueue(tx, "ads.purchase", { orderId: order.id, ...adReport }, { key: `ads.purchase:${order.id}` });
       return order.id;

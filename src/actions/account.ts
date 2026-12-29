@@ -14,6 +14,7 @@ import { createExchange, ExchangeError } from "@/lib/exchanges";
 import { changeAddress, EditError, reduceItem, swapSize } from "@/lib/order-edits";
 import { ensureCartId } from "@/lib/cart";
 import { StockError } from "@/lib/stock";
+import { profileConsent, setConsent } from "@/lib/consent";
 
 type R = { ok: boolean; error?: string; fieldErrors?: Record<string, string> };
 
@@ -65,13 +66,22 @@ const profileSchema = z.object({
   phone: phoneSchema.or(z.literal("")),
   // "MM-DD", no year: we only need the day to say happy birthday
   birthday: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "Choose a valid day").refine((d) => !["02-30", "02-31", "04-31", "06-31", "09-31", "11-31"].includes(d), "Choose a valid day").optional().or(z.literal("")),
+  offers: z.boolean().optional(),
 });
 
 async function updateProfileImpl(input: unknown): Promise<R> {
   const user = await requireUser();
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: fieldErrors(parsed.error) };
-  await db.user.update({ where: { id: user.id }, data: { name: parsed.data.name, phone: parsed.data.phone || null, ...(parsed.data.birthday !== undefined ? { birthday: parsed.data.birthday || null } : {}) } });
+  const { name, birthday, offers } = parsed.data, phone = parsed.data.phone || null;
+  await db.$transaction(async (tx) => {
+    const before = await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true } });
+    await tx.user.update({ where: { id: user.id }, data: { name, phone, ...(birthday !== undefined ? { birthday: birthday || null } : {}) } });
+    if (offers === undefined) return;
+    // only this account's own agreement can be switched off here, and it doesn't stay behind on an old number
+    for (const p of new Set([before.phone, phone])) if (p && (p !== phone || !offers) && (await profileConsent(tx, user.id, p))) await setConsent(tx, p, false, { source: "PROFILE", userId: user.id });
+    if (offers && phone) await setConsent(tx, phone, true, { source: "PROFILE", userId: user.id });
+  });
   refresh();
   return { ok: true };
 }

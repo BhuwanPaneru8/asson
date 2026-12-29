@@ -60,7 +60,7 @@ export const ROLE_PATHS: RolePath[] = [
     job: "marketing",
     purpose: "More of the right customers find us, buy, and come back, with a brand that looks and sounds like Asson everywhere.",
     read: [...FIRST, "job-marketing", ...BASICS, "sys-overview", "shop-overview", "shop-account", "shop-policies", "sys-products", "sys-lookbook-reviews", "sys-marketing",
-      "sys-coupons-markdowns", "sys-customers-loyalty", "sys-insights", "owner-festival", ...END],
+      "sys-coupons-markdowns", "sys-campaigns", "sys-customers-loyalty", "sys-insights", "owner-festival", ...END],
   },
   {
     job: "owner",
