@@ -25,6 +25,8 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
     <ProductEditor
       readOnly={!can(user, "catalog.edit")}
       showCost={can(user, "finance")}
+      canPrice={can(user, "catalog.price")}
+      canStock={can(user, "inventory.adjust")}
       categories={categories.map((c) => ({ id: c.id, label: `${c.parent?.name} / ${c.name}` }))}
       collections={collections.map((c) => ({ id: c.id, name: c.name }))}
       initial={{

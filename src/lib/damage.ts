@@ -50,7 +50,7 @@ export async function takeOut(tx: Tx, user: Actor, d: { storeId: string; variant
   }
   const here = await tx.store.findUniqueOrThrow({ where: { id: d.storeId }, select: { name: true } });
   if (d.kind === "REPAIRED") {
-    await moveStock(tx, { variantId: d.variantId, storeId: d.storeId, delta: d.quantity, reason: "RETURN_RESTOCK", actorId: user.id, note: `Repaired: ${d.quantity} back on sale from damaged${note ? ` (${note})` : ""}` });
+    await moveStock(tx, { variantId: d.variantId, storeId: d.storeId, delta: d.quantity, lost: -d.quantity, reason: "RETURN_RESTOCK", actorId: user.id, note: `Repaired: ${d.quantity} back on sale from damaged${note ? ` (${note})` : ""}` });
     await queueBackInStock(tx, [d.variantId]);
   }
   const credit = d.kind === "TO_SUPPLIER" ? d.creditExpected ?? (v.costPrice ?? 0) * d.quantity : null;

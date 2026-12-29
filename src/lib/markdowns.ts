@@ -1,12 +1,13 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { revalidateTag } from "next/cache";
+import { netPrice } from "./vat-basis";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { store as storeCfg } from "./config";
 import { deadStock } from "./insights";
 import { queuePriceDrops } from "./stock-alerts";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { formatPrice } from "./utils";
 
 // Markdowns and price events. HQ plans a sale (Dashain, end of season, clearance): which products, at what
@@ -26,7 +27,7 @@ export const eventRef = (n: number) => `SALE-${n}`;
 const cfg = () => storeCfg.markdown;
 /** Sale prices round down to `roundTo` (Rs 10), never below it. */
 export const roundPrice = (p: number) => Math.max(cfg().roundTo, Math.floor(p / cfg().roundTo) * cfg().roundTo);
-export const marginPct = (price: number, cost: number | null) => (cost == null || price <= 0 ? null : Math.round(((price - cost) / price) * 1000) / 10);
+export const marginPct = (price: number, cost: number | null) => (cost == null || price <= 0 ? null : Math.round(((netPrice(price) - cost) / netPrice(price)) * 1000) / 10);
 const refreshShop = () => { try { revalidateTag("products", { expire: 0 }); } catch { /* outside a request (tests, scripts) */ } };
 
 async function lockEvent(tx: Tx, id: string) {
@@ -96,7 +97,7 @@ export async function preview(eventId: string, reader: Tx | typeof db = db, now 
     return {
       productId: i.productId, name: i.product.name, slug: i.product.slug, shelf, newPrice: i.newPrice, off: shelf ? Math.round((1 - i.newPrice / shelf) * 100) : 0,
       cost, margin, stock, sold30: sold.find((s) => s.productId === i.productId)?._sum.quantity ?? 0, watching: watching.find((w) => w.productId === i.productId)?._count._all ?? 0, restoreSkipped: i.restoreSkipped,
-      belowCost: cost != null && i.newPrice < cost, belowMin: margin != null && margin < cfg().minMarginPct, noCost: cost == null, notLower: i.newPrice >= shelf,
+      belowCost: cost != null && netPrice(i.newPrice) < cost, belowMin: margin != null && margin < cfg().minMarginPct, noCost: cost == null, notLower: i.newPrice >= shelf,
       clash: clash ? eventRef(clash.event.number) : null,
     };
   }).sort((a, b) => a.name.localeCompare(b.name));

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Phone, Mail, MapPin } from "lucide-react";
+import { MessageCircle, Phone, Mail, MapPin, Plus } from "lucide-react";
 import { store, whatsappUrl } from "@/lib/config";
 import { getProductRail } from "@/lib/catalog";
 import { Logo } from "./logo";
@@ -14,8 +14,8 @@ import type { MessageKey } from "@/lib/i18n";
 
 const cols: { title: MessageKey; links: [MessageKey, string][] }[] = [
   { title: "footer.shop", links: [["g.men", "/c/men"], ["g.women", "/c/women"], ["g.kids", "/c/kids"], ["nav.newIn", "/shop?sort=new"], ["nav.sale", "/shop?sale=1"], ["nav.lookbook", "/lookbook"]] },
-  { title: "footer.help", links: [["footer.track", "/track"], ["footer.shipping", "/policies/shipping"], ["footer.returns", "/policies/returns"], ["nav.sizeGuide", "/size-guide"], ["footer.contactUs", "/help#contact"]] },
-  { title: "footer.company", links: [["footer.about", "/about"], ["footer.stores", "/stores"], ["footer.orders", "/account/orders"], ["nav.wishlist", "/account/wishlist"]] },
+  { title: "footer.help", links: [["footer.track", "/track"], ["footer.shipping", "/policies/shipping"], ["footer.returns", "/policies/returns"], ["gc.title", "/gift-card"], ["nav.sizeGuide", "/size-guide"], ["footer.contactUs", "/help#contact"]] },
+  { title: "footer.company", links: [["footer.about", "/about"], ["footer.stores", "/stores"], ["footer.careers", "/careers"], ["footer.orders", "/account/orders"], ["nav.wishlist", "/account/wishlist"]] },
 ];
 
 const heading = "text-[12px] font-semibold uppercase tracking-[0.14em] text-muted";
@@ -39,7 +39,7 @@ export async function Footer() {
             <details className="group border-b border-line md:hidden">
               <summary className={`flex cursor-pointer list-none items-center justify-between py-3.5 ${heading} [&::-webkit-details-marker]:hidden`}>
                 {t(c.title)}
-                <span className="text-[20px] font-normal leading-none text-muted transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
+                <Plus className="h-[18px] w-[18px] transition-transform duration-200 group-open:rotate-45" strokeWidth={1.6} aria-hidden />
               </summary>
               <ul className="space-y-0.5 pb-4 text-[14.5px]">
                 {c.links.map(([label, href]) => <li key={href}><Link href={href} className={link}>{t(label)}</Link></li>)}

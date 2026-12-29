@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { markRead, saveChecklist, sendAnnouncement, tickItem } from "@/actions/admin/ops";
 import { cn } from "@/lib/utils";
 import { Card } from "./ui";
+import { choice } from "@/components/admin/ui";
 
 const input = "h-10 w-full rounded-md border border-line bg-white px-3 text-[14px] outline-none focus:border-ink";
 const btn = "h-10 rounded-md bg-ink px-4 text-[14px] font-medium text-white disabled:opacity-40";
@@ -46,7 +47,7 @@ export function AnnouncementForm({ locations, everyone }: { locations: { id: str
           <p className="mb-1.5 text-[12.5px] font-medium text-ink-soft">To {everyone && !f.storeIds.length ? "every location" : `${f.storeIds.length} location(s)`}</p>
           <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{locations.map((l) => {
             const on = f.storeIds.includes(l.id);
-            return <button type="button" key={l.id} onClick={() => setF({ ...f, storeIds: on ? f.storeIds.filter((x) => x !== l.id) : [...f.storeIds, l.id] })} className={cn("rounded-full border px-3 py-1 text-[13px]", on ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l.name}</button>;
+            return <button type="button" key={l.id} onClick={() => setF({ ...f, storeIds: on ? f.storeIds.filter((x) => x !== l.id) : [...f.storeIds, l.id] })} className={choice(on)}>{l.name}</button>;
           })}</div>
           {!everyone && <p className="mt-1 text-[12px] text-muted">You can send to the locations you work at.</p>}
         </div>

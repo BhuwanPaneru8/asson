@@ -53,6 +53,9 @@ Write short sentences. Lead with the benefit. Be precise about money, time and f
 | `success` | `#2f6b45` | Delivered, paid, free delivery unlocked | 6.1 : 1 |
 | `warn` | `#8f5a0f` | Low stock, pending payment, attention | 5.5 : 1 |
 | `danger` | `#b42318` | Errors, sold out, cancel actions | 6.3 : 1 |
+| `info` | `#2f5583` | An order on its way (confirmed, packed, shipped) | 7 : 1 |
+
+Each has a `-soft` background (`success-soft`, `warn-soft`, `danger-soft`, `info-soft`) for pills and notices. Never write these colours as hex in a page.
 
 Status always comes with a **word or icon**, never colour alone ("Only 2 left", "Sold out").
 
@@ -117,16 +120,18 @@ Rules: one display headline per section · never bold Fraunces · `tabular-nums`
 | **Field** | Label (13 px, `ink-soft`) wraps the control, so it is always accessible; error or hint below |
 | **Sheet** | Drawer from right (bag, review, address), left (mobile menu) or bottom (mobile filters). Backdrop is black at 40%; closes on Escape and locks scroll |
 | **Badge** | 11 px uppercase: `accent` (−25%), `dark` (Sold out), `warn` (Few left), neutral (New) |
-| **Price** | Selling price in ink and semibold; MRP struck through in `muted`; "% off" in `accent` |
+| **Price** | Selling price in ink and semibold; MRP struck through in `muted`; "% off" in `accent`, left out on cards where the photo's badge already says it (`showOff`) |
 | **Stars** | Ink-filled on a `line` background; partial fill supported |
 | **Product card** | 3:4 image; second image on hover; badges top-left; heart top-right; quick-add sizes on hover or focus (desktop) and from a round + button on the photo (phones); swatches, brand eyebrow, name, price, rating |
-| **Product row** (`ProductRail`) | Eyebrow + Fraunces title, "View all →", round 40 px arrow buttons (desktop, hidden when everything fits); swipe on phones; 2.2 / 3 / 4 cards visible |
+| **Product row** (`ProductRail`) | Fraunces title, "View all" with an arrow; an eyebrow only when it adds a fact ("From real orders"), never as decoration, round 40 px arrow buttons (desktop, hidden when everything fits); swipe on phones; 2.2 / 3 / 4 cards visible |
+| **Phone bar** (`site/shop-bar`) | Home, Shop, Wishlist, Account on phones; hidden on pages with their own bottom bar (product, bag, checkout) and sign-in forms. The bag stays in the header |
 | **Empty state** | Icon (1.2 stroke), Fraunces title, one sentence, one action |
 | **Toasts** (sonner) | Bottom centre, square, short; success, error, or info with an action |
 
 ## 7. Iconography
 
-- **lucide-react** only. Stroke 1.6–1.8 (storefront) and 1.8 (admin). Sizes 16, 20 and 21 px.
+- **lucide-react** only. Stroke 1.6 (1.8 inside small buttons and at 16 px). Sizes 16, 18, 20 and 21 px.
+- One icon, one meaning: no two pages in the staff menu share an icon (a unit test checks it). No emoji, sparkles, or typed symbols (●, ▲, →) standing in for icons. Icons sit on their own, not in tinted circles.
 - Icons support labels and never replace them, except universal ones (search, bag, heart, menu, close), which get an `aria-label`.
 
 ## 8. Photography and content (the studio upstairs)
@@ -176,7 +181,11 @@ Motion is quiet and purposeful. Nothing bounces. Respect `prefers-reduced-motion
 ## 12. Admin UI
 
 Same tokens; tuned for density and speed:
-- Dark ink sidebar, light `#f6f5f2` canvas, white cards with 8 px radius.
+- White sidebar and top bar, `canvas` page, white cards with 8 px radius. Ink is kept for the selected choice and the primary button.
+- **The menu is data** (`components/admin/nav-items.ts`): a new page is one line in `NAV`, or one in `TABS` when it belongs to a page already in the menu. The sidebar, phone bar, tabs, breadcrumb and "Go to" (⌘K / Ctrl K) all read it. Give an item `words` people might type for it.
+- Sections fold; the one you're in is open. People with 12 pages or fewer get a plain list. Phones get a bar with their four main pages and **Menu**.
+- Pages of one section are **tabs**, never a row of buttons in the header. Header actions act on this page (`headerLink` for links, one solid at most).
+- Figures go in a `stat-strip` (one frame, hairlines), not a wall of cards. "Pick one" links use `choice()` in a `choice-row`; previous/next use `<Step>`; changes against last period use `<Change>`.
 - Tables: 12 px uppercase headers, 14 px rows, `tabular-nums`, hover row tint.
 - Status pills (rounded-full) for order states; numbers right-aligned.
 - Primary action top-right; destructive actions are text-danger and need confirmation.

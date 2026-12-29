@@ -66,7 +66,7 @@ describe("failed deliveries and returns to origin", () => {
     expect(await tx((t) => receiveReturn(t, shopStaff, { order: `AS${o.number}`, storeId: shop.id, damaged: false, courierCharge: 10000, note: "box dented" }))).toEqual({ number: o.number, damaged: false });
     expect([await stockAt(wh.id), await stockAt(shop.id)]).toEqual([before.wh, before.shop + 1]);
     const after = await db.order.findUniqueOrThrow({ where: { id: o.id }, include: { rto: true } });
-    expect([after.status, after.paymentStatus]).toEqual(["CANCELLED", "REFUNDED"]); // prepaid: refund owed
+    expect([after.status, after.paymentStatus]).toEqual(["CANCELLED", "PAID"]); // prepaid: money still to send back
     expect(after.rto).toMatchObject({ state: "RECEIVED", storeId: shop.id, courierCharge: 10000, damaged: false, note: "box dented", closedById: shopStaff.id });
     await expect(tx((t) => receiveReturn(t, shopStaff, { order: String(o.number), storeId: shop.id, damaged: false, courierCharge: 0 }))).rejects.toThrow(/already been received back/);
   });

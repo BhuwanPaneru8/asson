@@ -143,7 +143,7 @@ export async function absenceList(scope: Scope, today = ktmDate(), days = 45) {
   const include = { user: { select: { name: true } }, store: { select: { name: true, code: true } }, leaveRequest: { select: { type: true, number: true } } } as const;
   const [open, decided] = await Promise.all([
     db.absence.findMany({ where: { ...where, status: "OPEN" }, orderBy: [{ date: "asc" }, { start: "asc" }], include }),
-    db.absence.findMany({ where: { ...where, status: { not: "OPEN" }, date: { gte: addDays(today, -days) } }, orderBy: [{ date: "desc" }, { decidedAt: "desc" }], take: 200, include }),
+    db.absence.findMany({ where: { ...where, status: { not: "OPEN" }, OR: [{ date: { gte: addDays(today, -days) } }, { decidedAt: { gte: new Date(Date.parse(`${addDays(today, -days)}T00:00:00+05:45`)) } }] }, orderBy: [{ date: "desc" }, { decidedAt: "desc" }], take: 200, include }),
   ]);
   const ids = [...new Set(decided.map((a) => a.decidedById).filter((x): x is string => !!x))];
   const deciders = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];

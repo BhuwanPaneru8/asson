@@ -7,8 +7,10 @@ import { periodBounds } from "./accounting";
 import { tdsAnnual } from "./statutory";
 import { payablesSummary } from "./payables";
 import { cashPosition } from "./cash";
+import { receivablesTotals } from "./dealers";
 import { formatPrice } from "./utils";
 import { ktmDate } from "./pos";
+import { monthPl } from "./month-close";
 
 // The fiscal-year close: the owner signs off a year (Shrawan–Ashadh) once every month in it is closed, every VAT
 // period in it is filed, payroll's TDS/SSF is deposited and the bank is explained. The year's dates are the AD
@@ -80,17 +82,34 @@ export async function yearChecklist(label: string) {
   return { year: y, items, blocking: items.filter((i) => i.blocking && i.count).length, warnings: items.filter((i) => !i.blocking && i.count).length };
 }
 
-/** Units sold in the period (not cancelled) whose line had no purchase cost: same rule as the P&L's warning. */
+/** Units sold in the period whose line had no purchase cost: same rule as the P&L's warning. */
 async function unitsWithoutCost(from: string, to: string) {
   const { start, end } = periodBounds({ from, to });
   const [r] = await db.$queryRaw<{ n: number }[]>`SELECT COALESCE(SUM(oi."quantity"), 0)::int AS "n" FROM "OrderItem" oi JOIN "Order" o ON o."id" = oi."orderId"
-    WHERE oi."unitCost" IS NULL AND o."status" <> 'CANCELLED' AND o."createdAt" >= (${start}::timestamptz AT TIME ZONE 'UTC') AND o."createdAt" < (${end}::timestamptz AT TIME ZONE 'UTC')`;
+    WHERE oi."unitCost" IS NULL AND o."soldAt" >= (${start}::timestamptz AT TIME ZONE 'UTC') AND o."soldAt" < (${end}::timestamptz AT TIME ZONE 'UTC')`;
   return r.n;
 }
 
+/** One month of the year (or the part of an edge month inside it). A whole closed month is read as it was saved. */
 async function yearPl(from: string, to: string) {
+  const month = from.slice(0, 7);
+  if (from === `${month}-01` && to === monthEnd(month)) {
+    const m = await monthPl(month);
+    return { ...(m.old ?? m.pl), stockLosses: m.old ? 0 : m.pl.stockLosses, oldRules: !!m.old };
+  }
   const { start, end } = periodBounds({ from, to });
-  return profitAndLoss(start, end, from, addDay(to, 1));
+  return { ...(await profitAndLoss(start, end, from, addDay(to, 1))), oldRules: false };
+}
+
+/**
+ * Orders counted in two months of a year: placed in a month closed under the old rules (which counted them then) and
+ * delivered in a later one (which counts them now). A closed month's figures never change, so the overlap is shown.
+ */
+async function countedTwice(oldMonths: string[]) {
+  if (!oldMonths.length) return { orders: 0, sales: 0 };
+  const [r] = await db.$queryRaw<{ orders: number; sales: bigint }[]>`SELECT COUNT(*)::int AS "orders", COALESCE(SUM("subtotal" - "discount" - "pointsDiscount"), 0)::bigint AS "sales" FROM "Order"
+    WHERE nepal_month("createdAt") = ANY(${oldMonths}) AND "soldAt" IS NOT NULL AND NOT nepal_month("soldAt") = ANY(${oldMonths})`;
+  return { orders: r.orders, sales: Number(r.sales) };
 }
 
 /** The auditor's pack: the year's P&L by month, VAT and TDS totals, and balances as they stand. */
@@ -102,19 +121,22 @@ export async function yearPack(label: string) {
     const from = `${m}-01` < y.from ? y.from : `${m}-01`, to = monthEnd(m) > y.to ? y.to : monthEnd(m);
     parts.push({ label: from === `${m}-01` && to === monthEnd(m) ? m : `${m} (${from.slice(8)}–${to.slice(8)})`, from, to });
   }
-  const [monthly, vat, tds, stock, payables, cash] = await Promise.all([
+  const [monthly, vat, tds, stock, payables, cash, receivables] = await Promise.all([
     Promise.all(parts.map(async (p) => ({ ...p, pl: await yearPl(p.from, p.to) }))),
     db.vatReturn.findMany({ where: { from: { lte: y.to }, to: { gte: y.from } }, orderBy: { from: "asc" } }),
     tdsAnnual(label),
     stockValuation(),
     payablesSummary(),
     cashPosition({ all: true }),
+    receivablesTotals(),
   ]);
   // the months don't overlap and cover the year, so the year's figures are their sums (one pass over the year, not two)
-  const add = (k: "netSales" | "cogs" | "grossProfit" | "deliveryIncome" | "totalExpenses" | "netProfit" | "unitsWithoutCost" | "orders") => monthly.reduce((a, m) => a + m.pl[k], 0);
-  const total = { netSales: add("netSales"), cogs: add("cogs"), grossProfit: add("grossProfit"), deliveryIncome: add("deliveryIncome"), totalExpenses: add("totalExpenses"), netProfit: add("netProfit"), unitsWithoutCost: add("unitsWithoutCost"), orders: add("orders") };
+  const add = (k: "netSales" | "cogs" | "grossProfit" | "deliveryIncome" | "stockLosses" | "totalExpenses" | "netProfit" | "unitsWithoutCost" | "orders") => monthly.reduce((a, m) => a + m.pl[k], 0);
+  const total = { netSales: add("netSales"), cogs: add("cogs"), grossProfit: add("grossProfit"), deliveryIncome: add("deliveryIncome"), stockLosses: add("stockLosses"), totalExpenses: add("totalExpenses"), netProfit: add("netProfit"), unitsWithoutCost: add("unitsWithoutCost"), orders: add("orders") };
+  const addW = (k: "orders" | "sales" | "cogs" | "grossProfit") => monthly.reduce((a, m) => a + m.pl.wholesale[k], 0);
+  const wholesale = { orders: addW("orders"), sales: addW("sales"), cogs: addW("cogs"), grossProfit: addW("grossProfit"), totalProfit: total.netProfit + addW("grossProfit") };
   return {
-    year: y, total, monthly,
+    year: y, total, monthly, wholesale, receivables, countedTwice: await countedTwice(monthly.filter((m) => m.pl.oldRules).map((m) => m.label)),
     vat: { returns: vat, output: vat.reduce((a, v) => a + v.outputVat, 0), input: vat.reduce((a, v) => a + v.inputVat, 0), paid: vat.reduce((a, v) => a + (v.paidAmount ?? 0), 0) },
     tds: tds.total, stock: { atCost: stock.atCost, units: stock.units }, payables: { owed: payables.owed, overdue: payables.overdue },
     cash: { safes: cash.reduce((a, r) => a + r.balance, 0), tills: cash.reduce((a, r) => a + r.inTills, 0) },
@@ -129,7 +151,7 @@ export async function closeYear(tx: Tx, owner: Actor, label: string, opts: { acc
   if (c.blocking) throw new YearError(`Clear these first: ${c.items.filter((i) => i.blocking && i.count).map((i) => i.label).join("; ")}.`);
   if (c.warnings && !opts.acceptWarnings) throw new YearError("Read the warnings and confirm to close anyway.");
   const pack = await yearPack(label);
-  const snapshot = { checklist: c.items.map(({ key, label: l, count }) => ({ key, label: l, count })), pl: { netSales: pack.total.netSales, grossProfit: pack.total.grossProfit, expenses: pack.total.totalExpenses, netProfit: pack.total.netProfit }, vat: { output: pack.vat.output, input: pack.vat.input, paid: pack.vat.paid }, tds: pack.tds, stock: pack.stock, payables: pack.payables, cash: pack.cash } as Prisma.InputJsonValue;
+  const snapshot = { checklist: c.items.map(({ key, label: l, count }) => ({ key, label: l, count })), pl: { netSales: pack.total.netSales, grossProfit: pack.total.grossProfit, stockLosses: pack.total.stockLosses, expenses: pack.total.totalExpenses, netProfit: pack.total.netProfit }, wholesale: pack.wholesale, receivables: pack.receivables, vat: { output: pack.vat.output, input: pack.vat.input, paid: pack.vat.paid }, tds: pack.tds, stock: pack.stock, payables: pack.payables, cash: pack.cash } as Prisma.InputJsonValue;
   await tx.fiscalYearClose.update({ where: { label }, data: { closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot } });
   await audit(tx, owner, { action: "year.close", entity: ["FiscalYearClose", c.year.id], summary: `FY ${label} closed: net sales ${formatPrice(pack.total.netSales)}, net profit ${formatPrice(pack.total.netProfit)}, VAT paid ${formatPrice(pack.vat.paid)}, TDS ${formatPrice(pack.tds.tds)}` });
 }

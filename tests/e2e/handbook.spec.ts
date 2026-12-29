@@ -7,6 +7,9 @@ test("a cashier follows their handbook path: reads a page, passes its questions,
   await expect(page.getByText(/^Your path · Cashier$/)).toBeVisible();
   // strategy pages are the owner's only
   await expect(page.getByText("World-class review: where Asson OS stands")).toHaveCount(0);
+  await expect(page.getByText("Cash and funding plan")).toHaveCount(0);
+  // policies and templates are for everyone
+  await expect(page.getByText("Policy: respect and freedom from harassment").first()).toBeVisible();
 
   // search, then open the welcome page from the path
   await page.getByRole("searchbox", { name: "Search the handbook" }).or(page.getByLabel("Search the handbook")).fill("float");
@@ -35,7 +38,7 @@ test("a cashier follows their handbook path: reads a page, passes its questions,
   // a link to where it happens in the system works
   await page.goto("/admin/handbook/sys-pos");
   await expect(page.getByRole("heading", { name: "Point of sale (the till)" })).toBeVisible();
-  await expect(page.locator("ol").first()).toContainText("Scan");
+  await expect(page.locator("#main ol").first()).toContainText("Scan");
 
   // the manager's view
   await page.context().clearCookies({ name: /^(?!asson_consent$)/ });
@@ -52,4 +55,14 @@ test("the owner sees the world-class review and the roadmap", async ({ page }) =
   await page.getByRole("link", { name: /Roadmap: what to build next/ }).first().click();
   await expect(page.getByRole("heading", { name: "Roadmap: what to build next, in order" })).toBeVisible();
   await expect(page.getByText(/Offline till/).first()).toBeVisible();
+});
+
+test("company plans open for the owner and stay closed to a cashier, even by address", async ({ page }) => {
+  await signIn(page, "owner", "/admin/handbook/strat-cash");
+  await expect(page.getByRole("heading", { name: "Cash and funding plan", level: 1 })).toBeVisible();
+  await page.goto("/admin/handbook/strat-compliance");
+  await expect(page.getByRole("link", { name: /Consumer Protection Act 2075/ })).toHaveAttribute("href", /^https:/);
+  await page.context().clearCookies({ name: /^(?!asson_consent$)/ });
+  await signIn(page, "cashier", "/admin/handbook/strat-cash");
+  await expect(page.getByRole("heading", { name: "Cash and funding plan" })).toHaveCount(0);
 });

@@ -56,7 +56,7 @@ export function RosterGrid({ storeId, weekStart, heads, rows, minStaff, maxHours
                   if (d.leave === "leave") return <td key={d.date} className="px-1.5 py-1.5 text-center text-[12px] font-medium text-accent">Leave</td>;
                   return (
                     <td key={d.date} className="px-1 py-1.5">
-                      <input className={cn("h-9 w-full min-w-[84px] rounded-md border bg-white px-1.5 text-center font-mono text-[13px] outline-none placeholder:font-sans focus:border-ink", bad(k) ? "border-danger text-danger focus:border-danger" : (v[k] ?? "") !== (initial[k] ?? "") ? "border-line bg-accent-soft/60" : "border-line", d.leave && "bg-[#fbeee0]")}
+                      <input className={cn("h-9 w-full min-w-[84px] rounded-md border bg-white px-1.5 text-center font-mono text-[13px] outline-none placeholder:font-sans focus:border-ink", bad(k) ? "border-danger text-danger focus:border-danger" : (v[k] ?? "") !== (initial[k] ?? "") ? "border-line bg-accent-soft/60" : "border-line", d.leave && "bg-warn-soft")}
                         value={v[k] ?? ""} placeholder={d.leave ? "leave?" : "off"} disabled={!r.assigned && !initial[k]} aria-label={`${r.name} ${d.date}`}
                         onChange={(e) => setV({ ...v, [k]: e.target.value })} />
                     </td>

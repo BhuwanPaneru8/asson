@@ -26,6 +26,9 @@ const billSchema = z.object({
   amount: rupees.refine((n) => n > 0, "Enter the bill total"),
   vatAmount: rupees.default(0),
   purchaseOrderId: z.string().optional().or(z.literal("")),
+  // empty = goods for sale; salaries come from payroll
+  expenseCategory: z.enum(["RENT", "UTILITIES", "MARKETING", "PACKAGING", "DELIVERY", "EQUIPMENT", "FEES", "OTHER"]).optional().or(z.literal("")),
+  storeId: z.string().max(40).optional().or(z.literal("")),
   note: z.string().trim().max(500).optional(),
 });
 
@@ -35,7 +38,7 @@ export async function recordSupplierBill(input: z.input<typeof billSchema>): Pro
   const p = billSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the bill details." };
   try {
-    const b = await db.$transaction((tx) => recordBill(tx, me, { ...p.data, dueDate: p.data.dueDate || undefined, purchaseOrderId: p.data.purchaseOrderId || null }));
+    const b = await db.$transaction((tx) => recordBill(tx, me, { ...p.data, dueDate: p.data.dueDate || undefined, purchaseOrderId: p.data.purchaseOrderId || null, expenseCategory: p.data.expenseCategory || null, storeId: p.data.storeId || null }));
     refresh();
     return { ok: true, number: b.number, creditUsed: b.creditUsed };
   } catch (e) {

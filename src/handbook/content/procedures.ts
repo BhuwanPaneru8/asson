@@ -151,7 +151,7 @@ Use **Order for a customer**: see where it's in stock, choose pickup here or del
     summary: "Checking the item, choosing the condition, the manager's PIN, and how the money goes back.",
     audience: ["cashier", "shop-manager"],
     minutes: 3,
-    version: 1,
+    version: 2,
     related: ["sys-pos", "sys-damaged", "shop-policies"],
     body: `1. Find the sale (receipt number or phone). Online orders can be returned at a shop too: find by order number.
 2. Check the policy: within 7 days, unworn, unwashed, unaltered, tags on. Innerwear, socks and altered items only if faulty. Outside policy: call your manager before saying no.
@@ -160,7 +160,7 @@ Use **Order for a customer**: see where it's in stock, choose pickup here or del
    - **DAMAGED**: worn, marked, broken or faulty. It goes to the damaged register by itself. Put it in the damaged box, never on the shelf.
 4. Choose the reason: size too small or large, colour, quality / defect, changed mind.
 5. A manager types their PIN to approve.
-6. **Refund as**: the original method (cash from the drawer, card, wallet) or **store credit**.
+6. **Refund as**: the original method (cash from the drawer, card, wallet) or **store credit**. What a gift card paid goes back on that gift card first, by itself; never give it as cash.
 7. Give the customer the return receipt.
 
 ## Size swap
@@ -390,17 +390,24 @@ Return the item as **store credit**, then sell the new size and pay with that cr
     summary: "What to do when a customer wants something different, at each stage of their order.",
     audience: ["care", "warehouse", "ops-manager"],
     minutes: 3,
-    version: 1,
+    version: 2,
     related: ["sys-orders", "shop-account", "sys-fulfilment"],
     body: `| Stage | Customer wants | Do this |
 |---|---|---|
 | Before packing | Different size, fewer items, new address | Change the order (admin order page, or they can on their order page). |
-| Before packing | To cancel | Cancel with the reason. Stock is released, points refunded. |
+| Before packing | To cancel | Cancel with the reason. Stock is released, points refunded. If they had already paid, the order shows **refund due**. |
 | Packed, not shipped | Any change | Ask the warehouse to stop it, then change or cancel. |
 | Shipped | To cancel | Can't cancel: it becomes a refusal. Explain kindly; offer an exchange or return after delivery. |
 | Delivered, within 7 days | Different size | **Exchange**: free new size, rider collects the old one. |
 | Delivered, within 7 days | Doesn't want it | Return: pickup arranged or at a shop; refund in 3–5 working days after it reaches us. |
 | Delivered | Faulty or wrong item | Apologise. Replace or full refund including delivery; collect free. Photo in the case. |
+
+## Sending the refund
+1. Open the order. It shows how much is due. Include the delivery charge only when we were at fault.
+2. Send the money to the customer's own eSewa, Khalti or bank account, or give store credit.
+3. Record the method and transaction number on the order the same day. A manager approves with their PIN.
+
+> **Rule:** never tell a customer their refund is sent before it's recorded with its transaction number.
 
 > **Tip:** an exchange keeps the sale and the customer. Offer it first for any size problem.`,
   },

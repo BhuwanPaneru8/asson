@@ -195,6 +195,7 @@ export async function runHistory(db: PrismaClient, o: {
   await inChunks(R.allocations, 2000, (x) => db.orderAllocation.createMany({ data: x }));
   await inChunks(R.tenders, 2000, (x) => db.tender.createMany({ data: x }));
   await inChunks(R.payments, 1000, (x) => db.payment.createMany({ data: x }));
+  await inChunks(R.refunds, 1000, (x) => db.refund.createMany({ data: x }));
   await inChunks(R.cash, 2000, (x) => db.cashEntry.createMany({ data: x }));
   await db.bankDeposit.createMany({ data: R.deposits });
   await db.return.createMany({ data: R.returns });

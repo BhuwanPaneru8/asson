@@ -9,6 +9,8 @@ import { bulkUpdateStatus } from "@/actions/admin/orders";
 import { formatDateTime, formatOrderNumber, formatPrice } from "@/lib/utils";
 import { StatusPill, Pill, Th, Td, AdminPager } from "./ui";
 
+/** paid, then cancelled or returned: the money hasn't been sent back yet (lib/refunds.ts) */
+const refundDue = (o: Row) => o.paymentStatus === "PAID" && o.total > 0 && (o.status === "CANCELLED" || o.status === "RETURNED");
 type Row = { id: string; number: number; name: string; email: string; city: string; status: OrderStatus; paymentMethod: string; paymentStatus: string; total: number; items: number; createdAt: string; risk?: { level: "high" | "medium" | "low"; reasons: string[] } | null };
 
 const BULK: { to: OrderStatus; label: string }[] = [
@@ -58,7 +60,7 @@ export function OrdersTable({ orders, page, pages, total }: { orders: Row[]; pag
                 <Td><p>{o.name || "—"}</p><p className="text-[12.5px] text-muted">{o.city || o.email}</p></Td>
                 <Td className="whitespace-nowrap text-muted">{formatDateTime(o.createdAt)}</Td>
                 <Td><StatusPill status={o.status} /></Td>
-                <Td><Pill tone={o.paymentStatus === "PAID" ? "success" : o.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{o.paymentMethod === "COD" ? "COD" : o.paymentMethod === "IN_STORE" ? "Store" : "Prepaid"} · {o.paymentStatus.toLowerCase()}</Pill></Td>
+                <Td><Pill tone={refundDue(o) ? "warn" : o.paymentStatus === "PAID" ? "success" : o.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{o.paymentMethod === "COD" ? "COD" : o.paymentMethod === "IN_STORE" ? "Store" : "Prepaid"} · {refundDue(o) ? "refund due" : o.paymentStatus.toLowerCase()}</Pill></Td>
                 <Td className="text-right font-medium tabular-nums">{formatPrice(o.total)}</Td>
               </tr>
             ))}

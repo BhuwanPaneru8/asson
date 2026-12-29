@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { db } from "./db";
 import { createSession } from "./auth";
 import { audit, type AuditActor } from "./audit";
-import { rateLimit } from "./rate-limit";
+import { withinLimit } from "./rate-limit";
 import { clientIp } from "./client-ip";
 import { checkCode, CodeError, codeMode, issueCode } from "./sign-in";
 import { isStaffRole, TWO_FACTOR_ROLES, twoFactorStep, type Role } from "./permissions";
@@ -90,8 +90,8 @@ export const backupCodesLeft = (userId: string) => db.twoFactorBackupCode.count(
 
 async function allowTry(user: { id: string; name: string; email: string }) {
   const ip = clientIp(await headers());
-  const a = rateLimit(`2fa:${ip}:${user.id}`, TWO_FACTOR_LIMITS.perNetwork, TWO_FACTOR_LIMITS.windowMs);
-  const b = rateLimit(`2fa-user:${user.id}`, TWO_FACTOR_LIMITS.perPerson, TWO_FACTOR_LIMITS.windowMs);
+  const a = await withinLimit(`2fa:${ip}:${user.id}`, TWO_FACTOR_LIMITS.perNetwork, TWO_FACTOR_LIMITS.windowMs);
+  const b = await withinLimit(`2fa-user:${user.id}`, TWO_FACTOR_LIMITS.perPerson, TWO_FACTOR_LIMITS.windowMs);
   if (a && b) return;
   await audit(db, null, { action: "auth.2fa_blocked", entity: ["User", user.id], summary: `Too many two-step codes tried for staff account ${user.email} — blocked for 15 minutes` });
   throw new TwoFactorError("Too many tries. Please wait 15 minutes and try again.");
@@ -138,7 +138,7 @@ export async function verifySecondFactor(user: NonNullable<Awaited<ReturnType<ty
 /** The fallback: a code by SMS to the phone on their staff record (only when the SMS gateway is live). */
 export async function sendSecondFactorSms(user: { id: string; name: string; email: string; phone: string | null; totpEnabledAt: Date | null }) {
   if (!user.totpEnabledAt || !user.phone || codeMode() === "off") throw new TwoFactorError("Text message codes aren't available right now. Use your authenticator app or a backup code.");
-  if (!rateLimit(`2fa-sms:${user.id}`, 5, TWO_FACTOR_LIMITS.windowMs)) throw new TwoFactorError("Too many codes asked for. Please wait 15 minutes.");
+  if (!(await withinLimit(`2fa-sms:${user.id}`, 5, TWO_FACTOR_LIMITS.windowMs))) throw new TwoFactorError("Too many codes asked for. Please wait 15 minutes.");
   try {
     return await issueCode(user.phone, "MFA");
   } catch (e) {

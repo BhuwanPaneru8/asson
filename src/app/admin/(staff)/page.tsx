@@ -4,10 +4,10 @@ import Image from "next/image";
 import { requirePermission } from "@/lib/auth";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ChevronRight, CircleAlert, CircleDot, PackageOpen, PhoneCall, Truck, Undo2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatDateTime, formatOrderNumber, formatPrice, now as nowMs } from "@/lib/utils";
-import { Card, PageHeader, StatusPill } from "@/components/admin/ui";
+import { Card, Change, PageHeader, StatusPill } from "@/components/admin/ui";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { can } from "@/lib/permissions";
 import { profitAndLoss, stockValuation } from "@/lib/finance";
@@ -60,8 +60,8 @@ export default async function Dashboard() {
   const topImgs = await db.productImage.findMany({ where: { productId: { in: top.map((t) => t.productId) }, position: 0 }, select: { productId: true, url: true } });
 
   const kpis = [
-    { label: "Revenue · 30 days", value: formatPrice(rev), d: delta(rev, prevRev) },
-    { label: "Orders · 30 days", value: cur._count._all.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */), d: delta(cur._count._all, prev._count._all) },
+    { label: "Orders taken · 30 days", value: formatPrice(rev), d: delta(rev, prevRev) },
+    { label: "Number of orders · 30 days", value: cur._count._all.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */), d: delta(cur._count._all, prev._count._all) },
     { label: "Avg. order value", value: formatPrice(aov), d: delta(aov, prevAov) },
     { label: "Today", value: formatPrice(todayAgg._sum.total ?? 0), sub: `${todayAgg._count._all} orders` },
   ];
@@ -69,59 +69,48 @@ export default async function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" description={`${newCustomers} new customers in the last 30 days`} />
-      <Card title={needs.length ? `Needs attention · ${needs.length}` : "Needs attention"} className="mb-4">
-        {!needs.length ? <p className="px-5 py-4 text-[14px] text-muted">Nothing needs you right now. 👏</p> : (
-          <ul className="divide-y divide-line">{needs.map((a) => (
-            <li key={a.key}><Link href={a.href} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[14px] hover:bg-cloud/40">
-              <span className="flex items-center gap-2"><span aria-hidden className={a.tone === "danger" ? "text-danger" : "text-warn"}>●</span>{a.text}</span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-            </Link></li>
-          ))}</ul>
-        )}
-      </Card>
       {systemAlert && (
-        <Link href="/admin/system" className="mb-4 flex items-center gap-2 rounded-md bg-[#fbe9e7] px-4 py-3 text-[14px] text-danger hover:underline">
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> {systemAlert} Open System →
+        <Link href="/admin/system" className="mb-4 flex items-center gap-2.5 rounded-md bg-danger-soft px-4 py-3 text-[14px] text-danger">
+          <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /> {systemAlert} <span className="underline underline-offset-4">Open System</span>
         </Link>
       )}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid items-start gap-4 xl:grid-cols-3">
+        <Card title={needs.length ? `Needs attention · ${needs.length}` : "Needs attention"} className="xl:col-span-2">
+          {!needs.length ? <p className="px-5 py-6 text-[14px] text-muted">Nothing needs you right now.</p> : (
+            <ul aria-label="Needs attention" className="divide-y divide-line">{needs.map((a) => (
+              <li key={a.key}><Link href={a.href} className="group flex min-h-11 items-center gap-3 px-5 py-2.5 text-[14px] hover:bg-cloud/50">
+                {a.tone === "danger" ? <CircleAlert className="h-[18px] w-[18px] shrink-0 text-danger" strokeWidth={1.6} aria-label="Urgent:" /> : <CircleDot className="h-[18px] w-[18px] shrink-0 text-warn" strokeWidth={1.6} aria-hidden />}
+                <span className="flex-1">{a.text}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" strokeWidth={1.6} aria-hidden />
+              </Link></li>
+            ))}</ul>
+          )}
+        </Card>
+        <Card title="Orders in hand">
+          <ul className="divide-y divide-line">
+            {([["PENDING", "To confirm", PhoneCall], ["CONFIRMED", "To pack", PackageOpen], ["PACKED", "To ship", Truck], ["RETURN_REQUESTED", "Returns to process", Undo2]] as const).map(([status, l, Icon]) => (
+              <li key={status}><Link href={`/admin/orders?status=${status}`} className="flex min-h-13 items-center gap-3 px-5 py-2.5 text-[14px] hover:bg-cloud/50">
+                <Icon className="h-[18px] w-[18px] shrink-0 text-muted" strokeWidth={1.6} aria-hidden />
+                <span className="flex-1">{l}</span>
+                <span className={`text-[18px] font-semibold tabular-nums ${q[status] ? "" : "text-muted"}`}>{q[status] ?? 0}</span>
+              </Link></li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <h2 className="mb-3 mt-8 text-[15px] font-semibold">Sales</h2>
+      <div className="stat-strip">
         {kpis.map((k) => (
-          <Card key={k.label} className="p-5">
+          <div key={k.label} className="p-4 sm:p-5">
             <p className="text-[13px] text-muted">{k.label}</p>
-            <p className="mt-1.5 whitespace-nowrap text-[21px] font-semibold tabular-nums tracking-tight xl:text-[24px]">{k.value}</p>
-            {k.d != null ? <p className={`text-[12.5px] ${k.d >= 0 ? "text-success" : "text-danger"}`}>{k.d >= 0 ? "▲" : "▼"} {Math.abs(k.d)}% vs previous 30 days</p> : <p className="text-[12.5px] text-muted">{k.sub}</p>}
-          </Card>
+            <p className="mt-1.5 whitespace-nowrap text-[19px] font-semibold tabular-nums tracking-tight sm:text-[22px] xl:text-[24px]">{k.value}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted">{k.d != null ? <Change percent={k.d} versus="vs previous 30 days" /> : k.sub}</p>
+          </div>
         ))}
       </div>
-
-      {pl && stock && (
-        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            ["Gross profit · 30 days", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin on net sales`],
-            ["Net profit · 30 days", formatPrice(pl.netProfit), `after ${formatPrice(pl.totalExpenses)} expenses`],
-            ["Stock value at cost", formatPrice(stock.atCost), `${stock.units.toLocaleString("en-IN")} units on hand`],
-            ["Returns & refunds · 30 days", formatPrice(pl.refunds), pl.unitsWithoutCost ? `${pl.unitsWithoutCost} units sold without cost` : "all sales costed"],
-          ].map(([l, v, sub]) => (
-            <Link key={l} href="/admin/finance" className="rounded-lg border border-line bg-white p-5 hover:border-ink">
-              <p className="text-[13px] text-muted">{l}</p>
-              <p className="mt-1.5 whitespace-nowrap text-[21px] font-semibold tabular-nums tracking-tight xl:text-[24px]">{v}</p>
-              <p className="text-[12.5px] text-muted">{sub}</p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["PENDING", "To confirm"], ["CONFIRMED", "To pack"], ["PACKED", "To ship"], ["RETURN_REQUESTED", "Returns to process"]].map(([s, l]) => (
-          <Link key={s} href={`/admin/orders?status=${s}`} className="group flex items-center justify-between rounded-lg border border-line bg-white p-4 hover:border-ink">
-            <div><p className="text-[13px] text-muted">{l}</p><p className="text-[22px] font-semibold tabular-nums">{q[s] ?? 0}</p></div>
-            <ArrowRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-1" />
-          </Link>
-        ))}
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card title="Daily revenue · last 30 days" className="xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Card title="Orders taken per day · last 30 days" className="xl:col-span-2">
           <RevenueChart data={daily.map((d) => ({ day: new Date(d.day).toISOString(), revenue: Number(d.revenue), orders: Number(d.orders) }))} />
         </Card>
         <Card title="Top sellers · 30 days">
@@ -141,7 +130,27 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      {pl && stock && (
+        <>
+          <div className="mb-3 mt-8 flex items-baseline justify-between"><h2 className="text-[15px] font-semibold">Money</h2><Link href="/admin/finance" className="text-[13px] underline underline-offset-4">Open Finance</Link></div>
+          <div className="stat-strip">
+            {[
+              ["Gross profit · 30 days", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin on delivered sales`],
+              ["Net profit · 30 days", formatPrice(pl.netProfit), `after ${formatPrice(pl.totalExpenses + pl.stockLosses)} expenses and lost stock`],
+              ["Stock value at cost", formatPrice(stock.atCost), `${stock.units.toLocaleString("en-IN")} units on hand`],
+              ["Returns & refunds · 30 days", formatPrice(pl.refunds), pl.unitsWithoutCost ? `${pl.unitsWithoutCost} units sold without cost` : "all sales costed"],
+            ].map(([l, v, sub]) => (
+              <div key={l} className="p-4 sm:p-5">
+                <p className="text-[13px] text-muted">{l}</p>
+                <p className="mt-1.5 whitespace-nowrap text-[19px] font-semibold tabular-nums tracking-tight sm:text-[22px] xl:text-[24px]">{v}</p>
+                <p className="mt-0.5 text-[12.5px] text-muted">{sub}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="mt-8 grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
         <Card title="Recent orders" className="xl:col-span-2" action={<Link href="/admin/orders" className="text-[13px] underline">View all</Link>}>
           <div className="overflow-x-auto">
             <table className="w-full text-[14px]">
@@ -160,7 +169,7 @@ export default async function Dashboard() {
           </div>
         </Card>
         <Card title="Low stock" action={<Link href="/admin/inventory?filter=low" className="text-[13px] underline">Manage</Link>}>
-          {lowStock.length === 0 ? <p className="p-5 text-[14px] text-muted">All good — nothing running low.</p> : (
+          {lowStock.length === 0 ? <p className="p-5 text-[14px] text-muted">Nothing is running low.</p> : (
             <ul className="divide-y divide-line">
               {lowStock.map((v) => (
                 <li key={v.id} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px]">

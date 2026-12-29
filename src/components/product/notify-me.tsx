@@ -18,7 +18,7 @@ export function NotifyMe({ variantId, label }: { variantId: string; label: strin
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { try { setPhone(localStorage.getItem("asson_phone") ?? ""); } catch {} setDone(null); setError(null); }, [variantId]);
 
-  if (done) return <p role="status" className="flex items-center gap-2 border border-success/30 bg-[#e6f1ea] p-3 text-[14px] text-success"><Check className="h-4 w-4" />{done}</p>;
+  if (done) return <p role="status" className="flex items-center gap-2 border border-success/30 bg-success-soft p-3 text-[14px] text-success"><Check className="h-4 w-4" />{done}</p>;
   return (
     <form
       className="border border-line bg-white p-4"

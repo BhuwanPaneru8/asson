@@ -2,7 +2,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
-import { monthBounds, profitAndLoss } from "./finance";
+import { monthBounds, NO_WHOLESALE, profitAndLoss, type ProfitAndLoss } from "./finance";
+import type { ShopPl } from "./shop-pl";
 import { ktmDate } from "./pos";
 import { formatPrice } from "./utils";
 
@@ -11,6 +12,8 @@ import { formatPrice } from "./utils";
 // database (triggers on expenses, supplier bills and payments: see the month_lock migration), so no code path
 // can add or change what it owes or spent; the app checks first to give a clear message. Reopening needs a reason
 // and is logged; closing again records a fresh snapshot.
+// Closing saves the whole P&L and the profit by shop, and from then on every report reads those: a change in the
+// code, a cost corrected later or a new rule never moves a closed month. What happens later is dated later.
 
 type Tx = Prisma.TransactionClient;
 type Actor = NonNullable<AuditActor>;
@@ -21,6 +24,32 @@ const isClosedRow = (c: { closedAt: Date | null; reopenedAt: Date | null } | nul
 
 export async function isMonthClosed(month: string, reader: Tx | typeof db = db) {
   return isClosedRow(await reader.monthClose.findUnique({ where: { month }, select: { closedAt: true, reopenedAt: true } }));
+}
+
+/** How the saved figures were worked out: 2 = the profit rules of December 2026. Months closed before have none. */
+const RULES = 2;
+export type OldBooks = { netSales: number; cogs: number; grossProfit: number; deliveryIncome: number; totalExpenses: number; netProfit: number; orders: number; unitsWithoutCost: number; wholesale: ProfitAndLoss["wholesale"]; totalProfit: number };
+type Snapshot = { rules?: number; checklist?: { key: string; count: number }[]; pl?: ProfitAndLoss | { netSales: number; cogs: number; grossProfit: number; expenses: number; netProfit: number; orders: number }; shops?: ShopPl };
+
+/**
+ * A closed month as it was saved: `pl` and `shops` under today's rules, or `old` (only the main figures) when it was
+ * closed before them. Null while the month is open, or was closed without figures.
+ */
+export async function closedBooks(month: string): Promise<{ pl: ProfitAndLoss | null; shops: ShopPl | null; old: OldBooks | null } | null> {
+  const row = await db.monthClose.findUnique({ where: { month } });
+  const s = row?.snapshot as Snapshot | null | undefined;
+  if (!isClosedRow(row) || !s?.pl) return null;
+  if (s.rules === RULES) return { pl: s.pl as ProfitAndLoss, shops: s.shops ?? null, old: null };
+  const p = s.pl as { netSales: number; cogs: number; grossProfit: number; expenses: number; netProfit: number; orders: number };
+  return { pl: null, shops: null, old: { netSales: p.netSales, cogs: p.cogs, grossProfit: p.grossProfit, deliveryIncome: p.netProfit - p.grossProfit + p.expenses, totalExpenses: p.expenses, netProfit: p.netProfit, orders: p.orders, unitsWithoutCost: s.checklist?.find((c) => c.key === "costless")?.count ?? 0, wholesale: NO_WHOLESALE, totalProfit: p.netProfit } }; // dealers came with the new rules
+}
+
+/** A month's P&L: as saved if it's closed under today's rules, else worked out now. `old` is set for a month closed before them. */
+export async function monthPl(month: string) {
+  const { start, end, next } = monthBounds(month);
+  const books = await closedBooks(month);
+  if (books?.pl) return { pl: books.pl, frozen: true, old: null };
+  return { pl: await profitAndLoss(start, end, `${month}-01`, `${next}-01`), frozen: false, old: books?.old ?? null };
 }
 
 /** Refuse a change dated in a closed month (date "YYYY-MM-DD", a Date, or a month). The database refuses too. */
@@ -59,7 +88,7 @@ export async function closeChecklist(month: string) {
     { key: "days", label: "Shop days with sales not closed and locked", count: Math.max(0, (salesDays[0]?.n ?? 0) - (closedDays[0]?.n ?? 0)), blocking: false, href: "/admin/closing" },
     { key: "payroll", label: payroll ? `Payroll is ${payroll.status.toLowerCase()}, not paid` : "No payroll run for the month", count: payroll?.status === "PAID" ? 0 : 1, blocking: false, href: "/admin/payroll" },
     { key: "statementEnd", label: `No bank statement up to the month's last day (${lastDay})`, count: !latestStatement._max.date || latestStatement._max.date < lastDay ? 1 : 0, blocking: false, href: "/admin/finance/bank" },
-    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost, blocking: false, href: "/admin/finance" },
+    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost + pl.wholesale.unitsWithoutCost, blocking: false, href: "/admin/finance" },
   ];
   return { month, items, blocking: items.filter((i) => i.blocking && i.count > 0).length, warnings: items.filter((i) => !i.blocking && i.count > 0).length, pl };
 }
@@ -75,10 +104,12 @@ export async function closeMonth(tx: Tx, owner: Actor, month: string, opts: { ac
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`month-close:${month}`}))`;
   const existing = await tx.monthClose.findUnique({ where: { month } });
   if (isClosedRow(existing)) throw new CloseError(`${month} is already closed.`);
-  const snapshot = { checklist: c.items.map(({ key, label, count }) => ({ key, label, count })), pl: { netSales: c.pl.netSales, cogs: c.pl.cogs, grossProfit: c.pl.grossProfit, expenses: c.pl.totalExpenses, netProfit: c.pl.netProfit, orders: c.pl.orders } } as Prisma.InputJsonValue;
+  // everything the reports show, so they can read it back (the product list is cut to the ones that matter)
+  const { liveShopPl } = await import("./shop-pl"); // here, not at the top: shop-pl reads this file's closed months
+  const snapshot = { rules: RULES, checklist: c.items.map(({ key, label, count }) => ({ key, label, count })), pl: { ...c.pl, products: c.pl.products.slice(0, 50) }, shops: await liveShopPl(month) } as unknown as Prisma.InputJsonValue;
   if (existing) await tx.monthClose.update({ where: { month }, data: { closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot, closes: { increment: 1 } } });
   else await tx.monthClose.create({ data: { month, closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot } });
-  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
+  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.pl.wholesale.sales ? `, wholesale ${formatPrice(c.pl.wholesale.sales)} (gross profit ${formatPrice(c.pl.wholesale.grossProfit)})` : ""}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
 }
 
 export async function reopenMonth(tx: Tx, owner: Actor, month: string, reason: string, now = new Date()) {

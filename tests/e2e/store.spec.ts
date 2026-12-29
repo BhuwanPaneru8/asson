@@ -18,6 +18,7 @@ test("cashier sells at the till and is kept out of the back office", async ({ pa
   await scan.fill("AS-01104");
   await scan.press("Enter");
   await expect(page.getByText("Oxford Button-Down Shirt")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Complete sale · Rs\. 4,798/ })).toBeVisible(); // both scans are in: another scan clears the payment
   await page.getByRole("button", { name: "Cash", exact: true }).click();
   await page.getByLabel("Cash received").fill("5000");
   await expect(page.getByText(/give change Rs\. 202/)).toBeVisible();

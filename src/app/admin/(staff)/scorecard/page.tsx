@@ -4,7 +4,7 @@ import { PROVINCES } from "@/lib/config";
 import { scopeFor } from "@/lib/scope";
 import { scorecard, SORTS, sortRows, type Sort } from "@/lib/scorecard";
 import { cn, formatPrice } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, choice } from "@/components/admin/ui";
 
 export const metadata = { title: "Shop scorecard" };
 const th = "px-3 py-2.5 text-left text-[11.5px] font-medium uppercase tracking-wider text-muted whitespace-nowrap";
@@ -19,13 +19,13 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
   const all = await scorecard({ scope: await scopeFor(me), days });
   const rows = sortRows(sp.province ? all.filter((r) => r.province === sp.province) : all, sort);
   const q = (p: Record<string, string | undefined>) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries({ sort: sp.sort, days: sp.days, province: sp.province, ...p })) if (v) u.set(k, v); const s = u.toString(); return `/admin/scorecard${s ? `?${s}` : ""}`; };
-  const chip = (on: boolean) => cn("rounded-full border px-3 py-1 text-[13px]", on ? "border-ink bg-ink text-white" : "border-line bg-white");
+  const chip = (on: boolean) => choice(on);
   const scored = rows.filter((r) => r.opsScore !== null);
   const flagged = rows.filter((r) => r.flags.length).length;
   return (
     <>
       <PageHeader title="Shop scorecard" description={`Every shop on one page: sales, daily checklists, display audits, store visits, issues and customer care over the last ${days} days. Operations score = average of checklists done, display score and last visit score.`} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {[["Shops", rows.length], ["Average operations score", scored.length ? `${Math.round(scored.reduce((a, r) => a + r.opsScore!, 0) / scored.length)}%` : "—"], ["Need attention", flagged], [`Sales (${days} d)`, formatPrice(rows.reduce((a, r) => a + r.revenue, 0))]].map(([l, v]) => (
           <Card key={String(l)}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[22px] font-semibold tabular-nums">{v}</p></div></Card>
         ))}

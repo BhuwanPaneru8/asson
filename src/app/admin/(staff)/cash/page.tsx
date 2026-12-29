@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
-import { can, type Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { store as storeCfg } from "@/lib/config";
 import { ktmDate } from "@/lib/pos";
 import { scopeFor } from "@/lib/scope";
@@ -26,7 +26,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Cash" description="Every location's safe: what the cash book says it holds, what's in open tills, deposits waiting for the bank check, and what needs doing. Count the safe regularly; deposit before it passes the limit." />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {[["Cash in the network", formatPrice(total)], ["In safes", formatPrice(rows.reduce((a, r) => a + r.balance, 0))], ["Deposits to check", `${rows.reduce((a, r) => a + r.pending, 0)} · ${formatPrice(rows.reduce((a, r) => a + r.pendingAmount, 0))}`], ["Need attention", String(rows.filter((r) => r.flags.length).length)]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[20px] font-semibold tabular-nums">{v}</p></div></Card>
         ))}

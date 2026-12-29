@@ -39,7 +39,7 @@ export function Quiz({ slug, questions, best }: { slug: string; questions: { q: 
             <legend className="mb-1 text-[14.5px] font-semibold text-ink">{i + 1}. {q.q}</legend>
             {q.options.map((o, j) => {
               const picked = answers[i] === j;
-              const tone = r ? (j === r.answer ? "border-success bg-[#f1f8f3]" : picked ? "border-danger bg-[#fdf3f1]" : "border-line") : picked ? "border-ink bg-cloud/60" : "border-line hover:border-ink/40";
+              const tone = r ? (j === r.answer ? "border-success bg-success-soft" : picked ? "border-danger bg-danger-soft" : "border-line") : picked ? "border-ink bg-cloud/60" : "border-line hover:border-ink/40";
               return (
                 <label key={j} className={cn("flex cursor-pointer items-start gap-2.5 rounded-md border bg-white px-3 py-2 text-[14px]", tone)}>
                   <input type="radio" name={`q${i}`} className="mt-1 accent-ink" checked={picked} disabled={!!result} onChange={() => setAnswers((a) => a.map((x, k) => (k === i ? j : x)))} />

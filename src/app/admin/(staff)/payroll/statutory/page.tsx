@@ -18,8 +18,8 @@ export default async function StatutoryPage({ searchParams }: { searchParams: Pr
   const overdue = rows.filter((r) => r.state === "overdue");
   return (
     <>
-      <PageHeader title="TDS and SSF" description="What each paid payroll owes the IRD (salary TDS) and the Social Security Fund, when it's due, and when it was deposited. Deposits are also matched from the bank statement." actions={<Link href="/admin/payroll" className="text-[13.5px] underline underline-offset-4">Payroll</Link>} />
-      {overdue.length > 0 && <p className="mb-4 rounded-md bg-[#fbe9e7] px-4 py-3 text-[14px] text-danger">{overdue.length} deposit(s) overdue: {overdue.map((o) => `${KIND_LABEL[o.kind]} for ${o.run.month} (${formatPrice(o.amount)}, due ${o.dueOn})`).join("; ")}. Late deposits attract interest and fines.</p>}
+      <PageHeader title="TDS and SSF" description="What each paid payroll owes the IRD (salary TDS) and the Social Security Fund, when it's due, and when it was deposited. Deposits are also matched from the bank statement." />
+      {overdue.length > 0 && <p className="mb-4 rounded-md bg-danger-soft px-4 py-3 text-[14px] text-danger">{overdue.length} deposit(s) overdue: {overdue.map((o) => `${KIND_LABEL[o.kind]} for ${o.run.month} (${formatPrice(o.amount)}, due ${o.dueOn})`).join("; ")}. Late deposits attract interest and fines.</p>}
       <Card title="Deposits" className="mb-4">
         {!rows.length ? <p className="p-6 text-[14px] text-muted">Nothing yet: deposits appear when a payroll is marked paid.</p> : (
           <ul className="divide-y divide-line">{rows.map((r) => (

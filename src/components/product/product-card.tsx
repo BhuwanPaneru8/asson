@@ -117,7 +117,7 @@ export function ProductCard({ p, priority }: { p: ProductCardData; priority?: bo
         )}
         <p className="text-[11.5px] uppercase tracking-[0.12em] text-muted">{p.brand}</p>
         <Link href={href} className="line-clamp-1 text-[14.5px] font-medium decoration-1 underline-offset-4 hover:underline">{name}</Link>
-        <Price price={p.price} compareAt={p.compareAtPrice} size="sm" offWord={t("price.off")} />
+        <Price price={p.price} compareAt={p.compareAtPrice} size="sm" showOff={!p.inStock || off < 10} offWord={t("price.off")} />
         {p.ratingCount > 0 && (
           <div className="flex items-center gap-1.5 text-[12px] text-muted"><Stars value={p.ratingAvg} size={12} /> ({p.ratingCount})</div>
         )}

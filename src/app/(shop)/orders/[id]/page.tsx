@@ -20,6 +20,7 @@ import { getT } from "@/lib/i18n/server";
 import { rich } from "@/lib/i18n/rich";
 import { TrackOnView } from "@/components/site/marketing";
 import { rupees } from "@/lib/marketing-shared";
+import { payable } from "@/lib/gift-card-shared";
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } };
 
@@ -73,14 +74,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "success" : "neutral"}>{t(pickup && order.status === "PACKED" ? "status.readyForPickup" : pickup && order.status === "DELIVERED" ? "status.collected" : `status.${order.status}`)}</Badge>
-          <Badge tone={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{order.paymentMethod === "COD" ? (pickup ? t("co.payAtShop") : t("pay.cod")) : t("ord.prepaid")}{order.status === "CANCELLED" && order.paymentStatus === "PENDING" ? "" : ` · ${t(`paystatus.${order.paymentStatus}`)}`}</Badge>
+          <Badge tone={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{order.paymentMethod === "COD" ? (pickup ? t("co.payAtShop") : t("pay.cod")) : t("ord.prepaid")}{order.status === "CANCELLED" && order.paymentStatus === "PENDING" ? "" : ` · ${t(order.paymentStatus === "PAID" && (order.status === "CANCELLED" || order.status === "RETURNED") ? "paystatus.REFUND_DUE" : `paystatus.${order.paymentStatus}`)}`}</Badge>
         </div>
       </div>
 
       <div className="mt-8 border border-line bg-white p-5 md:p-8">
         <OrderProgress status={order.status} events={order.events} pickup={pickup} paid={order.paymentStatus === "PAID" || order.paymentStatus === "REFUNDED"} t={t} />
         {pickup && order.status === "PACKED" && (
-          <p className="mt-6 flex items-center gap-2 text-[14px]"><Store className="h-4 w-4 shrink-0" /> <span>{rich(order.paymentStatus !== "PAID" ? t("ord.readyAtPay", { amount: formatPrice(order.total) }) : t("ord.readyAt"), { store: <b>{a.store}</b> })}</span></p>
+          <p className="mt-6 flex items-center gap-2 text-[14px]"><Store className="h-4 w-4 shrink-0" /> <span>{rich(order.paymentStatus !== "PAID" ? t("ord.readyAtPay", { amount: formatPrice(payable(order)) }) : t("ord.readyAt"), { store: <b>{a.store}</b> })}</span></p>
         )}
         {pickup && ["PENDING", "CONFIRMED"].includes(order.status) && (
           <p className="mt-6 flex items-center gap-2 text-[14px]"><Store className="h-4 w-4 shrink-0" /> <span>{rich(t("ord.willText"), { store: <b>{a.store}</b> })}</span></p>
@@ -128,6 +129,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {order.pointsDiscount > 0 && <div className="flex justify-between text-success"><dt>{t("ord.points", { n: order.pointsRedeemed })}</dt><dd>−{formatPrice(order.pointsDiscount)}</dd></div>}
               <div className="flex justify-between"><dt>{pickup ? t("sum.pickup") : t("sum.delivery")}</dt><dd>{order.shippingFee ? formatPrice(order.shippingFee) : t("ship.free")}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 text-[15px] font-semibold"><dt>{t("sum.total")}</dt><dd>{formatPrice(order.total)}</dd></div>
+              {order.giftCardAmount > 0 && order.channel === "ONLINE" && <>
+                <div className="flex justify-between text-success"><dt>{t("sum.giftCard")}</dt><dd>−{formatPrice(order.giftCardAmount)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>{t("sum.toPay")}</dt><dd>{formatPrice(payable(order))}</dd></div>
+              </>}
             </dl>
           </div>
           <p className="text-[13px] text-muted"><Link href={`/help?order=${formatOrderNumber(order.number)}#write`} className="font-medium text-ink underline underline-offset-4">{t("care.problemWithOrder")}</Link>{" "}

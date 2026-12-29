@@ -8,7 +8,7 @@ import { ImportWizard } from "@/components/admin/import-wizard";
 export const metadata = { title: "Import products" };
 
 export default async function ImportPage() {
-  await requirePermission("catalog.edit");
+  await requirePermission("catalog.price");
   const [cats, collections] = await Promise.all([
     db.category.findMany({ where: { parentId: { not: null } }, include: { parent: true }, orderBy: [{ parent: { sortOrder: "asc" } }, { sortOrder: "asc" }] }),
     db.collection.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true } }),

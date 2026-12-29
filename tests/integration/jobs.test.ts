@@ -61,7 +61,7 @@ describe("background jobs", () => {
 
   it("two workers at once never run the same job twice", async () => {
     let runs = 0;
-    vi.spyOn(HANDLERS["jobs.prune"], "run").mockImplementation(async () => { runs++; await new Promise((r) => setTimeout(r, 50)); return { deleted: 0 }; });
+    vi.spyOn(HANDLERS["jobs.prune"], "run").mockImplementation(async () => { runs++; await new Promise((r) => setTimeout(r, 50)); return { deleted: 0, limits: 0 }; });
     for (let i = 0; i < 6; i++) await enqueue(db, "jobs.prune", {}, { key: `p${i}` });
     await Promise.all([runDueJobs({ budgetMs: 3_000 }), runDueJobs({ budgetMs: 3_000 }), runDueJobs({ budgetMs: 3_000 })]);
     // 6 queued + 1 recurring slot

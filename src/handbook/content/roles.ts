@@ -5,69 +5,81 @@ import type { HandbookPage, RolePath } from "../types";
 
 const FIRST = ["welcome", "how-we-run", "using-the-handbook", "roles-and-access"];
 const BASICS = ["sys-my-time", "sop-time-leave", "sys-today", "operating-rhythm"];
-const END = ["sop-security", "conduct", "sys-issues", "sop-issues", "shop-app", "glossary"];
+// Safety and respect: everyone reads these, whatever the job.
+const CARE_FOR_PEOPLE = ["sop-emergency", "sop-health-safety", "policy-overview", "policy-harassment", "policy-data", "policy-ethics"];
+const END = [...CARE_FOR_PEOPLE, "sop-security", "conduct", "sys-issues", "sop-issues", "shop-app", "glossary"];
 
 export const ROLE_PATHS: RolePath[] = [
   {
     job: "cashier",
     purpose: "Every customer in the shop leaves well served, with a correct sale and correct cash.",
     read: [...FIRST, "job-cashier", ...BASICS, "sys-pos", "sop-open-shop", "sop-till", "sop-close-day", "sop-store-returns", "sop-pickups",
-      "shop-policies", "sys-customers-loyalty", "sop-care-cases", "shop-overview", "shop-account", "sys-counts", "sop-stock-count", "sop-transfers", "sop-vm-visits", ...END],
+      "shop-policies", "sys-customers-loyalty", "sop-care-cases", "shop-overview", "shop-account", "sys-counts", "sop-stock-count", "sop-transfers", "sop-vm-visits", "sop-selling", "sop-theft",
+      ...END],
   },
   {
     job: "warehouse",
     purpose: "Every online order leaves right and on time, and every unit in the warehouse is where the system says.",
     read: [...FIRST, "job-warehouse", ...BASICS, "sys-overview", "sys-orders", "sys-fulfilment", "sys-bins-picking", "sop-pick-pack", "sop-courier-handover",
       "sop-failed-deliveries", "sys-inventory", "sys-transfers", "sop-transfers", "sop-receiving", "sys-counts", "sop-stock-count", "sys-damaged", "sop-damaged",
-      "sop-online-changes", "shop-policies", ...END],
+      "sop-online-changes", "shop-policies", "sop-warehouse-day", "product-inspection", "product-recall",
+      ...END],
   },
   {
     job: "care",
     purpose: "Every customer who contacts us gets a fast, honest answer and a problem solved.",
     read: [...FIRST, "job-care", ...BASICS, "sys-overview", "shop-overview", "shop-account", "shop-policies", "sys-orders", "sop-confirm-orders", "sys-care",
-      "sop-care-cases", "sop-online-changes", "sys-fulfilment", "sop-failed-deliveries", "sys-customers-loyalty", "sys-notifications", "sys-lookbook-reviews", ...END],
+      "sop-care-cases", "sop-online-changes", "sys-fulfilment", "sop-failed-deliveries", "sys-customers-loyalty", "sys-notifications", "sys-lookbook-reviews", "brand-voice", "social-selling", "product-fit",
+      ...END],
   },
   {
     job: "shop-manager",
     purpose: "A shop that hits its target, runs to standard every day, and a team that's trained and fairly treated.",
     read: [...FIRST, "job-shop-manager", ...BASICS, "sys-overview", "sys-pos", "sop-open-shop", "sop-till", "sop-close-day", "sys-closing", "sys-cash", "sop-cash-bank",
-      "sop-store-returns", "sop-pickups", "sys-people", "sys-rosters", "sys-ops", "sys-training", "sys-vm-visits", "sop-vm-visits", "sys-inventory", "sys-transfers",
+      "sop-store-returns", "sop-pickups", "sys-people", "sys-hiring", "sys-rosters", "sys-ops", "sys-training", "sys-vm-visits", "sop-vm-visits", "sys-inventory", "sys-transfers",
       "sop-transfers", "sys-counts", "sop-stock-count", "sys-damaged", "sop-damaged", "sys-care", "sop-care-cases", "shop-policies", "sys-customers-loyalty",
-      "hiring-process", "hiring-interviews", "hiring-new-joiner-setup", "onboarding-new-joiner", "hiring-reviews", "hiring-leaving", "owner-incidents", ...END],
+      "hiring-process", "hiring-interviews", "hiring-new-joiner-setup", "onboarding-new-joiner", "hiring-reviews", "hiring-leaving", "owner-incidents", "sop-selling", "sop-theft", "sop-maintenance", "sop-continuity", "policy-discipline",
+      ...END],
   },
   {
     job: "ops-manager",
     purpose: "Every location in the network runs to the same standard, problems are owned the same day, and stock flows to where it sells.",
     read: [...FIRST, "job-ops-manager", ...BASICS, "sys-overview", "sys-scorecard-network", "sys-ops", "sys-vm-visits", "sys-orders", "sys-fulfilment",
-      "sys-bins-picking", "sys-care", "sys-inventory", "sys-transfers", "sys-counts", "sys-damaged", "sys-purchasing", "sys-pos", "sys-closing", "sys-cash", "sys-cod",
-      "sys-people", "sys-rosters", "sys-training", "sys-insights", "sys-locations", "sop-confirm-orders", "sop-pick-pack", "sop-courier-handover", "sop-failed-deliveries",
+      "sys-bins-picking", "sys-care", "sys-inventory", "sys-transfers", "sys-counts", "sys-damaged", "sys-purchasing", "sys-pos", "sys-closing", "sys-cash", "sys-cod", "sys-dealers",
+      "sys-people", "sys-hiring", "sys-rosters", "sys-training", "sys-insights", "sys-locations", "sop-confirm-orders", "sop-pick-pack", "sop-courier-handover", "sop-failed-deliveries",
       "hiring-process", "hiring-interviews", "hiring-new-joiner-setup", "hiring-reviews", "hiring-leaving", "owner-rhythm", "owner-kpis", "owner-new-shop", "owner-festival",
-      "owner-incidents", ...END],
+      "owner-incidents", "sop-warehouse-day", "sop-continuity", "product-inspection", "product-recall", "policy-discipline",
+      ...END],
   },
   {
     job: "buyer",
     purpose: "The right products, in the right sizes and depth, at the right cost, in the right locations.",
-    read: [...FIRST, "job-buyer", ...BASICS, "sys-overview", "sys-products", "sys-inventory", "sys-insights", "sys-purchasing", "sop-receiving", "sys-transfers",
-      "sys-coupons-markdowns", "sys-production", "sys-damaged", "sys-payables", "sys-scorecard-network", "owner-kpis", "owner-festival", ...END],
+    read: [...FIRST, "job-buyer", ...BASICS, "sys-overview", "sys-products", "sys-inventory", "sys-insights", "sys-purchasing", "sys-buying", "sop-receiving", "sys-transfers",
+      "sys-coupons-markdowns", "sys-production", "sys-damaged", "sys-payables", "sys-scorecard-network", "owner-kpis", "owner-festival", "strat-one-page", "product-range", "product-calendar", "product-fabric", "product-fit", "product-samples", "product-inspection", "product-pricing", "supplier-selection", "supplier-scorecard", "product-recall",
+      ...END],
   },
   {
     job: "accountant",
     purpose: "Books that are complete, matched to the bank, closed on time and right for the tax office.",
-    read: [...FIRST, "job-accountant", ...BASICS, "sys-overview", "sys-finance", "sys-closing", "sys-cash", "sop-cash-bank", "sys-cod", "sys-bank-close", "sys-payables",
-      "sys-purchasing", "sys-vat-year", "sys-payroll", "sys-people", "sys-budgets", "sys-activity", "owner-kpis", ...END],
+    read: [...FIRST, "job-accountant", ...BASICS, "sys-overview", "sys-finance", "sys-closing", "sys-cash", "sop-cash-bank", "sys-cod", "sys-bank-close", "sys-payables", "sys-dealers",
+      "sys-purchasing", "sys-vat-year", "sys-payroll", "sys-people", "sys-budgets", "sys-activity", "owner-kpis", "strat-unit-economics", "strat-cash", "strat-governance", "strat-compliance", "product-pricing", "policy-records",
+      ...END],
   },
   {
     job: "marketing",
     purpose: "More of the right customers find us, buy, and come back, with a brand that looks and sounds like Asson everywhere.",
     read: [...FIRST, "job-marketing", ...BASICS, "sys-overview", "shop-overview", "shop-account", "shop-policies", "sys-products", "sys-lookbook-reviews", "sys-marketing",
-      "sys-coupons-markdowns", "sys-customers-loyalty", "sys-insights", "owner-festival", ...END],
+      "sys-coupons-markdowns", "sys-campaigns", "sys-customers-loyalty", "sys-insights", "owner-festival", "strat-one-page", "strat-customers", "brand-book", "brand-voice", "brand-photography", "marketing-plan", "content-calendar", "campaign-playbook", "repeat-customers", "crisis-communication",
+      ...END],
   },
   {
     job: "owner",
     purpose: "A company that runs without depending on one person, grows profitably, and keeps its promise to customers.",
     read: [...FIRST, "job-owner", "sys-overview", "owner-rhythm", "owner-kpis", "owner-launch", "owner-switch-on", "sys-today", "operating-rhythm", "sys-team-access",
       "owner-access-security", "sys-finance", "sys-budgets", "sys-bank-close", "sys-vat-year", "sys-payroll", "sys-scorecard-network", "sys-insights", "sys-locations",
-      "owner-new-shop", "owner-festival", "owner-incidents", "owner-tech", "sys-system-health", "sys-activity", "hiring-process", "hiring-leaving", "worldclass-review",
+      "owner-new-shop", "owner-festival", "owner-incidents", "owner-tech", "sys-system-health", "sys-activity", "hiring-process", "hiring-leaving", "strat-one-page", "strat-day-one", "strat-decisions", "strat-growth", "strat-unit-economics", "strat-cash", "strat-organisation", "strat-governance",
+      "strat-goals", "strat-risks", "strat-compliance", "brand-book", "product-pricing", "sop-emergency", "policy-overview", "policy-harassment", "policy-discipline", "policy-data",
+      "worldclass-review",
       "worldclass-roadmap", "conduct", "glossary"],
   },
 ];
@@ -309,16 +321,17 @@ Head of retail operations → chief operating officer.`,
     title: "Job: Buyer / merchandiser",
     summary: "Deciding what we sell, in what sizes and depth, at what cost and price, and when to mark down.",
     audience: ["buyer", "owner"],
-    related: ["sys-insights", "sys-purchasing", "sys-coupons-markdowns", "owner-festival"],
+    related: ["sys-insights", "sys-purchasing", "sys-buying", "sys-coupons-markdowns", "owner-festival"],
     body: `## Purpose
 The right products, in the right sizes and depth, at the right cost, in the right locations.
 
 ## Responsibilities
 - Range planning: what we sell each season, true to "limited designs, made to last".
+- Budget: a buying budget per season and category, and staying within what's open to buy ([Buying plan](/admin/buying)).
 - Buying: purchase orders from the demand forecast and reorder signals; supplier negotiation; quality standards.
 - Own production: bills of materials, production orders with workshops.
 - Pricing and margin: cost, price, margin floor; markdowns at the right time.
-- Allocation: which shops get what (with replenishment), rebalancing slow stock.
+- Allocation: the [first allocation](/admin/buying/allocation) of new products, which shops get what (with replenishment), rebalancing slow stock.
 - Supplier performance: scorecards, credit notes for damaged goods.
 
 ## What good looks like
@@ -385,7 +398,7 @@ More of the right customers find us, buy and come back, with a brand that looks 
 ## Responsibilities
 - Product content: names, descriptions, fabric and fit notes, photos to the standard, Nepali names.
 - The lookbook and styling content; social media from our own photos.
-- Campaigns: festival plans with the buyer, coupons, markdown communication, ads measured with the pixels.
+- Campaigns: festival plans with the buyer, coupons up to 15% off (more needs the owner), markdown communication, ads measured with the pixels.
 - Reviews and customer feedback; answering what searches with no result tell us.
 - Growth numbers: visits, bag rate, conversion, repeat rate, cost per order from ads.
 

@@ -18,7 +18,7 @@ export default async function BankPage() {
   return (
     <>
       <PageHeader title="Bank statements" description="Import each account's statement (CSV from internet banking). Money in is matched to shop deposits and courier COD remittances; money out to supplier payments and expenses paid by bank. You explain the rest (or book a bank charge as an expense). Deposits the bank never shows are listed for chasing." actions={<Link href="/admin/cash" className="text-[13.5px] underline underline-offset-4">Cash</Link>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {[["Lines to explain", `${r.unmatched.length} (${r.unmatched.filter((l) => l.amount > 0).length} in, ${r.unmatched.filter((l) => l.amount < 0).length} out)`], ["Deposits not on the statement", String(r.notOnStatement.length)], ["COD remittances not seen", String(r.unseenRemittances.length)], ["Accounts", r.accounts.map((a) => `${a.account} to ${a.lastDate}`).join(" · ") || "none yet"]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[17px] font-semibold tabular-nums">{v}</p></div></Card>
         ))}

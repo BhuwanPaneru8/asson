@@ -5,7 +5,7 @@ import { ktmDate } from "@/lib/pos";
 import { REGISTERS } from "@/lib/accounting";
 import { yearChecklist, yearPack } from "@/lib/fiscal-year";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice } from "@/components/admin/ui";
 import { CloseYear, ReopenYear, StartYear } from "@/components/admin/year-forms";
 
 export const metadata = { title: "Fiscal year" };
@@ -25,7 +25,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const closed = !!y?.closedAt && (!y.reopenedAt || y.reopenedAt < y.closedAt);
   return (
     <>
-      <PageHeader title={y ? `Fiscal year ${y.label}` : "Fiscal year"} description="Sign off a year (Shrawan–Ashadh) once every month in it is closed, its VAT is filed for every day, payroll TDS/SSF is deposited and the bank is explained. The pack below is what the auditor needs." actions={<span className="flex flex-wrap gap-1.5">{years.map((x) => <Link key={x.id} href={`/admin/finance/year?fy=${encodeURIComponent(x.label)}`} className={cn("rounded-full border px-3 py-1 text-[13px]", x.label === y?.label ? "border-ink bg-ink text-white" : "border-line bg-white")}>{x.label}</Link>)}</span>} />
+      <PageHeader title={y ? `Fiscal year ${y.label}` : "Fiscal year"} description="Sign off a year (Shrawan–Ashadh) once every month in it is closed, its VAT is filed for every day, payroll TDS/SSF is deposited and the bank is explained. The pack below is what the auditor needs." actions={<span className="choice-row">{years.map((x) => <Link key={x.id} href={`/admin/finance/year?fy=${encodeURIComponent(x.label)}`} className={choice(x.label === y?.label)}>{x.label}</Link>)}</span>} />
       <Card title="Set up a year" className="mb-4"><StartYear guess={guess} /></Card>
       {y && c && pack && (
         <>
@@ -46,19 +46,20 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               </div>
             </Card>
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mb-4 stat-strip">
             {[["Net sales", money(pack.total.netSales)], ["Net profit", money(pack.total.netProfit)], ["VAT paid", money(pack.vat.paid)], ["Salary TDS", money(pack.tds.tds)]].map(([l, v]) => (
               <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[18px] font-semibold tabular-nums sm:text-[22px]">{v}</p></div></Card>
             ))}
           </div>
           <Card title="Profit and loss by month" className="mb-4">
             <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
-              <thead className="border-b border-line bg-cloud/40"><tr><th className={cn(th, "text-left")}>Month</th><th className={th}>Net sales</th><th className={th}>Gross profit</th><th className={th}>Expenses</th><th className={th}>Net profit</th></tr></thead>
+              <thead className="border-b border-line bg-cloud/40"><tr><th className={cn(th, "text-left")}>Month</th><th className={th}>Net sales</th><th className={th}>Gross profit</th><th className={th}>Delivery income</th><th className={th}>Lost stock</th><th className={th}>Expenses</th><th className={th}>Net profit</th></tr></thead>
               <tbody className="divide-y divide-line">{pack.monthly.map((m) => (
-                <tr key={m.label}><td className="px-3 py-2">{m.label}</td><td className="px-3 py-2 text-right tabular-nums">{money(m.pl.netSales)}</td><td className="px-3 py-2 text-right tabular-nums">{money(m.pl.grossProfit)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-m.pl.totalExpenses)}</td><td className={cn("px-3 py-2 text-right tabular-nums", m.pl.netProfit < 0 && "text-danger")}>{money(m.pl.netProfit)}</td></tr>
+                <tr key={m.label}><td className="px-3 py-2">{m.label}{m.pl.oldRules && <span className="ml-1.5 text-[12px] text-muted">old rules</span>}</td><td className="px-3 py-2 text-right tabular-nums">{money(m.pl.netSales)}</td><td className="px-3 py-2 text-right tabular-nums">{money(m.pl.grossProfit)}</td><td className="px-3 py-2 text-right tabular-nums">{money(m.pl.deliveryIncome)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-m.pl.stockLosses)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-m.pl.totalExpenses)}</td><td className={cn("px-3 py-2 text-right tabular-nums", m.pl.netProfit < 0 && "text-danger")}>{money(m.pl.netProfit)}</td></tr>
               ))}</tbody>
-              <tfoot className="border-t-2 border-ink font-semibold"><tr><td className="px-3 py-2">Year</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.netSales)}</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.grossProfit)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-pack.total.totalExpenses)}</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.netProfit)}</td></tr></tfoot>
+              <tfoot className="border-t-2 border-ink font-semibold"><tr><td className="px-3 py-2">Year</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.netSales)}</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.grossProfit)}</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.deliveryIncome)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-pack.total.stockLosses)}</td><td className="px-3 py-2 text-right tabular-nums">{money(-pack.total.totalExpenses)}</td><td className="px-3 py-2 text-right tabular-nums">{money(pack.total.netProfit)}</td></tr></tfoot>
             </table></div>
+            {pack.monthly.some((m) => m.pl.oldRules) && <p className="border-t border-line px-4 py-3 text-[12.5px] text-muted">Months marked “old rules” were closed before the profit rules changed and keep their saved figures: sales counted when ordered, with VAT. Don&apos;t compare them directly with the others.{pack.countedTwice.orders > 0 && ` ${pack.countedTwice.orders} order${pack.countedTwice.orders === 1 ? "" : "s"} placed in those months but delivered later (sales ${money(pack.countedTwice.sales)}) are in both: tell the auditor.`}</p>}
           </Card>
           <div className="grid gap-4 xl:grid-cols-2">
             <Card title="Registers for the year (CSV)">
@@ -72,6 +73,9 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               <dl className="space-y-1 p-5 text-[14px]">
                 <div className="flex justify-between"><dt>Stock at cost</dt><dd className="tabular-nums">{money(pack.stock.atCost)} · {pack.stock.units.toLocaleString("en-IN")} units</dd></div>
                 <div className="flex justify-between"><dt>Owed to suppliers</dt><dd className="tabular-nums">{money(pack.payables.owed)}</dd></div>
+                {pack.receivables.owed > 0 && <div className="flex justify-between"><dt>Owed by dealers</dt><dd className="tabular-nums">{money(pack.receivables.owed)}</dd></div>}
+                {pack.wholesale.orders > 0 && <div className="flex justify-between"><dt>Wholesale sales / gross profit</dt><dd className="tabular-nums">{money(pack.wholesale.sales)} / {money(pack.wholesale.grossProfit)}</dd></div>}
+                {pack.wholesale.orders > 0 && <div className="flex justify-between"><dt>Profit with wholesale</dt><dd className="tabular-nums">{money(pack.wholesale.totalProfit)}</dd></div>}
                 <div className="flex justify-between"><dt>Cash in safes / open tills</dt><dd className="tabular-nums">{money(pack.cash.safes)} / {money(pack.cash.tills)}</dd></div>
                 <div className="flex justify-between"><dt>VAT output / input (filed)</dt><dd className="tabular-nums">{money(pack.vat.output)} / {money(pack.vat.input)}</dd></div>
                 <p className="pt-2 text-[12px] text-muted">Closing records these figures in the year&apos;s snapshot. Stock and cash are as they stand when you close, so close soon after the year ends.</p>

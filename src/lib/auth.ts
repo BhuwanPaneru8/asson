@@ -45,7 +45,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
  * Staff sign-ins go through beginSignIn (lib/two-factor.ts), which decides whether a second step comes first.
  */
 export async function createSession(user: { id: string; role: CurrentUser["role"]; tokenVersion: number }, opts: { remember?: boolean; twoFactor?: boolean } = {}) {
-  const token = await signSession({ sub: user.id, role: user.role, v: user.tokenVersion, ...(opts.twoFactor ? { m: 1 as const } : {}) });
+  const token = await signSession({ sub: user.id, role: user.role, v: user.tokenVersion, ...(opts.twoFactor ? { m: 1 as const } : {}), ...(opts.remember === false ? { p: 0 as const } : {}) });
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -77,6 +77,13 @@ export async function requireStaff() {
 export async function requireAdmin() {
   const user = await requireStaff();
   if (user.role !== "ADMIN") redirect(homeFor(user));
+  return user;
+}
+
+/** Gate a page on having at least one of these permissions (each action on it still checks its own). */
+export async function requireAnyPermission(...perms: Permission[]) {
+  const user = await requireStaff();
+  if (!perms.some((p) => can(user, p))) redirect(homeFor(user));
   return user;
 }
 

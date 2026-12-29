@@ -11,7 +11,7 @@ export const WORLDCLASS: HandbookPage[] = [
     summary: "Each part of the business compared with what the best retailers run, with strengths and gaps.",
     audience: ["owner"],
     minutes: 12,
-    version: 3,
+    version: 4,
     restricted: "system",
     related: ["worldclass-roadmap", "owner-launch"],
     body: `## How we compared
@@ -28,16 +28,16 @@ export const WORLDCLASS: HandbookPage[] = [
 | Area | Rating | What's strong | What's missing |
 |---|---|---|---|
 | Storefront and discovery | Strong | Fast pages (tested at national scale), typo-tolerant search incl. Nepali, live stock, delivery estimate per district, recommendations, lookbook, Nepali language, installable app | Product videos; live chat |
-| Checkout and payments | Partial | Guest checkout, COD with limits and risk rating, coupons, points, click-and-collect | **Online payments switched off** (built, on hold); gift cards |
+| Checkout and payments | Partial | Guest checkout, COD with limits and risk rating, coupons, points, click-and-collect, gift cards sold in shops and spent anywhere | **Online payments switched off** (built, on hold); selling gift cards online (waits for online payments) |
 | Omnichannel order management | World-class | One inventory; routing by district/province; click-and-collect; order-for-customer from any location; order changes before packing; self-service exchanges; buy again | Ship-from-store to the customer's door from the till (partly via routing) |
 | Store operations and POS | Strong | Shifts, scan-to-sell, split payments, PIN approvals, returns with condition, pickups, daily close and lock, cash books, checklists, VM, visits, scorecard | ✅ Till sells offline (done 15 Nov 2026); hardware integration (cash drawer, printers) is basic |
 | Inventory and warehouse | Strong | One ledger with reasons, transfers counted in, replenishment and rebalancing, bins, waves with slots, scan-verified packing, manifests, RTO, blind counts, damaged register, nightly audit | Carton and shelf-life features aren't needed; RFID later |
-| Buying and merchandise planning | Partial | Demand forecast with festival seasonality, reorder by speed, dead stock, size/colour margin, markdowns with margin floor, supplier scorecards | **Open-to-buy budgets by season and category**; assortment and size-curve allocation for new products by store grade; sample and approval workflow |
+| Buying and merchandise planning | Strong | Demand forecast with festival seasonality, reorder by speed, dead stock, size/colour margin, markdowns with margin floor, supplier scorecards, open-to-buy budgets by season and category, first allocation of new products by store grade and size curve (29 Dec 2026) | Range planning (which styles each grade of shop carries); sample and approval workflow |
 | Own production | Partial | Materials at average cost, bills of materials, production orders, rejects, true cost per piece, workshop bills | Tech packs, per-size consumption, piece-rate by worker, quality stages |
 | Finance and tax | Strong | Exact cost of goods, P&L and profit by shop, budgets, cash books, bank import and matching, month and year close with locks, VAT returns, TDS/SSF, auditor's pack Real-time CBMS sync is built but off until the IRD enlists the software and the accountant confirms the rules (tax invoices, credit notes and per-year series are done); direct accounting-software sync; fixed assets and depreciation; cash-flow forecast |
 | People and HR | Strong | Jobs and permissions, attendance, leave by Labour Act, rosters with checks, swaps, missed shifts, payroll with SSF/TDS, commission, Training sign-offs, this Handbook with quizzes and onboarding tracking | **Recruitment pipeline** (vacancies, candidates, interviews); **performance reviews and goals** in the system; employee documents; mid-year leaver tax settlement |
-| CRM and marketing | Partial | Loyalty with tiers, referrals, birthdays, back-in-stock and price-drop alerts, RFM segments, cohorts, ad measurement with consent, product feeds | **Campaigns** (SMS, WhatsApp, email to segments, with opt-out); email as a channel; WhatsApp Business; NPS |
-| Channels | Partial | Own website and app, own shops | **Marketplaces** (Daraz); **wholesale, dealers and franchise** (credit limits, dealer prices, consignment) |
+| CRM and marketing | Partial | Loyalty with tiers, referrals, birthdays, back-in-stock and price-drop alerts, RFM segments, cohorts, ad measurement with consent, product feeds | Campaigns by SMS are built (Dec 2026); WhatsApp and email as channels; WhatsApp Business; NPS |
+| Channels | Partial | Own website and app, own shops, **dealers and wholesale** (credit limits, dealer prices, tax invoices, ageing statements) | **Marketplaces** (Daraz); returns from dealers, consignment stock, franchise, a dealer sign-in |
 | Analytics and AI | Strong | Insights, funnel, demand radar, KPI pulse with anomalies, network league tables | AI assistant for questions in plain words; in-store footfall (conversion); BI export |
 | Security and privacy | Strong | Roles, jobs and location scope, PIN approvals, **two-step sign-in for staff** (authenticator app, backup codes, trusted devices), full activity log, database locks, rate limits, no deletes of money records | Customer data export and deletion on request; a yearly security test |
 | Reliability and scale | Partial | Tested at national scale, zero-downtime deploys, hourly and off-site backups, watchdog texts | Production on a small server; one server (no failover); no managed database with point-in-time restore; outside uptime monitor not set up |
@@ -50,7 +50,7 @@ Asson OS is already beyond what most retailers in Nepal run, and in several area
 2. **Tax invoices must meet IRD rules** before volume grows. Built (15 Nov 2026): the business PAN, the accountant's answers and, when turnover requires it, IRD enlistment for CBMS remain.
 3. **Staff accounts must have two-factor sign-in**, as more people in more places can touch money. *Built (Nov 2026): required for owners and managers, optional or required per person for others.*
 4. **Production infrastructure** must match the launch (owner accounts and a bigger server).
-5. **Growth tools**: campaigns, online payments, recruitment at scale, and new channels (dealers, marketplaces) for districts without a shop yet.
+5. **Growth tools**: campaigns, online payments, recruitment at scale, and new channels for districts without a shop yet (✅ dealers and wholesale; marketplaces to come).
 
 The next page turns these into an ordered roadmap.`,
   },
@@ -61,7 +61,7 @@ The next page turns these into an ordered roadmap.`,
     summary: "The prioritised list of improvements, why each matters, who does what, and its size.",
     audience: ["owner"],
     minutes: 8,
-    version: 3,
+    version: 4,
     restricted: "system",
     related: ["worldclass-review", "owner-launch", "owner-switch-on"],
     body: `Ordered by risk to daily operations first, then growth. Size: **S** days, **M** 1–2 weeks, **L** several weeks.
@@ -78,17 +78,17 @@ The next page turns these into an ordered roadmap.`,
 ## Tier 2: the first six months (growth and scale of people)
 | # | Improvement | Why it matters | Who | Size |
 |---|---|---|---|---|
-| 6 | **Campaigns**: SMS and WhatsApp (later email) to customer segments, with consent and opt-out, results per campaign | Repeat customers are the cheapest growth | Developer + marketing | M |
-| 7 | **Recruitment and reviews**: vacancies, candidates, interview scorecards, offers; probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
-| 8 | **Open-to-buy and allocation**: buying budgets by season and category; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
+| 6 | ✅ **SMS campaigns** (built 29 Dec 2026): segments, consent and stop link, owner approval, always-on campaigns, results against a left-out group. Needs the SMS gateway (item 5) to send. Later: WhatsApp and email | Repeat customers are the cheapest growth | Developer + marketing | M |
+| 7 | **Recruitment and reviews**: ✅ recruitment built 29 Dec 2026 (requests and approval, careers page, candidates, scorecards, offers, staff account on hiring, replies and data erasure). Left: probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
+| 8 | ✅ **Open-to-buy and allocation** (built 29 Dec 2026): buying budgets by season and category, with a warning when an order goes over; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
 | 9 | **Online payments** (eSewa, Khalti, Fonepay) | Prepaid orders cut refusals and cash handling | Owner decision, developer | M (mostly built) |
-| 10 | **Gift cards** (physical and digital, usable in shops and online) | Festival gifting | Developer | M |
+| 10 | ✅ **Gift cards** (built Dec 2026): sold at the till, spent in part or full in shops and online, balance check, refunds back to the card, what we owe shown in Finance. Left: the accountant confirms the treatment; selling them online waits for online payments (9) | Festival gifting | Developer + accountant | M |
 | 11 | **Customer data rights**: download or delete my data on request | Privacy law and trust | Developer | S |
 
 ## Tier 3: national dominance (new channels and depth)
 | # | Improvement | Why it matters | Who | Size |
 |---|---|---|---|---|
-| 12 | **Dealers, wholesale and franchise**: accounts with credit limits, dealer prices, orders, consignment stock, statements | Reach districts before we open our own shop | Developer + owner | L |
+| 12 | **Dealers, wholesale and franchise**: ✅ first part built (accounts with credit limits, dealer prices, orders with owner approval over the limit, dispatch with a tax invoice, payments, ageing statements). Left: returns and credit notes for dealers, consignment stock, franchise, a dealer sign-in | Reach districts before we open our own shop | Developer + owner | L |
 | 13 | **Marketplace (Daraz)**: stock and orders synced | Customers who shop only on marketplaces | Developer | M |
 | 14 | **Scale steps**: managed database with point-in-time restore, several app processes, a reporting replica | Only when traffic triggers are met (see developer docs) | Developer + owner | M |
 | 15 | **Accounting sync, fixed assets, cash-flow forecast** | Fewer manual steps for the accountant at scale | Developer + accountant | M |

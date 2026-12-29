@@ -3,7 +3,7 @@ import type { IssueCategory, IssuePriority, IssueStatus, Prisma } from "@prisma/
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { store as storeCfg } from "./config";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { canActAt, requireStoreAccess, scopeFor, type Scope } from "./scope";
 import { isMediaUrl } from "./media-url";
 import { formatPrice } from "./utils";

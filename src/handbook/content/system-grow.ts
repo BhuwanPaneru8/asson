@@ -70,20 +70,60 @@ Customers lists everyone who has an account or ordered: orders, lifetime spend, 
 > **Tip:** at the till, always ask for the mobile number. It's how a customer becomes a repeat customer we can recognise.`,
   },
   {
+    slug: "sys-campaigns",
+    section: "system",
+    title: "Campaigns: offers by SMS",
+    summary: "Who we may text, how a campaign is written, approved and sent, and how to tell whether it worked.",
+    audience: ["marketing", "owner", "care", "ops-manager"],
+    minutes: 4,
+    version: 1,
+    related: ["sys-customers-loyalty", "sys-coupons-markdowns", "sys-insights"],
+    body: `## Only people who agreed
+We text offers only to numbers that said yes: the box at checkout, the switch in their profile, or the sign-up at the bottom of the shop. Nobody is added for them. Every message ends with a link to stop.
+
+If a customer calls or writes to ask us to stop, enter their number under **Customers → Offers by SMS**. It works at once. Texts about their orders still go out.
+
+## Sending a campaign
+1. Under **Campaigns**, choose who gets it: new customers, loyal ones, those going quiet, and so on. Add districts if it's local.
+2. Write the message. {name} becomes their first name and {code} the coupon. The preview shows how many SMS each person costs; one or two is right.
+3. Press **Count people** to see the reach and **Text it to me** to see it on your own phone.
+4. Choose the time and send it to the owner, who approves it.
+
+## Rules the system keeps
+| Rule | Why |
+|---|---|
+| Between 10:00 and 19:00 only | Nobody wants an offer at night |
+| At most one per person every 7 days | Too many messages make people stop |
+| Order texts always go first | A campaign never delays a delivery update |
+| Stops when its coupon ends | Nobody gets a code that doesn't work |
+
+## Keep it running
+Tick **Keep it running** and the system texts people as they newly enter the group, once each. For example, choose **At risk** to win back good customers when they go quiet, without anyone having to remember.
+
+## Did it work?
+A few people are left out on purpose. Comparing how many of them bought anyway with how many bought after the message shows what it really changed. Wait 7 days before judging, and trust it only for larger campaigns.
+
+> **Why:** a message people didn't ask for costs more trust than it brings in sales. Few, useful messages to people who want them keep working for years.`,
+  },
+  {
     slug: "sys-coupons-markdowns",
     section: "system",
     title: "Coupons, markdowns and sale prices",
     summary: "Discount codes with limits, planned sales that start and end by themselves, and margin floors.",
     audience: ["marketing", "buyer", "owner"],
     minutes: 5,
-    version: 1,
+    version: 2,
     open: [{ label: "Coupons", href: "/admin/coupons" }, { label: "Markdowns", href: "/admin/markdowns" }],
     related: ["sys-insights", "sys-products", "owner-festival"],
     body: `## Coupons
 A coupon is a code customers type at checkout: percent or amount off, minimum order, start and end dates, total uses and uses per customer. Limits are enforced on the server at the moment of checkout, so a code can't be used more times than allowed, even with many people at once.
 
+**Limits:** marketing can create coupons worth up to **15% off**. An amount off needs a minimum order that keeps it within 15% (Rs. 300 off needs an order of at least Rs. 2,000). Anything bigger needs the owner. Anyone with coupon access can switch a coupon off.
+
+Someone who tries many codes that don't exist is stopped for a few minutes.
+
 ## Markdowns (planned sales)
-Plan a sale (Dashain, end of season, clearance): products, sale prices, start and end dates.
+The buyer or the owner plans a sale (Dashain, end of season, clearance): products, sale prices, start and end dates.
 - **Margin floor**: a sale price below the minimum margin needs the owner's approval.
 - **Starts and ends by itself**: prices change everywhere (website and every till) at the start and go back at the end, safely, even if someone changed a price meanwhile.
 - **Price tags**: print sale tags for the shops; the opening checklist reminds staff to put them on.

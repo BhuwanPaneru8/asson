@@ -90,7 +90,7 @@ export function offlineSaleProblem(s: { lines: OfflineLine[]; discount: Discount
     if ((off / subtotal) * 100 > limit) return `Offline, discounts can be at most ${limit}% (no manager PIN can be checked).`;
   }
   for (const t of s.tenders) {
-    if (!(OFFLINE_METHODS as readonly string[]).includes(t.method)) return "Store credit and bank transfers can't be taken offline. Use cash, QR or card.";
+    if (!(OFFLINE_METHODS as readonly string[]).includes(t.method)) return "Store credit, gift cards and bank transfers can't be taken offline. Use cash, QR or card.";
     if (t.method === "CASH" && (t.tendered ?? t.amount) < t.amount) return "Cash received is less than the cash amount.";
     if (t.method !== "CASH" && !t.reference?.trim()) return "Offline, enter the transaction ID from the QR or card slip, so the payment can be checked later.";
   }

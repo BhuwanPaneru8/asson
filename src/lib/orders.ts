@@ -9,7 +9,9 @@ import { audit } from "./audit";
 import { reverseReferral, rewardReferrer } from "./referrals";
 import { formatOrderNumber, formatPrice } from "./utils";
 import { cancelExchangeFor } from "./exchanges";
+import { returnToGiftCards } from "./gift-cards";
 import { creditRemainder, issueInvoice } from "./invoices";
+import { alreadyBack, refundOwed } from "./refunds";
 
 export { STATUS_LABEL, TRANSITIONS, CUSTOMER_CANCELLABLE } from "./order-status";
 import { statusLabel, transitionsFor } from "./order-status";
@@ -52,7 +54,6 @@ export async function transitionOrder(opts: {
       data.trackingNumber = opts.shipping.trackingNumber || order.trackingNumber;
     }
     if (to === "DELIVERED" && order.paymentMethod === "COD") data.paymentStatus = "PAID";
-    if ((to === "CANCELLED" || to === "RETURNED") && order.paymentStatus === "PAID") data.paymentStatus = "REFUNDED";
 
     // optimistic concurrency: only succeeds if nobody else moved the order meanwhile
     const res = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data });
@@ -95,6 +96,17 @@ export async function transitionOrder(opts: {
       const alreadyRefunded = await tx.returnItem.aggregate({ where: { orderItem: { orderId } }, _sum: { amount: true } });
       await reverseForReturn(tx, orderId, Math.max(0, order.total - order.shippingFee - (alreadyRefunded._sum.amount ?? 0)));
     }
+    // what gift cards paid goes back on them: all of it for an order that never reached the customer, otherwise
+    // up to the value of the goods coming back (delivery isn't refunded)
+    if (order.giftCardAmount && (to === "CANCELLED" || to === "RETURNED")) {
+      const refunded = await tx.returnItem.aggregate({ where: { orderItem: { orderId } }, _sum: { amount: true } });
+      const amount = to === "CANCELLED" || order.status === "RETURNING" ? order.giftCardAmount : Math.max(0, order.total - order.shippingFee - (refunded._sum.amount ?? 0));
+      const back = await returnToGiftCards(tx, { orderId, amount, actorId, note: label(to) });
+      if (back) await tx.orderEvent.create({ data: { orderId, actor, message: `${formatPrice(back)} returned to the gift card` } });
+    }
+    // no other money has moved yet: a paid order stays PAID ("refund due") until the refund is recorded (lib/refunds.ts).
+    // Only when nothing more is owed (free exchange orders, a till or gift cards took it all back) is it settled here.
+    if ((to === "CANCELLED" || to === "RETURNED") && order.paymentStatus === "PAID" && refundOwed({ ...order, status: to }, await alreadyBack(tx, order)).amount === 0) await tx.order.update({ where: { id: orderId }, data: { paymentStatus: "REFUNDED" } });
     const notice = pickup ? PICKUP_NOTICE_FOR_STATUS[to] ?? NOTICE_FOR_STATUS[to] : NOTICE_FOR_STATUS[to];
     if (notice) await queueOrderNotice(tx, orderId, notice);
     return { from: order.status, to };

@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { parseOrderNumber } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/client-ip";
@@ -11,7 +11,7 @@ import { localiseResult } from "@/lib/i18n/server";
 
 async function trackOrderImpl(_: { error?: string } | undefined, form: FormData): Promise<{ error?: string }> {
   const ip = clientIp(await headers());
-  if (!rateLimit(`track:${ip}`, 15, 15 * 60_000)) return { error: "Too many attempts. Please try again in a few minutes." };
+  if (!(await withinLimit(`track:${ip}`, 15, 15 * 60_000))) return { error: "Too many attempts. Please try again in a few minutes." };
   const n = parseOrderNumber(String(form.get("number") ?? ""));
   // the mobile number or the email used at checkout (many orders have no email)
   const raw = String(form.get("contact") ?? form.get("email") ?? "").trim();

@@ -5,7 +5,7 @@ import { exportCatalogueCsv } from "@/lib/product-import";
 
 export const dynamic = "force-dynamic";
 
-/** Whole catalogue as a spreadsheet in the import format. Owner only (it includes costs). */
+/** Whole catalogue as a spreadsheet in the import format. Costs only for people with `finance`. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!can(user, "catalog.edit")) return new Response("Forbidden", { status: 403 });

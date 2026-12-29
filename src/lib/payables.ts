@@ -1,6 +1,6 @@
 import "server-only";
 import { assertMonthOpen, CloseError } from "./month-close";
-import type { Prisma, SupplierPayMethod } from "@prisma/client";
+import type { ExpenseCategory, Prisma, SupplierPayMethod } from "@prisma/client";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { ktmDate } from "./pos";
@@ -94,7 +94,9 @@ export async function applyCredit(tx: Tx, supplierId: string) {
   return used;
 }
 
-export type BillInput = { supplierId: string; reference: string; billDate: string; dueDate?: string; amount: number; vatAmount: number; purchaseOrderId?: string | null; note?: string };
+export type BillInput = { supplierId: string; reference: string; billDate: string; dueDate?: string; amount: number; vatAmount: number; purchaseOrderId?: string | null; note?: string;
+  /** a service, not goods: this kind of cost, for this location (null = HQ) */
+  expenseCategory?: ExpenseCategory | null; storeId?: string | null };
 
 export async function recordBill(tx: Tx, actor: Actor, d: BillInput) {
   const supplier = await tx.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true, name: true, paymentTermsDays: true } });
@@ -103,6 +105,12 @@ export async function recordBill(tx: Tx, actor: Actor, d: BillInput) {
     const po = await tx.purchaseOrder.findUnique({ where: { id: d.purchaseOrderId }, select: { supplierId: true } });
     if (po?.supplierId !== supplier.id) throw new PayablesError("That purchase order is from another supplier.");
   }
+  // goods reach profit when they sell; a service is a cost of the bill's month (lib/profit-costs.ts)
+  const service = d.expenseCategory ?? null;
+  if (service && d.purchaseOrderId) throw new PayablesError("A bill on a purchase order is for goods, not a service.");
+  if (service === "SALARIES") throw new PayablesError("Salaries are posted by payroll.");
+  const at = service && d.storeId ? await tx.store.findUnique({ where: { id: d.storeId }, select: { id: true, name: true } }) : null;
+  if (service && d.storeId && !at) throw new PayablesError("Location not found.");
   if (d.vatAmount > d.amount) throw new PayablesError("VAT can't be more than the bill total.");
   await monthOpen(tx, d.billDate, "a bill");
   const billDate = nepalDay(d.billDate);
@@ -111,13 +119,13 @@ export async function recordBill(tx: Tx, actor: Actor, d: BillInput) {
   const dup = await tx.supplierBill.findUnique({ where: { supplierId_reference: { supplierId: supplier.id, reference: d.reference } }, select: { number: true } });
   if (dup) throw new PayablesError(`Invoice ${d.reference} from ${supplier.name} is already recorded as ${billNo(dup.number)}.`);
   const bill = await tx.supplierBill.create({
-    data: { supplierId: supplier.id, reference: d.reference, billDate, dueDate, amount: d.amount, vatAmount: d.vatAmount, purchaseOrderId: d.purchaseOrderId || null, note: d.note || null, createdById: actor.id },
+    data: { supplierId: supplier.id, reference: d.reference, billDate, dueDate, amount: d.amount, vatAmount: d.vatAmount, purchaseOrderId: d.purchaseOrderId || null, expenseCategory: service, storeId: at?.id ?? null, note: d.note || null, createdById: actor.id },
     select: { id: true, number: true },
   });
   const credit = await applyCredit(tx, supplier.id);
   await audit(tx, actor, {
     action: "bill.record", entity: ["SupplierBill", bill.id],
-    summary: `${billNo(bill.number)} from ${supplier.name}: invoice ${d.reference}, ${formatPrice(d.amount)} (VAT ${formatPrice(d.vatAmount)}), due ${dueDate.toISOString().slice(0, 10)}${credit ? `; ${formatPrice(credit)} paid from existing credit` : ""}`,
+    summary: `${billNo(bill.number)} from ${supplier.name}: invoice ${d.reference}, ${formatPrice(d.amount)} (VAT ${formatPrice(d.vatAmount)})${service ? `, ${service.toLowerCase()} cost of ${at?.name ?? "HQ"}` : ""}, due ${dueDate.toISOString().slice(0, 10)}${credit ? `; ${formatPrice(credit)} paid from existing credit` : ""}`,
   });
   return { ...bill, creditUsed: credit };
 }
@@ -249,13 +257,13 @@ export function billMismatch(bill: { amount: number; vatAmount: number }, receiv
 /** Every bill and payment for one supplier, oldest first, with a running balance of what we owe. */
 export async function supplierStatement(supplierId: string) {
   const [bills, payments, notes] = await Promise.all([
-    db.supplierBill.findMany({ where: { supplierId }, include: { purchaseOrder: { select: { id: true, number: true } } } }),
+    db.supplierBill.findMany({ where: { supplierId }, include: { purchaseOrder: { select: { id: true, number: true } }, store: { select: { name: true } } } }),
     db.supplierPayment.findMany({ where: { supplierId }, include: { allocations: { select: { amount: true, bill: { select: { number: true } } } } } }),
     db.supplierCredit.findMany({ where: { supplierId }, include: { allocations: { select: { amount: true, bill: { select: { number: true } } } } } }),
   ]);
   type Row = { kind: "bill" | "payment" | "credit"; id: string; date: Date; label: string; detail: string; debit: number; credit: number; void: string | null; balance: number; status?: string; outstanding?: number; po?: { id: string; number: number } | null };
   const rows: Row[] = [
-    ...bills.map((b) => ({ kind: "bill" as const, id: b.id, date: b.billDate, label: billNo(b.number), detail: `Invoice ${b.reference} · due ${b.dueDate.toISOString().slice(0, 10)}`, debit: b.amount, credit: 0, void: b.status === "VOID" ? b.voidReason : null, balance: 0, status: b.status, outstanding: b.status === "VOID" ? 0 : b.amount - b.paid, po: b.purchaseOrder })),
+    ...bills.map((b) => ({ kind: "bill" as const, id: b.id, date: b.billDate, label: billNo(b.number), detail: `Invoice ${b.reference} · due ${b.dueDate.toISOString().slice(0, 10)}${b.expenseCategory ? ` · ${b.expenseCategory.toLowerCase()} cost (${b.store?.name ?? "HQ"})` : ""}`, debit: b.amount, credit: 0, void: b.status === "VOID" ? b.voidReason : null, balance: 0, status: b.status, outstanding: b.status === "VOID" ? 0 : b.amount - b.paid, po: b.purchaseOrder })),
     ...payments.map((p) => ({ kind: "payment" as const, id: p.id, date: p.paidAt, label: paymentNo(p.number), detail: `${PAY_METHOD_LABEL[p.method]}${p.reference ? ` ${p.reference}` : ""}${p.allocations.length ? ` · for ${p.allocations.map((a) => billNo(a.bill.number)).join(", ")}` : ""}${!p.voidedAt && p.unallocated ? ` · ${formatPrice(p.unallocated)} credit` : ""}`, debit: 0, credit: p.amount, void: p.voidedAt ? p.voidReason : null, balance: 0 })),
     ...notes.map((c) => ({ kind: "credit" as const, id: c.id, date: c.date, label: creditNo(c.number), detail: `Credit note ${c.reference} · ${c.reason}${c.allocations.length ? ` · for ${c.allocations.map((a) => billNo(a.bill.number)).join(", ")}` : ""}${!c.voidedAt && c.unallocated ? ` · ${formatPrice(c.unallocated)} credit` : ""}`, debit: 0, credit: c.amount, void: c.voidedAt ? c.voidReason : null, balance: 0 })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime() || (a.kind === "bill" ? -1 : 1));

@@ -6,6 +6,7 @@ import { requireStoreAccess } from "./scope";
 import { transitionOrder, TransitionError } from "./orders";
 import { formatOrderNumber, formatPrice, parseOrderNumber } from "./utils";
 import { ktmDate } from "./pos";
+import { amountDue } from "./gift-card-shared";
 
 // Courier hand-over manifests. Packed parcels are scanned onto the open manifest of the courier collecting them
 // (one open manifest per courier per location), each with its tracking number. When the rider arrives they
@@ -22,7 +23,7 @@ export const MAX_PARCELS = 300;
 type Addr = { fullName?: string; phone?: string; line1?: string; city?: string; district?: string };
 
 /** Cash collected at the door: the order total for unpaid cash-on-delivery orders, otherwise nothing. */
-export const codOf = (o: { paymentMethod: string; paymentStatus: string; total: number }) => (o.paymentMethod === "COD" && o.paymentStatus !== "PAID" ? o.total : 0);
+export const codOf = (o: { paymentMethod: string; paymentStatus: string; total: number; giftCardAmount: number }) => (o.paymentMethod === "COD" ? amountDue(o) : 0);
 
 async function lockOpen(tx: Tx, user: Actor, id: string) {
   const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Manifest" WHERE "id" = ${id} FOR UPDATE`;
@@ -55,7 +56,7 @@ export async function openManifest(tx: Tx, user: Actor, d: { storeId: string; ca
 export async function addParcel(tx: Tx, user: Actor, manifestId: string, d: { order: string; trackingNumber?: string | null }) {
   const m = await lockOpen(tx, user, manifestId);
   const n = parseOrderNumber(d.order);
-  const o = n ? await tx.order.findUnique({ where: { number: n }, select: { id: true, number: true, status: true, pickupStoreId: true, trackingNumber: true, carrier: true, paymentMethod: true, paymentStatus: true, total: true,
+  const o = n ? await tx.order.findUnique({ where: { number: n }, select: { id: true, number: true, status: true, pickupStoreId: true, trackingNumber: true, carrier: true, paymentMethod: true, paymentStatus: true, total: true, giftCardAmount: true,
     packCheck: { select: { storeId: true } }, allocations: { select: { storeId: true } }, manifestOrder: { select: { manifest: { select: { number: true, carrier: true } } } } } }) : null;
   if (!o) throw new ManifestError("No order with that number.");
   const ref = formatOrderNumber(o.number);

@@ -124,7 +124,7 @@ export async function approveCount(tx: Tx, actor: Actor, countId: string, note?:
       if (now < -delta) { capped += -delta - now; delta = -now; }
       if (!delta) continue;
     }
-    await moveStock(tx, { variantId: l.variantId, storeId: c.storeId, delta, reason: "COUNT", note: `${countNo(c.number)}: counted ${l.counted}, system ${l.systemAt ?? 0}`, actorId: actor.id });
+    await moveStock(tx, { variantId: l.variantId, storeId: c.storeId, delta, lost: -delta, reason: "COUNT", note: `${countNo(c.number)}: counted ${l.counted}, system ${l.systemAt ?? 0}`, actorId: actor.id });
     if (delta > 0) { plus += delta; found.push(l.variantId); } else minus -= delta;
     value += delta * (l.variant.costPrice ?? 0);
   }

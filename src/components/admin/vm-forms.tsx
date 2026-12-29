@@ -7,6 +7,7 @@ import { closeBriefAction, createBriefAction, reviewDisplay, submitDisplay } fro
 import { cn } from "@/lib/utils";
 import { IssuePhotos } from "./issue-forms";
 import { Card } from "./ui";
+import { choice } from "@/components/admin/ui";
 
 const input = "h-10 w-full rounded-md border border-line bg-white px-3 text-[14px] outline-none focus:border-ink";
 const btn = "h-10 rounded-md bg-ink px-4 text-[14px] font-medium text-white disabled:opacity-40";
@@ -37,7 +38,7 @@ export function NewBriefForm({ shops, minDate }: { shops: { id: string; name: st
           <p className="mb-1.5 text-[12.5px] font-medium text-ink-soft">To {f.storeIds.length ? `${f.storeIds.length} shop(s)` : "every shop"}</p>
           <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{shops.map((s) => {
             const on = f.storeIds.includes(s.id);
-            return <button type="button" key={s.id} onClick={() => setF({ ...f, storeIds: on ? f.storeIds.filter((x) => x !== s.id) : [...f.storeIds, s.id] })} className={cn("rounded-full border px-3 py-1 text-[13px]", on ? "border-ink bg-ink text-white" : "border-line bg-white")}>{s.name}</button>;
+            return <button type="button" key={s.id} onClick={() => setF({ ...f, storeIds: on ? f.storeIds.filter((x) => x !== s.id) : [...f.storeIds, s.id] })} className={choice(on)}>{s.name}</button>;
           })}</div>
         </div>
         <label className="block text-[12.5px] text-muted">Shops send photos by<input type="date" min={minDate} className={cn(input, "mt-1 w-48")} aria-label="Due date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>

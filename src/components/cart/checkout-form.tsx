@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Lock, Tag, X, Check, Plus, Sparkles, Store, Truck, ChevronDown } from "lucide-react";
+import { Lock, Tag, X, Check, Plus, Award, Store, Truck, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { placeOrder, quoteCheckout, type Quote } from "@/actions/checkout";
 import type { CartView } from "@/lib/cart";
@@ -37,9 +37,13 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
   // a friend's code from a share link (/r/CODE) is tried automatically; the quote says if it doesn't apply
   const [couponInput, setCouponInput] = useState(initialCode ?? "");
   const [coupon, setCoupon] = useState<string | undefined>(initialCode);
+  const [giftInput, setGiftInput] = useState("");
+  const [giftCode, setGiftCode] = useState<string | undefined>();
+  const [showGift, setShowGift] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [usePoints, setUsePoints] = useState(false);
   const [showSummary, setShowSummary] = useState(false); // phones: the bag at the top of checkout, folded
+  const [offers, setOffers] = useState(false); // never ticked for them: agreeing is their choice
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -58,14 +62,18 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
 
   useEffect(() => {
     startQuote(async () => {
-      const q = await quoteCheckout({ couponCode: coupon, shippingMethod: effectiveMethod, district, usePoints, pickup });
+      const q = await quoteCheckout({ couponCode: coupon, shippingMethod: effectiveMethod, district, usePoints, pickup, giftCardCode: giftCode });
       setQuote(q);
+      if (q.giftCard && !q.giftCard.ok) { toast.error(q.giftCard.error); setGiftCode(undefined); }
       if (!q.ok && coupon) { toast.error(q.error); setCoupon(undefined); }
     });
-  }, [coupon, effectiveMethod, district, usePoints, pickup]);
+  }, [coupon, effectiveMethod, district, usePoints, pickup, giftCode]);
 
   const totals = quote?.totals;
-  const codOverLimit = (totals?.total ?? 0) > store.codMaxOrder;
+  const gift = giftCode && quote?.giftCard?.ok ? quote.giftCard : null;
+  const covered = !!gift && gift.due === 0; // the gift card pays for everything
+  const toPay = gift ? gift.due : totals?.total ?? 0;
+  const codOverLimit = toPay > store.codMaxOrder;
   const codBlocked = codOverLimit || (rate ? !rate.codAvailable : false);
   const notServiceable = rate ? !rate.serviceable : false;
   const ready = pickup ? !!pickupId : !!rate; // the total is final
@@ -84,7 +92,9 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
         paymentMethod: payment,
         couponCode: coupon,
         usePoints: usePoints && (quote?.points.used ?? 0) > 0,
+        giftCard: gift && giftCode ? { code: giftCode, amount: gift.used } : undefined,
         note: note || undefined,
+        offers,
       });
       // success redirects; anything returned is an error
       if (res?.error) {
@@ -101,7 +111,10 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
     setAddr((a) => (a.phone === phone ? { ...a, phone: next } : a));
     setPhone(next);
   };
-  const set = (k: keyof typeof addr) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setAddr({ ...addr, [k]: e.target.value });
+  // always change the latest address, never a copy from an earlier render: typing while the page is still loading
+  // used to wipe the district remembered from the product page
+  const put = (part: Partial<typeof addr>) => setAddr((a) => ({ ...a, ...part }));
+  const set = (k: keyof typeof addr) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => put({ [k]: e.target.value });
 
   return (
     <div className="container-page py-8 md:py-12">
@@ -115,7 +128,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
           <div className="border border-line bg-white lg:hidden">
             <button type="button" onClick={() => setShowSummary((v) => !v)} aria-expanded={showSummary} aria-controls="co-mini-summary" className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-[14px]">
               <span className="flex items-center gap-1.5 font-medium">{showSummary ? t("co.hideSummary") : t("co.showSummary")} <span className="font-normal text-muted">({cart.count})</span> <ChevronDown className={cn("h-4 w-4 transition-transform", showSummary && "rotate-180")} aria-hidden /></span>
-              <span className="whitespace-nowrap text-[16px] font-semibold tabular-nums">{formatPrice(totals ? totals.total : itemsAfterDiscount)}</span>
+              <span className="whitespace-nowrap text-[16px] font-semibold tabular-nums">{formatPrice(totals ? toPay : itemsAfterDiscount)}</span>
             </button>
             {showSummary && (
               <ul id="co-mini-summary" className="space-y-3 border-t border-line px-4 py-4">
@@ -128,12 +141,13 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
                 ))}
                 {totals && totals.discount + totals.pointsDiscount > 0 && <li className="flex justify-between text-[13.5px] text-success"><span>{t("sum.discount")}</span><span className="tabular-nums">−{formatPrice(totals.discount + totals.pointsDiscount)}</span></li>}
                 {totals && ready && <li className="flex justify-between text-[13.5px]"><span>{pickup ? t("sum.pickup") : t("sum.delivery")}</span><span className="tabular-nums">{totals.shippingFee === 0 ? t("ship.free") : formatPrice(totals.shippingFee)}</span></li>}
+                {gift && <li className="flex justify-between text-[13.5px] text-success"><span>{t("sum.giftCard")}</span><span className="tabular-nums">−{formatPrice(gift.used)}</span></li>}
                 <li className="border-t border-line pt-3 text-[12.5px] text-muted">{ready ? t("sum.total") : t("sum.totalBefore")} · {l(store.vatLabel)}</li>
               </ul>
             )}
           </div>
 
-          {formError && <div role="alert" className="border border-danger/30 bg-[#fbe9e7] p-4 text-[14.5px] text-danger">{formError}</div>}
+          {formError && <div role="alert" className="border border-danger/30 bg-danger-soft p-4 text-[14.5px] text-danger">{formError}</div>}
 
           <Step n={1} title={t("co.contact")}>
             {!user && <p className="mb-4 text-[14px] text-muted">{rich(t("co.haveAccount"), { link: <Link href="/login?next=/checkout" className="font-medium text-ink underline underline-offset-4">{t("nav.signIn")}</Link> })}</p>}
@@ -189,14 +203,14 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
             {addressId === "new" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t("co.fullName")} error={errors["address.fullName"]}><Input value={addr.fullName} onChange={set("fullName")} autoComplete="name" aria-invalid={!!errors["address.fullName"]} /></Field>
-                <Field label={t("co.phone")} error={errors["address.phone"]} hint={addr.phone && addr.phone === phone ? t("co.phoneSame") : undefined}><Input value={addr.phone} onChange={(e) => setAddr({ ...addr, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" autoComplete="tel-national" aria-invalid={!!errors["address.phone"]} /></Field>
+                <Field label={t("co.phone")} error={errors["address.phone"]} hint={addr.phone && addr.phone === phone ? t("co.phoneSame") : undefined}><Input value={addr.phone} onChange={(e) => put({ phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" autoComplete="tel-national" aria-invalid={!!errors["address.phone"]} /></Field>
                 <Field label={t("co.district")} error={errors["address.district"]} hint={addr.district && rate ? t("co.districtHint", { province: provinceOf(addr.district) ?? "", eta: etaText(t, rate) }) : undefined}>
                   <DistrictSelect value={addr.district} onChange={set("district")} placeholder={t("de.choose")} aria-invalid={!!errors["address.district"]} />
                 </Field>
                 <Field label={t("co.city")} error={errors["address.city"]}><Input value={addr.city} onChange={set("city")} autoComplete="address-level2" placeholder={t("co.cityPh")} aria-invalid={!!errors["address.city"]} /></Field>
                 <Field label={t("co.line1")} className="sm:col-span-2" error={errors["address.line1"]}><Input value={addr.line1} onChange={set("line1")} autoComplete="address-line1" placeholder={t("co.line1Ph")} aria-invalid={!!errors["address.line1"]} /></Field>
                 <Field label={t("co.landmark")} hint={t("co.landmarkHint")}><Input value={addr.line2} onChange={set("line2")} autoComplete="address-line2" placeholder={t("co.landmarkPh")} /></Field>
-                <Field label={t("co.postal")} error={errors["address.postalCode"]}><Input value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" autoComplete="postal-code" aria-invalid={!!errors["address.postalCode"]} /></Field>
+                <Field label={t("co.postal")} error={errors["address.postalCode"]}><Input value={addr.postalCode} onChange={(e) => put({ postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" autoComplete="postal-code" aria-invalid={!!errors["address.postalCode"]} /></Field>
                 {user && <label className="flex items-center gap-2 text-[14px] sm:col-span-2"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} className="h-4 w-4 accent-ink" /> {t("co.saveAddr")}</label>}
               </div>
             )}
@@ -208,7 +222,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
               {!rate ? (
                 <p className="border border-dashed border-line p-4 text-[14px] text-muted">{t("co.chooseDistrictFirst")}</p>
               ) : notServiceable ? (
-                <p className="border border-danger/30 bg-[#fbe9e7] p-4 text-[14px] text-danger">{t("co.notServiceable", { district, phone: store.supportPhone })}</p>
+                <p className="border border-danger/30 bg-danger-soft p-4 text-[14px] text-danger">{t("co.notServiceable", { district, phone: store.supportPhone })}</p>
               ) : (
                 ([
                   { id: "standard", label: t("co.standardTo", { district }), eta: etaText(t, rate), ok: true },
@@ -231,7 +245,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
           </Step>}
 
           <Step n={pickup ? 3 : 4} title={t("co.payment")}>
-            <div className="space-y-2">
+            {covered ? <p role="status" className="border border-ink bg-white p-4 text-[14.5px] font-medium">{t("co.giftCovers")}</p> : <div className="space-y-2">
               {onlineEnabled && (
                 <label className={cn("flex cursor-pointer items-center gap-3 border p-4", payment === "ONLINE" ? "border-ink bg-white" : "border-line")}>
                   <input type="radio" checked={payment === "ONLINE"} onChange={() => setPayment("ONLINE")} className="h-4 w-4 accent-ink" />
@@ -242,7 +256,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
                 <input type="radio" disabled={codBlocked} checked={payment === "COD"} onChange={() => setPayment("COD")} className="h-4 w-4 accent-ink" />
                 <div className="flex-1"><p className="text-[14.5px] font-medium">{pickup ? t("co.payAtShop") : t("pay.cod")}</p><p className="text-[13px] text-muted">{codOverLimit ? t("co.codUpTo", { amount: formatPrice(store.codMaxOrder) }) : codBlocked ? t("co.codNotIn", { district }) : pickup ? t("co.payAtShopBody") : t("co.codBody")}</p></div>
               </label>
-            </div>
+            </div>}
             <div className="mt-4">
               {!showNote ? <button type="button" onClick={() => setShowNote(true)} className="text-[14px] underline underline-offset-4">{pickup ? t("co.addShopNote") : t("co.addInstructions")}</button>
                 : <Field label={pickup ? t("co.shopNote") : t("co.instructions")}><Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={t("co.notePh")} /></Field>}
@@ -268,7 +282,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
 
             <div className="mt-5 border-t border-line pt-5">
               {coupon && quote?.ok && quote.coupon ? (
-                <div className="flex items-center justify-between bg-[#e6f1ea] px-3 py-2.5 text-[13.5px] text-success">
+                <div className="flex items-center justify-between bg-success-soft px-3 py-2.5 text-[13.5px] text-success">
                   <span className="flex items-center gap-2"><Tag className="h-4 w-4" /><span>{rich(t("co.applied"), { code: <b>{quote.coupon.code}</b> })}{quote.coupon.description ? ` — ${quote.coupon.description}` : ""}</span></span>
                   <button type="button" onClick={() => { setCoupon(undefined); setCouponInput(""); }} aria-label={t("co.removeCoupon")}><X className="h-4 w-4" /></button>
                 </div>
@@ -280,16 +294,30 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
               )}
             </div>
 
+            <div className="mt-3 text-[13.5px]">
+              {gift ? (
+                <div className="flex items-center justify-between gap-2 bg-[#e6f1ea] px-3 py-2.5 text-success">
+                  <span>{t("co.giftApplied", { card: gift.card, amount: formatPrice(gift.balance - gift.used) })}</span>
+                  <button type="button" onClick={() => { setGiftCode(undefined); setGiftInput(""); }} aria-label={t("co.giftRemove")}><X className="h-4 w-4" /></button>
+                </div>
+              ) : showGift ? (
+                <div className="flex">
+                  <Input autoFocus value={giftInput} onChange={(e) => setGiftInput(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (giftInput.trim()) setGiftCode(giftInput.trim()); } }} placeholder={t("gc.code")} aria-label={t("gc.code")} autoComplete="off" spellCheck={false} maxLength={40} className="border-r-0 uppercase" />
+                  <Button type="button" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => giftInput.trim() && setGiftCode(giftInput.trim())} loading={quoting && !!giftCode}>{t("co.apply")}</Button>
+                </div>
+              ) : <button type="button" onClick={() => setShowGift(true)} className="underline underline-offset-4">{t("co.giftHave")}</button>}
+            </div>
+
             {user && quote && quote.points.balance > 0 && (
               <div className="mt-4 border border-line p-3 text-[13.5px]">
                 {quote.points.usable > 0 || usePoints ? (
                   <label className="flex cursor-pointer items-start gap-2.5">
                     <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="mt-0.5 h-4 w-4 accent-ink" />
-                    <span><span className="flex items-center gap-1.5 font-medium"><Sparkles className="h-3.5 w-3.5" /> {t("co.usePoints", { n: quote.points.usable, amount: formatPrice(quote.points.usable * store.loyalty.pointValue) })}</span>
+                    <span><span className="flex items-center gap-1.5 font-medium"><Award className="h-3.5 w-3.5" /> {t("co.usePoints", { n: quote.points.usable, amount: formatPrice(quote.points.usable * store.loyalty.pointValue) })}</span>
                       <span className="text-muted">{t("co.pointsInfo", { n: quote.points.balance, pct: store.loyalty.maxRedeemPercent })}</span></span>
                   </label>
                 ) : (
-                  <p className="flex items-center gap-1.5 text-muted"><Sparkles className="h-3.5 w-3.5" /> {t("co.pointsFrom", { n: quote.points.balance, min: store.loyalty.minRedeem })}</p>
+                  <p className="flex items-center gap-1.5 text-muted"><Award className="h-3.5 w-3.5" /> {t("co.pointsFrom", { n: quote.points.balance, min: store.loyalty.minRedeem })}</p>
                 )}
               </div>
             )}
@@ -304,14 +332,19 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
             </dl>
             <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
               <span className="text-[16px] font-semibold">{ready ? t("sum.total") : t("sum.totalBefore")}</span>
-              <span className="text-[22px] font-semibold">{totals ? formatPrice(totals.total) : "—"}</span>
+              <span className={gift ? "text-[16px] font-semibold" : "text-[22px] font-semibold"}>{totals ? formatPrice(totals.total) : "—"}</span>
             </div>
+            {gift && <>
+              <div className="mt-2 flex justify-between text-[14.5px] text-success"><span>{t("sum.giftCard")}</span><span>−{formatPrice(gift.used)}</span></div>
+              <div className="mt-2 flex items-baseline justify-between"><span className="text-[16px] font-semibold">{t("sum.toPay")}</span><span className="text-[22px] font-semibold">{formatPrice(gift.due)}</span></div>
+            </>}
             <p className="text-[12.5px] text-muted">{l(store.vatLabel)}</p>
             {totals && totals.total - totals.shippingFee >= store.loyalty.earnPer && (
               <p className="mt-1 text-[12.5px] text-muted">{t(user ? (pickup ? "co.earnPickup" : "co.earnDelivery") : pickup ? "co.earnGuestPickup" : "co.earnGuestDelivery", { n: Math.floor((totals.total - totals.shippingFee) / store.loyalty.earnPer) })}</p>
             )}
-            <Button type="submit" size="lg" className="mt-5 w-full" loading={placing} disabled={!totals || (pickup ? !pickupId : notServiceable) || (payment === "COD" && codBlocked)}>
-              {payment === "COD" ? t("co.place") : t("co.continuePay")}
+            <label className="mt-4 flex items-start gap-2.5 text-[13.5px] leading-snug"><input type="checkbox" checked={offers} onChange={(e) => setOffers(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-ink" /> {t("offers.agree")}</label>
+            <Button type="submit" size="lg" className="mt-5 w-full" loading={placing} disabled={!totals || (pickup ? !pickupId : notServiceable) || (!covered && payment === "COD" && codBlocked)}>
+              {covered || payment === "COD" ? t("co.place") : t("co.continuePay")}
             </Button>
             <p className="mt-3 text-center text-[12.5px] leading-relaxed text-muted">{rich(t("policies.agree"), { terms: <Link href="/policies/terms" target="_blank" className="underline underline-offset-2 hover:text-ink">{t("policies.terms")}</Link>, privacy: <Link href="/policies/privacy" target="_blank" className="underline underline-offset-2 hover:text-ink">{t("policies.privacy")}</Link> })}</p>
           </div>

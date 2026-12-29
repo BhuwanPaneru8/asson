@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Award } from "lucide-react";
 import { store } from "@/lib/config";
 import { nextTier, tierFor } from "@/lib/loyalty-shared";
 import { formatPrice } from "@/lib/utils";
@@ -17,7 +17,7 @@ export function PointsCard({ balance, spend12m, entries, t = makeT("en") }: { ba
     <section className="border border-line bg-white p-5" aria-labelledby="points-h">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="points-h" className="flex items-center gap-2 text-[13px] text-muted"><Sparkles className="h-4 w-4" /> {t("pts.title", { tier: tier.name })}</h2>
+          <h2 id="points-h" className="flex items-center gap-2 text-[13px] text-muted"><Award className="h-4 w-4" /> {t("pts.title", { tier: tier.name })}</h2>
           <p className="mt-1 text-3xl font-semibold tabular-nums">{balance.toLocaleString("en-IN")} <span className="text-[15px] font-normal text-muted">{t("pts.balance", { amount: formatPrice(Math.max(0, balance) * L.pointValue) })}</span></p>
         </div>
         <p className="max-w-xs text-[13px] text-muted">

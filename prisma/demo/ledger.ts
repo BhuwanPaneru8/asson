@@ -7,9 +7,10 @@
 import type { PrismaClient } from "@prisma/client";
 import { inChunks, newId } from "./shared";
 
-type Reason = "SALE" | "CANCEL_RESTOCK" | "RETURN_RESTOCK" | "MANUAL_ADJUST" | "RECEIVED" | "DAMAGED" | "TRANSFER_OUT" | "TRANSFER_IN" | "TRANSFER_LOSS" | "COUNT" | "PRODUCED";
-type Extra = { note?: string | null; orderId?: string | null; actorId?: string | null };
-type Row = { id: string; variantId: string; storeId: string; delta: number; reason: Reason; note: string | null; orderId: string | null; actorId: string | null; createdAt: Date };
+type Reason = "SALE" | "CANCEL_RESTOCK" | "RETURN_RESTOCK" | "MANUAL_ADJUST" | "RECEIVED" | "DAMAGED" | "COURIER_LOST" | "TRANSFER_OUT" | "TRANSFER_IN" | "TRANSFER_LOSS" | "COUNT" | "PRODUCED";
+/** `lost`: units the company lost here (a cost in the P&L), at `unitCost`. */
+type Extra = { note?: string | null; orderId?: string | null; actorId?: string | null; lost?: number; unitCost?: number | null };
+type Row = { id: string; variantId: string; storeId: string; delta: number; reason: Reason; note: string | null; orderId: string | null; actorId: string | null; lost: number; unitCost: number | null; createdAt: Date };
 
 export class Ledger {
   private bal = new Map<string, number>();
@@ -29,7 +30,7 @@ export class Ledger {
   add(storeId: string, variantId: string, delta: number, reason: Reason, createdAt: Date, x: Extra = {}) {
     if (delta < 0) throw new Error("use take() for removals");
     this.bal.set(`${storeId}|${variantId}`, this.get(storeId, variantId) + delta);
-    this.rows.push({ id: newId("il"), variantId, storeId, delta, reason, note: x.note?.slice(0, 200) ?? null, orderId: x.orderId ?? null, actorId: x.actorId ?? null, createdAt });
+    this.rows.push({ id: newId("il"), variantId, storeId, delta, reason, note: x.note?.slice(0, 200) ?? null, orderId: x.orderId ?? null, actorId: x.actorId ?? null, lost: x.lost ?? 0, unitCost: x.lost ? x.unitCost ?? null : null, createdAt });
   }
 
   /** Remove units if the location has them (conditional, like moveStock). */
@@ -37,7 +38,7 @@ export class Ledger {
     const have = this.get(storeId, variantId);
     if (quantity <= 0 || have < quantity) return false;
     this.bal.set(`${storeId}|${variantId}`, have - quantity);
-    this.rows.push({ id: newId("il"), variantId, storeId, delta: -quantity, reason, note: x.note?.slice(0, 200) ?? null, orderId: x.orderId ?? null, actorId: x.actorId ?? null, createdAt });
+    this.rows.push({ id: newId("il"), variantId, storeId, delta: -quantity, reason, note: x.note?.slice(0, 200) ?? null, orderId: x.orderId ?? null, actorId: x.actorId ?? null, lost: x.lost ?? 0, unitCost: x.lost ? x.unitCost ?? null : null, createdAt });
     return true;
   }
 

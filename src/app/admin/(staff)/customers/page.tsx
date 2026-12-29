@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { AdminPager, Card, PageHeader, Pill, Td, Th } from "@/components/admin/ui";
 import { StaffLocations } from "@/components/admin/staff-locations";
+import { StopForCustomer } from "@/components/admin/campaign-forms";
 import { getLocations } from "@/lib/stock";
 import { can, ROLE_LABEL } from "@/lib/permissions";
 
@@ -58,6 +59,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         </div>
         <AdminPager page={page} pages={Math.max(1, Math.ceil(total / TAKE))} href={(p) => `/admin/customers?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.role ? { role: sp.role } : {}), page: String(p) })}`} />
       </Card>
+      <Card title="Offers by SMS" className="mt-4"><StopForCustomer /></Card>
     </>
   );
 }

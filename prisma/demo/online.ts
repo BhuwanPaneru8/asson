@@ -160,6 +160,15 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     if (online) c.rows.payments.push({ orderId: id, provider: online, status: "COMPLETED", amount: total, reference: `${online === "ESEWA" ? "es" : "kh"}-${id}`, providerRef: `${online === "ESEWA" ? "0" : "pidx"}${int(100000000, 999999999)}`, providerTxn: `T${int(10000000, 99999999)}`, createdAt: new Date(t.getTime() + 60_000), updatedAt: new Date(t.getTime() + 120_000) });
     if (pointsRedeemed && cust.id) c.point(cust.id, -pointsRedeemed, "REDEEM", t, id, `Used on ${c.ref(number)}`);
 
+    // sent back by wallet the next day, recorded by the operations manager (who may approve it). The newest are still
+    // to be sent. No dice here: the rest of the demo year must stay the same.
+    const refund = (amount: number, since: Date): "PAID" | "REFUNDED" => {
+      const sent = new Date(since.getTime() + DAY);
+      if (amount > 0 && sent > NOW) return "PAID";
+      if (amount > 0) c.rows.refunds.push({ orderId: id, amount, method: online === "KHALTI" ? "KHALTI_QR" : "ESEWA_QR", reference: `RF${number}`, recordedById: staff.desk.id, approvedById: staff.desk.id, createdAt: sent });
+      return "REFUNDED";
+    };
+
     const delivered = tOf("DELIVERED");
     let pointsEarned = 0, shiftId: string | null = null, cashierId: string | null = null;
     if (delivered) {
@@ -182,15 +191,16 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     const cancelled = tOf("CANCELLED");
     const damagedBack = outcome === "rto" && !!cancelled && chance(0.15);
     if (cancelled) {
-      if (paymentStatus === "PAID") paymentStatus = "REFUNDED";
+      if (paymentStatus === "PAID") paymentStatus = refund(total, cancelled);
       // back where the units came from, or at the pickup shop if they had been moved there; a parcel back
       // from the courier goes on sale where it arrived (the warehouse) unless it was damaged
       for (const a of alloc) {
-        if (outcome === "lost") continue; // nothing comes back: the claim covers it
+        const unitCost = c.products.flatMap((p) => p.variants).find((v) => v.id === a.variantId)?.costPrice ?? null;
+        if (outcome === "lost") { c.ledger.add(a.storeId, a.variantId, 0, "COURIER_LOST", cancelled, { orderId: id, actorId: staff.desk.id, lost: a.quantity, unitCost, note: `${c.ref(number)} lost by the courier ×${a.quantity}` }); continue; }
         if (outcome === "rto") {
           if (damagedBack) {
-            c.ledger.add(wh.id, a.variantId, 0, "DAMAGED", cancelled, { orderId: id, actorId: staff.desk.id, note: `${c.ref(number)} came back damaged ×${a.quantity}, quarantined` });
-            c.rows.damage.push({ storeId: wh.id, variantId: a.variantId, kind: "IN", quantity: a.quantity, unitCost: c.products.flatMap((p) => p.variants).find((v) => v.id === a.variantId)?.costPrice ?? null, source: `Parcel back ${c.ref(number)}`, note: "Box crushed, shirt torn at the seam", createdById: staff.desk.id, createdAt: cancelled });
+            c.ledger.add(wh.id, a.variantId, 0, "DAMAGED", cancelled, { orderId: id, actorId: staff.desk.id, note: `${c.ref(number)} came back damaged ×${a.quantity}, quarantined`, lost: a.quantity, unitCost });
+            c.rows.damage.push({ storeId: wh.id, variantId: a.variantId, kind: "IN", quantity: a.quantity, unitCost, source: `Parcel back ${c.ref(number)}`, note: "Box crushed, shirt torn at the seam", createdById: staff.desk.id, createdAt: cancelled });
           } else c.ledger.add(wh.id, a.variantId, a.quantity, "CANCEL_RESTOCK", cancelled, { orderId: id, actorId: staff.desk.id });
         } else c.ledger.add(pickup && picked && picked <= cancelled ? pickup.id : a.storeId, a.variantId, a.quantity, "CANCEL_RESTOCK", cancelled, { orderId: id, actorId: pickup ? c.people.manager.id : confirmer.id });
       }
@@ -209,7 +219,7 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     }
     const returned = tOf("RETURNED");
     if (returned) {
-      if (paymentStatus === "PAID") paymentStatus = "REFUNDED";
+      if (paymentStatus === "PAID") paymentStatus = refund(total - shippingFee, returned);
       for (const a of alloc) c.ledger.add(a.storeId, a.variantId, a.quantity, "RETURN_RESTOCK", returned, { orderId: id, actorId: staff.desk.id });
       // the credit note for what was paid for the goods (the delivery charge isn't refunded)
       const net = subtotal - discount - pointsDiscount;
@@ -246,7 +256,7 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
       carrier: shipped ? carrier : null, trackingNumber: shipped ? tracking : null, callOutcome, callAttempts, pickupStoreId: pickup?.id ?? null,
       shiftId, cashierId,
       customerNote: chance(0.06) ? pick(["Please call before coming", "Gift wrap if possible", "Leave with the guard if I'm out", "Deliver after 5 pm"]) : null,
-      createdAt: t, updatedAt: done[done.length - 1].t,
+      createdAt: t, updatedAt: done[done.length - 1].t, soldAt: delivered ?? null, returnedAt: returned ?? null,
     });
   };
 }
@@ -287,7 +297,7 @@ function exchange(c: Ctx, d: { id: string; number: number; cust: Customer; price
   const done = path.filter(([, t]) => t <= NOW);
   for (const [s, t, m] of done) c.event(repId, s, m, s === "CONFIRMED" ? "nisha.lama@asson.test" : d.packer.email, t);
   const status = done[done.length - 1][0];
-  c.rows.orders.push({ id: repId, number: repNo, userId: d.cust.id, email: d.cust.email, phone: d.cust.phone, status, paymentStatus: "PAID", paymentMethod: "ONLINE", paymentRef: `exchange of ${c.ref(d.number)}`, subtotal: line.unitPrice, discount: line.unitPrice, shippingFee: 0, total: 0, shippingMethod: "standard", shippingAddress: d.address as object, carrier: done.length > 2 ? d.carrier : null, trackingNumber: done.length > 2 ? `EX${int(100000, 999999)}` : null, customerNote: `Exchange for ${c.ref(d.number)}: collect the old item at the door`, createdAt: d.t, updatedAt: done[done.length - 1][1] });
+  c.rows.orders.push({ id: repId, number: repNo, userId: d.cust.id, email: d.cust.email, phone: d.cust.phone, status, paymentStatus: "PAID", paymentMethod: "ONLINE", paymentRef: `exchange of ${c.ref(d.number)}`, subtotal: line.unitPrice, discount: line.unitPrice, shippingFee: 0, total: 0, shippingMethod: "standard", shippingAddress: d.address as object, carrier: done.length > 2 ? d.carrier : null, trackingNumber: done.length > 2 ? `EX${int(100000, 999999)}` : null, customerNote: `Exchange for ${c.ref(d.number)}: collect the old item at the door`, createdAt: d.t, soldAt: status === "DELIVERED" ? tDel : null, updatedAt: done[done.length - 1][1] });
   const back = new Date(tDel.getTime() + DAY);
   const doneEx = back <= NOW;
   const exId = newId("ex");

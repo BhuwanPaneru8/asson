@@ -9,7 +9,7 @@ import { CareError, customerReply, normalisePhone, openCase, rateCase } from "@/
 import { clientIp } from "@/lib/client-ip";
 import { reportError } from "@/lib/errors";
 import { getLocale, localiseResult } from "@/lib/i18n/server";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { parseOrderNumber } from "@/lib/utils";
 
 // Customer-facing: no sign-in needed. Messages are English sentences from the dictionary, so localiseResult
@@ -38,7 +38,7 @@ async function submitImpl(input: z.input<typeof schema>): Promise<R> {
   if (d.website) return { ok: true, token: "" }; // pretend it worked; store nothing
   const ip = clientIp(await headers());
   const phone = normalisePhone(d.phone)!;
-  if (!rateLimit(`care:ip:${ip}`, 6, 60 * 60_000) || !rateLimit(`care:phone:${phone}`, 4, 60 * 60_000)) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
+  if (!(await withinLimit(`care:ip:${ip}`, 6, 60 * 60_000)) || !(await withinLimit(`care:phone:${phone}`, 4, 60 * 60_000))) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
   const user = await getCurrentUser();
 
   let orderId: string | null = null, userId = user?.role === "CUSTOMER" ? user.id : null, storeId: string | null = null;
@@ -71,7 +71,7 @@ export async function submitCareCase(input: z.input<typeof schema>) { return loc
 async function replyImpl(token: string, body: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const text = String(body ?? "").trim().slice(0, 4000);
   if (text.length < 2) return { ok: false, error: "Tell us a little more (at least 10 characters)." };
-  if (!rateLimit(`care:reply:${String(token).slice(0, 40)}`, 20, 60 * 60_000)) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
+  if (!(await withinLimit(`care:reply:${String(token).slice(0, 40)}`, 20, 60 * 60_000))) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
   try {
     await db.$transaction((tx) => customerReply(tx, String(token), text));
     return { ok: true };
@@ -85,7 +85,7 @@ async function replyImpl(token: string, body: string): Promise<{ ok: true } | { 
 export async function replyToCareCase(token: string, body: string) { return localiseResult(await replyImpl(token, body)); }
 
 async function rateImpl(token: string, rating: number, comment: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!rateLimit(`care:rate:${String(token).slice(0, 40)}`, 5, 60 * 60_000)) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
+  if (!(await withinLimit(`care:rate:${String(token).slice(0, 40)}`, 5, 60 * 60_000))) return { ok: false, error: "Too many messages. Please try again in an hour, or call us." };
   try {
     await db.$transaction((tx) => rateCase(tx, String(token), { rating: Number(rating), comment: String(comment ?? "") }));
     return { ok: true };

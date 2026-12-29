@@ -3,16 +3,17 @@
 import { useState, useTransition } from "react";
 import type { OrderStatus } from "@prisma/client";
 import { toast } from "sonner";
-import { addOrderNote, markPaid, updateOrderStatus } from "@/actions/admin/orders";
+import { addOrderNote, updateOrderStatus } from "@/actions/admin/orders";
+import { MarkPaid } from "./order-money";
 import { Card } from "./ui";
 
 const LABEL: Partial<Record<OrderStatus, string>> = {
   CONFIRMED: "Confirm order", PACKED: "Mark as packed", SHIPPED: "Mark as shipped", OUT_FOR_DELIVERY: "Out for delivery",
-  DELIVERED: "Mark delivered", CANCELLED: "Cancel order", RETURNED: "Return received & refund", RETURN_REQUESTED: "Open return",
+  DELIVERED: "Mark delivered", CANCELLED: "Cancel order", RETURNED: "Return received", RETURN_REQUESTED: "Open return",
 };
 import { CARRIERS } from "@/lib/carriers";
 
-export function OrderControls({ orderId, status, next: allowed, paymentPending, carrier, tracking, pickupAt }: { orderId: string; status: OrderStatus; next: OrderStatus[]; paymentPending: boolean; carrier: string | null; tracking: string | null; pickupAt?: string | null }) {
+export function OrderControls({ orderId, status, next: allowed, paymentPending, refundAfter, carrier, tracking, pickupAt }: { orderId: string; status: OrderStatus; next: OrderStatus[]; /** an online payment can be marked received by this person */ paymentPending: boolean; /** already paid: cancelling or returning leaves a refund to send */ refundAfter: boolean; carrier: string | null; tracking: string | null; pickupAt?: string | null }) {
   // pickup orders are handed over (and paid) at the shop's till, not from here
   const next = pickupAt ? allowed.filter((s) => s !== "DELIVERED") : allowed;
   const [pending, start] = useTransition();
@@ -21,7 +22,7 @@ export function OrderControls({ orderId, status, next: allowed, paymentPending, 
   const [note, setNote] = useState("");
 
   const go = (to: OrderStatus) => {
-    if ((to === "CANCELLED" || to === "RETURNED") && !confirm(to === "CANCELLED" ? "Cancel this order? Stock will be restored." : "Confirm return received? Stock will be restored and payment marked refunded.")) return;
+    if ((to === "CANCELLED" || to === "RETURNED") && !confirm(to === "CANCELLED" ? `Cancel this order? Stock will be restored.${refundAfter ? " Then send the refund and record it here." : ""}` : `Confirm return received? Stock will be restored.${refundAfter ? " Then send the refund and record it here." : ""}`)) return;
     start(async () => {
       const r = await updateOrderStatus({ orderId, to, carrier: c, trackingNumber: awb });
       if (r.ok) toast.success("Order updated"); else toast.error(r.error);
@@ -43,9 +44,9 @@ export function OrderControls({ orderId, status, next: allowed, paymentPending, 
           <button key={s} disabled={pending} onClick={() => go(s)} className={`h-10 w-full rounded-md text-[14px] font-medium disabled:opacity-50 ${i === 0 ? "bg-ink text-white hover:bg-ink-soft" : "border border-line bg-white hover:border-ink"}`}>{pickupAt && s === "PACKED" ? `Ready for pickup at ${pickupAt} (texts customer)` : LABEL[s] ?? s}</button>
         ))}
         {pickupAt && status === "PACKED" && <p className="text-[13.5px] text-muted">Waiting at {pickupAt}. Hand it over at that shop&apos;s till: Point of sale → Pickups.</p>}
-        {next.includes("CANCELLED") && <button disabled={pending} onClick={() => go("CANCELLED")} className="h-10 w-full rounded-md text-[14px] text-danger hover:bg-[#fbe9e7] disabled:opacity-50">Cancel order</button>}
+        {next.includes("CANCELLED") && <button disabled={pending} onClick={() => go("CANCELLED")} className="h-10 w-full rounded-md text-[14px] text-danger hover:bg-danger-soft disabled:opacity-50">Cancel order</button>}
         {next.length === 0 && !(pickupAt && status === "PACKED") && <p className="text-[13.5px] text-muted">This order is {status.toLowerCase().replace(/_/g, " ")}. No further steps.</p>}
-        {paymentPending && <button disabled={pending} onClick={() => start(async () => { const r = await markPaid(orderId); if (r.ok) toast.success("Marked paid"); else toast.error(r.error); })} className="h-10 w-full rounded-md border border-line bg-white text-[14px] hover:border-ink">Mark payment received</button>}
+        {paymentPending && <MarkPaid orderId={orderId} />}
       </div>
       <form className="border-t border-line px-5 py-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await addOrderNote(orderId, note); if (r.ok) { setNote(""); toast.success("Note added"); } else toast.error(r.error); }); }}>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Add an internal note (not visible to customer)" className="w-full rounded-md border border-line bg-white p-2.5 text-[13.5px] outline-none focus:border-ink" aria-label="Internal note" />

@@ -2,15 +2,18 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { store as storeCfg } from "./config";
-import { type Permission, type Role, type Subject, can } from "./permissions";
+import { type Permission, type Subject, can } from "./permissions";
 import { ktmDate } from "./pos";
 import type { Scope } from "./scope";
 import { addDays, rosterOverview, weekStartOf } from "./rosters";
-import { pulseToday } from "./pulse";
+import { pulse } from "./pulse";
+import { REFUND_DUE } from "./refunds";
 import { swapsToApprove } from "./shift-swaps";
 import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
+import { receivablesTotals } from "./dealers";
 import { formatPrice } from "./utils";
+import { hiringToDo } from "./recruitment";
 
 // "Needs your attention": the exceptions across the business in one list, each with a count and a link to the page
 // that deals with it. Only what the viewer can act on (by permission) and only at their locations (HQ sees all).
@@ -92,9 +95,20 @@ export async function attention(user: { id: string; role: string; permissions?: 
     add("training", "warn", training.rows.filter((r) => r.of > 0 && r.done < r.of).length, (n) => `${s(n, "person", "people")} with training still to sign`, "/admin/training");
   })());
 
+  if (can(role, "people")) jobs.push((async () => {
+    const h = await hiringToDo(user, scope, now);
+    add("hiring", "warn", h.stale, (n) => `${s(n, "job application")} waiting over ${storeCfg.hiring.replyDays} days for a reply`, "/admin/hiring");
+    add("vacancies", "warn", h.requests, (n) => `${s(n, "new role")} to approve`, "/admin/hiring");
+    add("offers", "warn", h.offers, (n) => `${s(n, "job offer")} to approve`, "/admin/hiring");
+  })());
+
+  if (can(role, "team.manage")) jobs.push((async () => {
+    add("campaigns", "warn", await db.campaign.count({ where: { status: "PENDING" } }), (n) => `${s(n, "campaign")} to approve`, "/admin/campaigns");
+  })());
+
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday
   if (can(role, "insights")) jobs.push((async () => {
-    const { kpis } = await pulseToday();
+    const { kpis } = await pulse(today);
     for (const k of kpis) {
       if (k.ownerOnly && !can(role, "finance")) continue;
       const bad = k.verdict.strength === "unusual" && (k.verdict.level === "low") === (k.goodWhen === "high");
@@ -112,6 +126,11 @@ export async function attention(user: { id: string; role: string; permissions?: 
     add("damaged", "warn", r?.n ?? 0, (n) => `${s(n, "damaged size")} held over 30 days: repair, write off or send back`, "/admin/damaged");
   })());
 
+  if (can(role, "orders") && can(role, "approve.return")) jobs.push((async () => {
+    const due = await db.order.count({ where: { ...REFUND_DUE, ...(ids ? { allocations: { some: { storeId: { in: ids } } } } : {}) } });
+    add("refunds-due", "danger", due, (n) => `${s(n, "refund")} to send for cancelled or returned orders`, "/admin/orders?pay=REFUND_DUE");
+  })());
+
   if (can(role, "finance")) jobs.push((async () => {
     const lastMonth = ktmDate(new Date(dayStart(`${today.slice(0, 7)}-01`).getTime() - DAY)).slice(0, 7);
     const [bills, statutory, vat, close, credits] = await Promise.all([
@@ -127,6 +146,15 @@ export async function attention(user: { id: string; role: string; permissions?: 
     const closed = !!close?.closedAt && (!close.reopenedAt || close.reopenedAt < close.closedAt);
     add("close", "warn", !closed && Number(today.slice(8)) > 10 ? 1 : 0, () => `${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${lastMonth}-15T00:00:00Z`))}'s books aren't closed yet`, "/admin/finance/close");
     add("credits", "warn", credits, (n) => `${s(n, "supplier credit")} for damaged goods owed over 30 days`, "/admin/payables");
+  })());
+
+  if (can(role, "dealers.credit")) jobs.push((async () => {
+    const n = await db.wholesaleOrder.count({ where: { status: "PENDING_APPROVAL" } });
+    add("wholesale", "danger", n, (n) => `${s(n, "wholesale order")} over the dealer's credit limit, waiting for you`, "/admin/dealers");
+  })());
+  if (can(role, "finance") || can(role, "dealers")) jobs.push((async () => {
+    const r = await receivablesTotals(now);
+    add("receivables", "warn", r.overdueCount, (n) => `${s(n, "dealer invoice")} past due (${formatPrice(r.overdue)})`, "/admin/dealers");
   })());
 
   await Promise.all(jobs);

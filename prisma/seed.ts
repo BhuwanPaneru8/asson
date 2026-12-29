@@ -13,6 +13,7 @@
  *
  * What's in it and how it's built: prisma/demo/*.ts (history.ts runs the year; shared.ts explains the rules kept).
  */
+import { writeHiring } from "./demo/hiring";
 import { DAY, IS_E2E, NOW, TODAY, U, addDays, db, int, pick, rand, slugify } from "./demo/shared";
 import bcrypt from "bcryptjs";
 import type { Gender } from "@prisma/client";
@@ -164,9 +165,11 @@ async function main() {
   const started = Date.now();
   console.log(`Resetting data… (${IS_E2E ? "E2E database" : "development"})`);
   // append-only tables (triggers block DELETE): the cash book, the damaged register, statement lines, the audit trail
-  await db.$executeRawUnsafe(`TRUNCATE "StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
+  await db.$executeRawUnsafe(`TRUNCATE "GiftCardEntry","GiftCard","StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
   // issued invoices and credit notes can't be deleted (triggers): TRUNCATE them and their prints/CBMS outbox, and restart numbering
   await db.$executeRawUnsafe(`TRUNCATE "CbmsSync", "InvoicePrint", "CreditNote", "TaxInvoice", "InvoiceSeries"`);
+  // refunds can't be deleted either; attempt counters from an earlier run mustn't lock the demo accounts out
+  await db.$executeRawUnsafe(`TRUNCATE "Refund", "RateLimit"`);
   // closed months and filed VAT returns lock expenses, bills and payments (triggers): clear them before wiping
   await db.monthClose.deleteMany();
   await db.vatReturn.deleteMany();
@@ -175,12 +178,14 @@ async function main() {
     // own production first: it points at products, suppliers and locations
     db.productionReceipt.deleteMany(), db.materialLog.deleteMany(), db.productionLine.deleteMany(), db.productionOrder.deleteMany(),
     db.bomLine.deleteMany(), db.materialStock.deleteMany(), db.material.deleteMany(),
+    // dealers and wholesale (their invoices are truncated above): they point at products and locations
+    db.dealerPaymentAllocation.deleteMany(), db.dealerPayment.deleteMany(), db.wholesaleItem.deleteMany(), db.wholesaleOrder.deleteMany(), db.dealer.deleteMany(), db.dealerPrice.deleteMany(), db.dealerPriceList.deleteMany(),
     db.creditAllocation.deleteMany(), db.supplierCredit.deleteMany(), db.paymentAllocation.deleteMany(), db.supplierPayment.deleteMany(), db.supplierBill.deleteMany(),
     db.absence.deleteMany(), db.attendance.deleteMany(), db.leaveRequest.deleteMany(),
     db.statutoryDeposit.deleteMany(), db.payslip.deleteMany(), db.payrollRun.deleteMany(), db.employment.deleteMany(), db.payrollTaxYear.deleteMany(),
     db.commissionRule.deleteMany(),
     db.checklistRun.deleteMany(), db.checklistTemplate.deleteMany(), db.announcement.deleteMany(),
-    db.issueEvent.deleteMany(), db.issue.deleteMany(), db.careMessage.deleteMany(), db.careCase.deleteMany(), db.vmEvent.deleteMany(), db.vmSubmission.deleteMany(), db.vmBrief.deleteMany(), db.visitAction.deleteMany(), db.storeVisit.deleteMany(), db.visitTemplate.deleteMany(), db.shopBudget.deleteMany(), db.recurringCost.deleteMany(), db.binAssignment.deleteMany(), db.bin.deleteMany(), db.priceAlert.deleteMany(), db.priceEventItem.deleteMany(), db.priceEvent.deleteMany(), db.exchangeItem.deleteMany(), db.exchange.deleteMany(), db.deliveryAttempt.deleteMany(), db.returnToOrigin.deleteMany(), db.sopSignoff.deleteMany(), db.sop.deleteMany(), db.shiftSwap.deleteMany(), db.rosterShift.deleteMany(), db.rosterWeek.deleteMany(), db.manifestOrder.deleteMany(), db.manifest.deleteMany(), db.packCheck.deleteMany(), db.waveOrder.deleteMany(), db.pickWave.deleteMany(),
+    db.issueEvent.deleteMany(), db.issue.deleteMany(), db.careMessage.deleteMany(), db.careCase.deleteMany(), db.vmEvent.deleteMany(), db.vmSubmission.deleteMany(), db.vmBrief.deleteMany(), db.visitAction.deleteMany(), db.storeVisit.deleteMany(), db.visitTemplate.deleteMany(), db.shopBudget.deleteMany(), db.buyingBudget.deleteMany(), db.buyingSeason.deleteMany(), db.recurringCost.deleteMany(), db.binAssignment.deleteMany(), db.bin.deleteMany(), db.priceAlert.deleteMany(), db.priceEventItem.deleteMany(), db.priceEvent.deleteMany(), db.exchangeItem.deleteMany(), db.exchange.deleteMany(), db.deliveryAttempt.deleteMany(), db.returnToOrigin.deleteMany(), db.sopSignoff.deleteMany(), db.sop.deleteMany(), db.shiftSwap.deleteMany(), db.rosterShift.deleteMany(), db.rosterWeek.deleteMany(), db.manifestOrder.deleteMany(), db.manifest.deleteMany(), db.packCheck.deleteMany(), db.waveOrder.deleteMany(), db.pickWave.deleteMany(),
     db.stockCountLine.deleteMany(), db.stockCount.deleteMany(), db.productLink.deleteMany(), db.holiday.deleteMany(), db.handbookRead.deleteMany(),
     db.searchStat.deleteMany(), db.funnelStat.deleteMany(), db.notification.deleteMany(),
     db.stockAlert.deleteMany(), db.pointsEntry.deleteMany(),
@@ -188,6 +193,8 @@ async function main() {
     db.purchaseOrderItem.deleteMany(), db.purchaseOrder.deleteMany(), db.supplier.deleteMany(), db.expense.deleteMany(),
     db.posException.deleteMany(), db.posDevice.deleteMany(),
     db.orderEvent.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
+    db.application.deleteMany(), db.vacancy.deleteMany(),
+    db.campaign.deleteMany(), db.consentEvent.deleteMany(), db.marketingConsent.deleteMany(),
     db.staffLocation.deleteMany(), db.look.deleteMany(), db.dayClose.deleteMany(), db.shift.deleteMany(), db.stockTransfer.deleteMany(),
     db.inventoryLog.deleteMany(), db.cartItem.deleteMany(), db.cart.deleteMany(),
     db.wishlistItem.deleteMany(), db.review.deleteMany(), db.productImage.deleteMany(),
@@ -385,6 +392,7 @@ async function main() {
   const { away } = planAbsences(people);
   const rota = planRota(people, shops, `${addDays(TODAY, -130).slice(0, 8)}01`, leaveDayMap(leave), away);
   await writePeople(db, people, shops, rota, leave);
+  await writeHiring(db, people, shops);
 
   console.log("A year of trading (online orders, tills, purchasing, transfers)…");
   const protect = ["oxford-button-down-shirt", "two-piece-wool-suit"];

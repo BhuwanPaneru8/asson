@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { COUPON_LIMIT_PERCENT } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Card, PageHeader, Pill, Td, Th } from "@/components/admin/ui";
@@ -7,13 +8,14 @@ import { CouponForm, CouponHomeToggle, CouponToggle } from "@/components/admin/c
 export const metadata = { title: "Coupons" };
 
 export default async function Coupons() {
-  await requireAdmin();
-  const coupons = await db.coupon.findMany({ orderBy: { createdAt: "desc" } });
+  const owner = (await requirePermission("coupons")).role === "ADMIN";
+  // store-credit codes are customers' money (anyone holding one can spend it): the owner only
+  const coupons = await db.coupon.findMany({ where: owner ? {} : { isCredit: false }, orderBy: { createdAt: "desc" } });
   const now = new Date();
   return (
     <>
       <PageHeader title="Coupons" description="Codes are validated on the server at checkout — limits, dates and minimums are enforced atomically." />
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <div className="overflow-x-auto">
             <table className="w-full text-[14px]">
@@ -36,7 +38,7 @@ export default async function Coupons() {
             </table>
           </div>
         </Card>
-        <Card title="Create coupon"><CouponForm /></Card>
+        <Card title="Create coupon"><CouponForm limit={owner ? null : COUPON_LIMIT_PERCENT} /></Card>
       </div>
     </>
   );

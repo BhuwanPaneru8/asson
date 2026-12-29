@@ -202,6 +202,8 @@ Status: ✅ built · 🟡 partial or in progress · ⬜ planned.
 | IN-5 | Suppliers directory with scorecard (units received, spend, damage rate) | P1 | ✅ |
 | IN-6 | Purchase orders → goods received (count and verify, record shortfalls and damage) → supplier bill → supplier payment | P1 | ✅ PO and goods receipt, reorder suggestions; supplier bills and payments ⬜ |
 | IN-7 | Purchase cost per variant; landed cost (freight spread by value); weighted-average cost; cost snapshot on every sale line; gross profit on actual cost | P1 | ✅ |
+| IN-10 | Open-to-buy: buying budgets per season and category; committed, received and what's left; a warning (recorded if accepted) when a purchase order goes over | P1 | ✅ |
+| IN-11 | First allocation of a new product to the shops by store grade and size curve, as draft transfers | P1 | ✅ |
 | IN-8 | Barcode label printing (Code 128, 50 × 30 mm) per product or per received PO | P1 | ✅ |
 | IN-9 | Cycle counts and variance reports | P2 | ⬜ |
 

@@ -33,7 +33,8 @@ enum TenderMethod {
   FONEPAY_QR
   CARD
   BANK
-  VOUCHER // store credit / gift voucher redeemed at the till
+  VOUCHER // store credit from a return, redeemed at the till
+  GIFT_CARD // money a customer paid in advance (GiftCard); revenue and VAT arise here, when it's spent
 }
 
 enum RefundMethod {
@@ -45,6 +46,7 @@ enum RefundMethod {
   BANK
   STORE_CREDIT // issues a single-use voucher code (also used for exchanges)
   EXCHANGE // online size exchange: no money back, the customer got a replacement order
+  GIFT_CARD // everything went back on the gift card(s) that paid for the order
 }
 
 enum ItemCondition {
@@ -262,18 +264,19 @@ model Address {
 }
 
 model Category {
-  id            String     @id @default(cuid())
+  id            String         @id @default(cuid())
   name          String
-  slug          String     @unique
+  slug          String         @unique
   description   String?
   nameNe        String? // Nepali name for the storefront (blank = English shown)
   descriptionNe String?
   image         String?
-  sortOrder     Int        @default(0)
+  sortOrder     Int            @default(0)
   parentId      String?
-  parent        Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children      Category[] @relation("CategoryTree")
+  parent        Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Category[]     @relation("CategoryTree")
   products      Product[]
+  buyingBudgets BuyingBudget[]
 
   @@index([parentId])
 }
@@ -333,6 +336,7 @@ model Product {
   lookItems        LookItem[]
   bomLines         BomLine[]
   productionOrders ProductionOrder[]
+  dealerPrices     DealerPrice[]
 
   @@index([status, categoryId])
   @@index([status, gender])
@@ -399,6 +403,7 @@ model Variant {
   countLines      StockCountLine[]
   productionLines ProductionLine[]
   binAssignments  BinAssignment[]
+  wholesaleItems  WholesaleItem[]
 
   @@unique([productId, color, size])
   @@index([color])
@@ -411,13 +416,17 @@ model InventoryLog {
   variantId String
   variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
   delta     Int
-  reason    String // SALE | CANCEL_RESTOCK | RETURN_RESTOCK | MANUAL_ADJUST | RECEIVED | DAMAGED | TRANSFER_OUT | TRANSFER_IN | TRANSFER_LOSS
+  reason    String // SALE | WHOLESALE | CANCEL_RESTOCK | RETURN_RESTOCK | MANUAL_ADJUST | RECEIVED | DAMAGED | TRANSFER_OUT | TRANSFER_IN | TRANSFER_LOSS
   note      String?
   orderId   String?
   actorId   String?
   /// location whose stock changed (null on rows from before locations existed)
   storeId   String?
   store     Store?   @relation(fields: [storeId], references: [id])
+  /// units lost by this move (missing, damaged, lost by a courier); negative when found or repaired. Null: not a
+  /// loss (a sale, a transfer…). `unitCost` is what one of them cost then. Profit counts lost × unitCost.
+  lost      Int?
+  unitCost  Int?
   createdAt DateTime @default(now())
 
   @@index([variantId, createdAt])
@@ -477,6 +486,8 @@ model Order {
   discount             Int              @default(0)
   shippingFee          Int              @default(0)
   total                Int
+  /// how much of `total` was paid with gift cards. Still to pay in cash, by QR or online = total − giftCardAmount
+  giftCardAmount       Int              @default(0)
   couponCode           String?
   shippingMethod       String
   shippingAddress      Json
@@ -511,6 +522,10 @@ model Order {
   /// referral: the customer whose code gave this first order its discount, and when they were rewarded
   referrerId           String?
   referralRewardedAt   DateTime?
+  /// when the sale counts: a till sale at once, an online order when delivered or collected. When a whole return
+  /// was received. Set once by a database trigger (order_sale_dates) and never moved: profit is dated by these.
+  soldAt               DateTime?
+  returnedAt           DateTime?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
@@ -531,6 +546,8 @@ model Order {
   exchangeFor      Exchange?         @relation("ExchangeReplacement")
   invoice          TaxInvoice?
   posExceptions    PosException[]
+  refund           Refund?
+  giftCardEntries  GiftCardEntry[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -543,6 +560,8 @@ model Order {
   @@index([pickupStoreId, status])
   @@index([takenAtStoreId, createdAt])
   @@index([referrerId])
+  @@index([soldAt])
+  @@index([returnedAt])
 }
 
 /// A physical shop. One today (flagship); more later.
@@ -601,10 +620,14 @@ model Store {
   posDevices       PosDevice[]
   posExceptions    PosException[]
   returns          Return[]
+  giftCards        GiftCard[]
   rosterShifts     RosterShift[]
   rosterWeeks      RosterWeek[]
   absences         Absence[]
   damage           DamageEntry[]
+  serviceBills     SupplierBill[]
+  wholesaleOrders  WholesaleOrder[]
+  vacancies        Vacancy[]
   /// fewest people the roster should have on each open day
   minStaff         Int               @default(2)
 
@@ -699,6 +722,7 @@ model Shift {
   closeNote    String?
   closedById   String?
   orders       Order[]
+  giftCards    GiftCard[]
 
   @@index([storeId, status])
   @@index([cashierId, status])
@@ -761,6 +785,76 @@ model Tender {
 
   @@index([orderId])
   @@index([method, createdAt])
+}
+
+enum GiftCardStatus {
+  ACTIVE
+  BLOCKED // reported lost or stolen: can't be spent until unblocked or given a new code
+  VOID // sold by mistake and undone on the same shift, money given back
+}
+
+/// A gift card sold at a till. Its unspent balance is money we owe the customer (a liability), not revenue. The
+/// code is shown once when it's sold and only its hash is kept. `balance` always equals the sum of its entries.
+model GiftCard {
+  id           String          @id @default(cuid())
+  /// printed on the receipt as GC-000123: identifies the card to staff but can't spend it
+  number       Int             @unique @default(autoincrement())
+  codeHash     String          @unique
+  last4        String
+  initialValue Int // paisa
+  balance      Int
+  status       GiftCardStatus  @default(ACTIVE)
+  /// how it was paid for (never with a gift card or store credit)
+  paidBy       TenderMethod
+  paidRef      String?
+  tendered     Int? // cash handed over (for change)
+  storeId      String
+  store        Store           @relation(fields: [storeId], references: [id])
+  /// the money is in this shift's drawer count
+  shiftId      String
+  shift        Shift           @relation(fields: [shiftId], references: [id])
+  soldById     String
+  buyerName    String?
+  buyerPhone   String?
+  /// idempotency key from the till
+  clientRef    String          @unique
+  voidedAt     DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  entries      GiftCardEntry[]
+
+  @@index([shiftId])
+  @@index([storeId, createdAt])
+  @@index([createdAt])
+}
+
+enum GiftCardEntryKind {
+  SOLD
+  SPENT
+  RETURNED // an order it paid for was cancelled or returned
+  VOIDED
+}
+
+/// The card's ledger. Append-only (a trigger blocks changes).
+model GiftCardEntry {
+  id           String            @id @default(cuid())
+  cardId       String
+  card         GiftCard          @relation(fields: [cardId], references: [id])
+  kind         GiftCardEntryKind
+  delta        Int // paisa, signed
+  balanceAfter Int
+  orderId      String?
+  order        Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  returnId     String?
+  return       Return?           @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  note         String            @default("")
+  actorId      String?
+  createdAt    DateTime          @default(now())
+
+  @@index([cardId, createdAt])
+  @@index([orderId])
+  @@index([returnId])
+  @@index([createdAt])
 }
 
 /// Locked end-of-day record. Once locked, the day's shifts can't change.
@@ -827,28 +921,31 @@ model OrderItem {
 
 /// A return or exchange processed at the shop (against a store or online order).
 model Return {
-  id            String       @id @default(cuid())
-  number        Int          @unique @default(autoincrement())
-  orderId       String
-  order         Order        @relation(fields: [orderId], references: [id])
-  shiftId       String? // set when cash left the drawer
+  id              String          @id @default(cuid())
+  number          Int             @unique @default(autoincrement())
+  orderId         String
+  order           Order           @relation(fields: [orderId], references: [id])
+  shiftId         String? // set when cash left the drawer
   /// the shop the units went back to: whose closing the return belongs to
-  storeId       String?
-  store         Store?       @relation(fields: [storeId], references: [id])
-  processedById String
-  approvedById  String?
-  reason        String
-  refundMethod  RefundMethod
-  refundAmount  Int
-  voucherCode   String?
-  reference     String?
+  storeId         String?
+  store           Store?          @relation(fields: [storeId], references: [id])
+  processedById   String
+  approvedById    String?
+  reason          String
+  refundMethod    RefundMethod
+  refundAmount    Int
+  /// the part of refundAmount that went back on the gift card(s) the order was paid with; the rest went by refundMethod
+  giftCardAmount  Int             @default(0)
+  voucherCode     String?
+  reference       String?
   /// idempotency key from the till
-  clientRef     String?      @unique
-  note          String?
-  createdAt     DateTime     @default(now())
-  items         ReturnItem[]
-  exchange      Exchange?
-  creditNote    CreditNote?
+  clientRef       String?         @unique
+  note            String?
+  createdAt       DateTime        @default(now())
+  items           ReturnItem[]
+  exchange        Exchange?
+  creditNote      CreditNote?
+  giftCardEntries GiftCardEntry[]
 
   @@index([orderId])
   @@index([shiftId])
@@ -957,22 +1054,25 @@ model GoodsReceiptItem {
 
 /// Outbox: every customer message is recorded first, then sent by a provider (retryable, auditable).
 model Notification {
-  id          String              @id @default(cuid())
-  orderId     String?
-  order       Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  channel     NotificationChannel
-  template    String
-  to          String
-  body        String
-  status      NotificationStatus  @default(QUEUED)
-  provider    String?
-  providerRef String?
-  error       String?
-  attempts    Int                 @default(0)
+  id                String              @id @default(cuid())
+  orderId           String?
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  channel           NotificationChannel
+  template          String
+  to                String
+  body              String
+  status            NotificationStatus  @default(QUEUED)
+  provider          String?
+  providerRef       String?
+  error             String?
+  attempts          Int                 @default(0)
   /// when a dispatcher claimed it (SENDING); a stale claim (crash mid-send) becomes retryable
-  claimedAt   DateTime?
-  createdAt   DateTime            @default(now())
-  sentAt      DateTime?
+  claimedAt         DateTime?
+  /// campaign messages: sent after every order text and sign-in code, and only in the daytime
+  bulk              Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  sentAt            DateTime?
+  campaignRecipient CampaignRecipient?
 
   @@index([status, createdAt])
   @@index([orderId])
@@ -980,16 +1080,18 @@ model Notification {
 
 /// A payout from a courier for COD it collected on our behalf.
 model CodRemittance {
-  id            String         @id @default(cuid())
-  carrier       String
-  reference     String // bank transfer / statement ref
-  expected      Int // sum of COD totals of the linked orders
-  received      Int // what actually arrived
-  note          String?
-  createdById   String
-  createdAt     DateTime       @default(now())
-  orders        Order[]
-  statementLine StatementLine?
+  id             String         @id @default(cuid())
+  carrier        String
+  reference      String // bank transfer / statement ref
+  expected       Int // sum of COD totals of the linked orders
+  received       Int // what actually arrived
+  /// how much of a short payment is already a cost elsewhere (return fees entered with the parcels, a courier bill)
+  alreadyCounted Int            @default(0)
+  note           String?
+  createdById    String
+  createdAt      DateTime       @default(now())
+  orders         Order[]
+  statementLine  StatementLine?
 }
 
 /// Append-only loyalty ledger. User.points is the running balance.
@@ -1294,6 +1396,11 @@ model SupplierBill {
   amount            Int
   /// VAT part of `amount` (input VAT for the VAT return)
   vatAmount         Int                 @default(0)
+  /// a bill for a service (rent, marketing…) is this kind of cost, for this location (null = HQ). No category:
+  /// goods, whose cost reaches profit when they sell.
+  expenseCategory   ExpenseCategory?
+  storeId           String?
+  store             Store?              @relation(fields: [storeId], references: [id])
   /// sum of live payment allocations, kept in step in each transaction (CHECK 0 <= paid <= amount)
   paid              Int                 @default(0)
   status            BillStatus          @default(OPEN)
@@ -1305,6 +1412,7 @@ model SupplierBill {
   creditAllocations CreditAllocation[]
 
   @@unique([supplierId, reference])
+  @@index([billDate])
   @@index([status, dueDate])
   @@index([supplierId, billDate])
 }
@@ -2517,26 +2625,33 @@ enum RtoState {
 
 /// A parcel coming back undelivered (return to origin), and how it came back.
 model ReturnToOrigin {
-  orderId       String             @id
-  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  reason        DeliveryFailReason
-  carrier       String
-  startedAt     DateTime           @default(now())
-  startedById   String
-  state         RtoState           @default(IN_TRANSIT)
+  orderId           String             @id
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reason            DeliveryFailReason
+  carrier           String
+  startedAt         DateTime           @default(now())
+  startedById       String
+  state             RtoState           @default(IN_TRANSIT)
   /// receipt
-  storeId       String?
-  store         Store?             @relation(fields: [storeId], references: [id])
-  closedAt      DateTime?
-  closedById    String?
-  damaged       Boolean            @default(false)
+  storeId           String?
+  store             Store?             @relation(fields: [storeId], references: [id])
+  closedAt          DateTime?
+  closedById        String?
+  damaged           Boolean            @default(false)
   /// the courier's return fee, and what we claim from them for a lost parcel (paisa)
-  courierCharge Int                @default(0)
-  claimAmount   Int                @default(0)
-  note          String             @default("")
+  courierCharge     Int                @default(0)
+  claimAmount       Int                @default(0)
+  /// what the courier paid for a lost parcel (0 = refused), recorded once
+  claimReceived     Int?
+  claimReceivedAt   DateTime?
+  claimReference    String?
+  claimReceivedById String?
+  note              String             @default("")
 
   @@index([state, startedAt])
   @@index([startedAt])
+  @@index([closedAt])
+  @@index([claimReceivedAt])
 }
 
 // ---------- People: rosters (Phase 16a) ----------
@@ -2854,7 +2969,7 @@ model HandbookRead {
   userId    String
   slug      String
   version   Int
-  readAt    DateTime @default(now())
+  readAt    DateTime  @default(now())
   /// best percentage on the page's questions (null: page has none, or not tried)
   quizScore Int?
   quizAt    DateTime?
@@ -2935,18 +3050,21 @@ model InvoiceSeries {
 /// An issued tax invoice (or abbreviated tax invoice). A snapshot: seller, buyer, lines and VAT as printed.
 /// Never updated or deleted (database trigger); returns are credit notes against it.
 model TaxInvoice {
-  id            String         @id @default(cuid())
+  id            String          @id @default(cuid())
   /// e.g. FLAGSHIP-8384-000123 (series, fiscal year, number in the year)
-  number        String         @unique
+  number        String          @unique
   fiscalYear    String
   series        String
   seq           Int
-  abbreviated   Boolean        @default(false)
-  orderId       String         @unique
-  order         Order          @relation(fields: [orderId], references: [id])
-  /// the shop whose till issued it (null = online order)
+  abbreviated   Boolean         @default(false)
+  /// exactly one of these (CHECK): a retail order, or a dealer's wholesale order (lib/dealers.ts)
+  orderId       String?         @unique
+  order         Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  wholesaleId   String?         @unique
+  wholesale     WholesaleOrder? @relation(fields: [wholesaleId], references: [id], onDelete: Restrict)
+  /// the shop whose till issued it, or the location that dispatched a wholesale order (null = online order)
   storeId       String?
-  issuedAt      DateTime       @default(now())
+  issuedAt      DateTime        @default(now())
   /// Nepal calendar date of issue, YYYY-MM-DD in BS and AD
   dateBs        String
   dateAd        String
@@ -2975,6 +3093,38 @@ model TaxInvoice {
 }
 
 /// A credit note (sales return) against one invoice. Same rules: numbered per year and series, never changed.
+/// Money sent back for an online order that was cancelled after payment, or returned whole. Till returns keep their
+/// refund on `Return`. An order stays PAID ("refund due") until this row exists. Append-only (trigger).
+model Refund {
+  id             String       @id @default(cuid())
+  /// one refund per order, always for everything still owed
+  orderId        String       @unique
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount         Int // paisa, delivery charge included when deliveryAmount > 0
+  /// how much of `amount` is the delivery charge
+  deliveryAmount Int          @default(0)
+  method         RefundMethod
+  /// transaction or transfer number (never empty, except store credit, which has a code)
+  reference      String?
+  voucherCode    String?
+  note           String?
+  recordedById   String
+  approvedById   String
+  createdAt      DateTime     @default(now())
+
+  @@index([createdAt])
+}
+
+/// Counters for sign-in, code and PIN attempts, shared by every app process and kept across deploys.
+/// `key` is a hash: no phone, email or IP is stored.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
 model CreditNote {
   id         String         @id @default(cuid())
   /// e.g. CN-FLAGSHIP-8384-000004
@@ -3064,4 +3214,422 @@ model TwoFactorBackupCode {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ---------- Dealers and wholesale (lib/dealers.ts) ----------
+
+enum WholesaleStatus {
+  /// over the credit limit when entered: waits for the owner
+  PENDING_APPROVAL
+  /// counts against the credit limit, not yet sent
+  CONFIRMED
+  /// stock taken, tax invoice issued, money owed from `dueDate`
+  DISPATCHED
+  CANCELLED
+}
+
+/// Dealer prices: a percentage off the shop price, with fixed prices for some products.
+model DealerPriceList {
+  id              String        @id @default(cuid())
+  name            String        @unique
+  /// off the shop price, for products without a fixed price here
+  discountPercent Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  prices          DealerPrice[]
+  dealers         Dealer[]
+}
+
+model DealerPrice {
+  priceListId String
+  priceList   DealerPriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// paisa per piece, VAT included (like every price in the system)
+  price       Int
+
+  @@id([priceListId, productId])
+  @@index([productId])
+}
+
+/// A business that buys from us on account.
+model Dealer {
+  id               String           @id @default(cuid())
+  number           Int              @unique @default(autoincrement())
+  businessName     String
+  /// 9 digits, printed on every invoice
+  pan              String           @unique
+  district         String
+  address          String
+  contactName      String
+  phone            String
+  email            String?
+  /// most they may owe, invoices and confirmed orders together (paisa); owner only
+  creditLimit      Int              @default(0)
+  /// days after dispatch an invoice is due
+  paymentTermsDays Int              @default(30)
+  priceListId      String?
+  priceList        DealerPriceList? @relation(fields: [priceListId], references: [id])
+  /// off = on hold: no new orders or dispatches; payments still recorded
+  active           Boolean          @default(true)
+  note             String?
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  orders           WholesaleOrder[]
+  payments         DealerPayment[]
+
+  @@index([active, businessName])
+}
+
+model WholesaleOrder {
+  id               String                    @id @default(cuid())
+  number           Int                       @unique @default(autoincrement())
+  /// sent by the form: saving twice makes one order
+  clientRef        String                    @unique
+  dealerId         String
+  dealer           Dealer                    @relation(fields: [dealerId], references: [id])
+  status           WholesaleStatus
+  /// VAT included, paisa
+  total            Int
+  /// sum of live payment allocations (CHECK 0 <= paid <= total)
+  paid             Int                       @default(0)
+  note             String?
+  createdById      String
+  createdAt        DateTime                  @default(now())
+  /// set when the owner approved it over the credit limit, with what the dealer would owe at that moment
+  approvedById     String?
+  approvedAt       DateTime?
+  approvedExposure Int?
+  /// the location it left from
+  storeId          String?
+  store            Store?                    @relation(fields: [storeId], references: [id])
+  dispatchedById   String?
+  dispatchedAt     DateTime?
+  dueDate          DateTime?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  items            WholesaleItem[]
+  allocations      DealerPaymentAllocation[]
+  invoice          TaxInvoice?
+
+  @@index([dealerId, status])
+  @@index([status, dueDate])
+  @@index([dispatchedAt])
+}
+
+model WholesaleItem {
+  id        String         @id @default(cuid())
+  orderId   String
+  order     WholesaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   Variant?       @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productId String
+  // snapshot when ordered: catalogue edits never rewrite it
+  name      String
+  sku       String
+  color     String
+  size      String
+  /// dealer price per piece, VAT included
+  unitPrice Int
+  quantity  Int
+  /// cost of goods when dispatched (owner-only)
+  unitCost  Int?
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+/// Money received from a dealer; mirrors SupplierPayment.
+model DealerPayment {
+  id          String                    @id @default(cuid())
+  number      Int                       @unique @default(autoincrement())
+  clientRef   String                    @unique
+  dealerId    String
+  dealer      Dealer                    @relation(fields: [dealerId], references: [id])
+  amount      Int
+  /// not yet set against an invoice = the dealer's credit (CHECK 0 <= unallocated <= amount)
+  unallocated Int
+  method      SupplierPayMethod
+  reference   String?
+  receivedAt  DateTime
+  note        String?
+  voidedAt    DateTime?
+  voidReason  String?
+  createdById String
+  createdAt   DateTime                  @default(now())
+  allocations DealerPaymentAllocation[]
+
+  @@index([dealerId, receivedAt])
+}
+
+model DealerPaymentAllocation {
+  id        String         @id @default(cuid())
+  paymentId String
+  payment   DealerPayment  @relation(fields: [paymentId], references: [id])
+  orderId   String
+  order     WholesaleOrder @relation(fields: [orderId], references: [id])
+  amount    Int
+  createdAt DateTime       @default(now())
+
+  @@unique([paymentId, orderId])
+  @@index([orderId])
+}
+
+/// A buying season (open-to-buy): purchase orders due inside these dates count against its budgets.
+/// Seasons never overlap, so every order belongs to one season at most (lib/open-to-buy.ts).
+model BuyingSeason {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  /// YYYY-MM-DD (Nepal), both inclusive: when the goods are due in
+  startsOn    String
+  endsOn      String
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  budgets     BuyingBudget[]
+
+  @@index([startsOn])
+}
+
+/// What may be spent on one category in one season, at landed cost. An order line counts against the nearest
+/// category up the tree that has a budget.
+model BuyingBudget {
+  id          String       @id @default(cuid())
+  seasonId    String
+  season      BuyingSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  /// paisa (BigInt: a national season's budget passes the 2.1 crore rupees an INT holds)
+  amount      BigInt
+  updatedById String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([seasonId, categoryId])
+  @@index([categoryId])
+}
+
+// ---------- recruitment (lib/recruitment.ts) ----------
+
+enum VacancyStatus {
+  REQUESTED // a manager asked; waiting for the owner
+  OPEN // approved and on the careers page
+  DECLINED
+  CLOSED // no new applications; people already in it can still be hired
+}
+
+enum ApplicationStage {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW
+  TRIAL
+  REFERENCES
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+model Vacancy {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement())
+  title         String
+  /// lib/permissions.ts JOBS: the access the person gets when hired
+  job           String
+  /// null = head office
+  storeId       String?
+  store         Store?        @relation(fields: [storeId], references: [id])
+  openings      Int           @default(1)
+  hours         String        @default("FULL_TIME") // FULL_TIME | PART_TIME | TRAINEE
+  /// monthly pay range, paisa (shown in the ad)
+  payMin        Int
+  payMax        Int
+  description   String
+  mustHaves     String
+  /// why the role is needed (staff only)
+  reason        String
+  /// last day to apply, YYYY-MM-DD (Nepal)
+  closesOn      String
+  status        VacancyStatus @default(REQUESTED)
+  createdById   String
+  createdByName String
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  closedAt      DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  applications  Application[]
+
+  @@index([status, closesOn])
+  @@index([storeId, status])
+}
+
+/// Someone applying for a job. Personal details are erased 6 months after an unsuccessful application (erasedAt).
+model Application {
+  id             String             @id @default(cuid())
+  number         Int                @unique @default(autoincrement())
+  vacancyId      String
+  vacancy        Vacancy            @relation(fields: [vacancyId], references: [id])
+  name           String
+  phone          String
+  email          String?
+  district       String?
+  experience     String
+  why            String
+  /// family or friends working at Asson: someone else must interview them
+  knowsStaff     String?
+  source         String             @default("WEBSITE") // WEBSITE | WALK_IN | REFERRAL | SOCIAL | JOB_SITE
+  stage          ApplicationStage   @default(APPLIED)
+  stageAt        DateTime           @default(now())
+  interviewAt    DateTime?
+  interviewPlace String?
+  trialNotes     String?
+  referenceNotes String?
+  idChecked      Boolean            @default(false)
+  /// monthly pay offered, paisa
+  offerPay       Int?
+  offerStartOn   String?
+  offerById      String?
+  offerOkById    String?
+  offerOkAt      DateTime?
+  closeReason    String?
+  hiredUserId    String?
+  erasedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  scores         InterviewScore[]
+  events         ApplicationEvent[]
+
+  @@unique([vacancyId, phone])
+  @@index([vacancyId, stage, createdAt])
+  @@index([stage, stageAt])
+}
+
+/// One interviewer's scorecard (each area 1–4). One per person per candidate.
+model InterviewScore {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  byId          String
+  byName        String
+  honesty       Int
+  customer      Int
+  accuracy      Int
+  skills        Int
+  attitude      Int
+  notes         String
+  createdAt     DateTime    @default(now())
+
+  @@unique([applicationId, byId])
+}
+
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  byName        String
+  stage         ApplicationStage?
+  message       String
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+// ---------- campaigns (lib/campaigns.ts) ----------
+
+/// May we text this number offers? One row per mobile number; no row = never asked = no.
+model MarketingConsent {
+  /// 10-digit mobile number
+  phone     String   @id
+  optedIn   Boolean
+  /// the account that agreed, when signed in
+  userId    String?
+  /// unguessable: the stop link in every campaign message
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Proof of when and how someone agreed or stopped. Append-only by convention.
+model ConsentEvent {
+  id         String   @id @default(cuid())
+  phone      String
+  optedIn    Boolean
+  /// CHECKOUT | PROFILE | FOOTER | STOP_LINK | STAFF
+  source     String
+  byName     String?
+  /// a stop after a campaign message counts against that campaign
+  campaignId String?
+  createdAt  DateTime @default(now())
+
+  @@index([phone, createdAt])
+  @@index([campaignId])
+}
+
+enum CampaignStatus {
+  PENDING // waiting for the owner
+  SCHEDULED
+  SENDING
+  DONE
+  CANCELLED
+}
+
+model Campaign {
+  id             String         @id @default(cuid())
+  number         Int            @unique @default(autoincrement())
+  name           String
+  /// {name} and {code} are filled in per person; the stop link is always added
+  body           String
+  segments       String[]
+  /// empty = everywhere
+  districts      String[]
+  couponCode     String?
+  /// percent of the audience not messaged, to measure what the message really changed
+  holdout        Int            @default(0)
+  /// keeps running: every day, messages people who have newly entered these groups (once each)
+  alwaysOn       Boolean        @default(false)
+  status         CampaignStatus @default(PENDING)
+  sendAt         DateTime
+  createdById    String
+  createdByName  String
+  approvedById   String?
+  approvedByName String?
+  stopReason     String?
+  /// when the audience was last worked out
+  audienceAt     DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  recipients CampaignRecipient[]
+
+  @@index([status, sendAt])
+}
+
+enum RecipientStatus {
+  PENDING
+  QUEUED // handed to the outbox; delivery is on the notification
+  CONTROL // left out on purpose, for comparison
+  SKIPPED // stopped offers before their turn, or the campaign was stopped
+}
+
+model CampaignRecipient {
+  id             String          @id @default(cuid())
+  campaignId     String
+  campaign       Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  phone          String
+  name           String?
+  segment        String
+  status         RecipientStatus @default(PENDING)
+  notificationId String?         @unique
+  notification   Notification?   @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+
+  @@unique([campaignId, phone])
+  @@index([campaignId, status])
+  @@index([phone, createdAt])
 }

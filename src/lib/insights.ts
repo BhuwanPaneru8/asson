@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { netPrice } from "./vat-basis";
 import { db } from "./db";
 import { store, sortSizes } from "./config";
 import { ktmDate } from "./pos";
@@ -158,7 +159,7 @@ export async function sizeColourMix(opts: { days?: number; categoryId?: string }
 }
 
 /** Margin % on the part of revenue whose cost is known; null when nothing was costed. */
-export const marginPct = (r: Pick<MixRow, "cost" | "costed">) => (r.costed ? Math.round(((r.costed - r.cost) / r.costed) * 1000) / 10 : null);
+export const marginPct = (r: Pick<MixRow, "cost" | "costed">) => (r.costed ? Math.round(((netPrice(r.costed) - r.cost) / netPrice(r.costed)) * 1000) / 10 : null);
 
 /** Top searches and searches that found nothing, over the last `days` Nepal days. */
 export async function searchInsights(days = 30) {

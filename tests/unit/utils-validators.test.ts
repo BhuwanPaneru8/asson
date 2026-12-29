@@ -15,6 +15,7 @@ describe("formatting", () => {
     expect(parseOrderNumber(" as000123 ")).toBe(123);
     expect(parseOrderNumber("#123")).toBe(123);
     expect(parseOrderNumber("abc")).toBeNull();
+    expect(parseOrderNumber("9800000001")).toBeNull(); // a mobile number
   });
   it("computes discount badges and slugs", () => {
     expect(discountPercent(239_900, 319_900)).toBe(25);

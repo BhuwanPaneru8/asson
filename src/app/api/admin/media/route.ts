@@ -2,7 +2,7 @@ import { reportError } from "@/lib/errors";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { MAX_FILE_BYTES, saveMedia } from "@/lib/media";
 import { MEDIA_WIDTHS } from "@/lib/media-url";
 import { audit } from "@/lib/audit";
@@ -24,7 +24,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 /**
  * Upload one photo (already resized by the browser into every MEDIA_WIDTHS version, form fields
- * "w480", "w960", "w1600"). Catalogue photos are owner-only (catalog.edit); with purpose=issue any staff
+ * "w480", "w960", "w1600"). Catalogue photos need catalog.edit; with purpose=issue any staff
  * member can attach a photo to an issue report; with purpose=vm a display photo (shared, tighter hourly limit).
  */
 export async function POST(req: NextRequest) {
@@ -35,8 +35,8 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return json({ ok: false, error: "Sign in again" }, 401);
   const forIssue = ["issue", "vm", "visit", "cash"].includes(req.nextUrl.searchParams.get("purpose") ?? ""); // staff photos: issue reports, display photos
-  if (forIssue ? !can(user, "self.time") : !can(user, "catalog.edit")) return json({ ok: false, error: "Only the owner can add photos" }, 403);
-  if (!rateLimit(`media:${forIssue ? "issue:" : ""}${user.id}`, forIssue ? 40 : 300, 60 * 60_000)) return json({ ok: false, error: "Too many uploads — try again in an hour" }, 429);
+  if (forIssue ? !can(user, "self.time") : !can(user, "catalog.edit")) return json({ ok: false, error: "You don't have access to add product photos" }, 403);
+  if (!(await withinLimit(`media:${forIssue ? "issue:" : ""}${user.id}`, forIssue ? 40 : 300, 60 * 60_000))) return json({ ok: false, error: "Too many uploads — try again in an hour" }, 429);
 
   const length = Number(req.headers.get("content-length") ?? 0);
   if (length > MAX_FILE_BYTES * MEDIA_WIDTHS.length + 64 * 1024) return json({ ok: false, error: "Photo file is too large" }, 413);

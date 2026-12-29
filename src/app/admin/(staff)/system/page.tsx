@@ -83,7 +83,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         )}
       </Card>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 stat-strip stat-strip-5">
         {tile("Release", process.env.ASSON_RELEASE || "dev", `database ${dbMs} ms`)}
         {tile("Job worker", workerOk ? "Running" : "Not seen", workerSeen ? `last finished ${formatDateTime(new Date(workerSeen))}` : "no finished jobs yet", !workerOk && process.env.NODE_ENV === "production")}
         {tile("Queue", jobs("QUEUED") + jobs("RUNNING"), overdue ? `${overdue} overdue by 5+ min` : "nothing overdue", overdue > 0)}
@@ -91,18 +91,18 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         {tile("Open errors", openErrors, openErrors ? "grouped below" : "all clear", openErrors > 0)}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card title="Scheduled work">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full table-fixed text-[13.5px]">
             <tbody className="divide-y divide-line">
               {RECURRING.map((r, i) => (
                 <tr key={r.type}>
-                  <td className="px-5 py-2.5"><p className="font-medium">{HANDLERS[r.type as JobType].label}</p><p className="font-mono text-[11.5px] text-muted">{r.type} · {EVERY_LABEL(r.everyMs)}</p></td>
-                  <td className="px-3 text-right text-[12.5px] text-muted">{lastDone[i]?.finishedAt ? <>last ran {formatDateTime(lastDone[i]!.finishedAt!)}<br /><span className="font-mono">{short(lastDone[i]!.result)}</span></> : "not run yet"}</td>
+                  <td className="[overflow-wrap:anywhere] px-5 py-2.5"><p className="font-medium">{HANDLERS[r.type as JobType].label}</p><p className="font-mono text-[11.5px] text-muted">{r.type} · {EVERY_LABEL(r.everyMs)}</p></td>
+                  <td className="[overflow-wrap:anywhere] px-5 py-2.5 text-right text-[12.5px] text-muted">{lastDone[i]?.finishedAt ? <>last ran {formatDateTime(lastDone[i]!.finishedAt!)}<br /><span className="font-mono">{short(lastDone[i]!.result)}</span></> : "not run yet"}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
 
         <Card title="Stock audit">
@@ -133,7 +133,7 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
       )}
 
       <Card title={showResolved ? "All errors" : "Open errors"} className="mt-4" action={<Link href={showResolved ? "/admin/system" : "/admin/system?errors=all"} className="text-[13px] underline">{showResolved ? "Open only" : "Show fixed too"}</Link>}>
-        {!errors.length ? <p className="p-8 text-center text-[14px] text-muted">No errors. 🎉</p> : (
+        {!errors.length ? <p className="p-8 text-center text-[14px] text-muted">No errors.</p> : (
           <ul className="divide-y divide-line">
             {errors.map((e) => (
               <li key={e.id} className={cn("px-5 py-3 text-[13.5px]", e.resolvedAt && "opacity-60")}>

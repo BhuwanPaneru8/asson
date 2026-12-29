@@ -39,15 +39,22 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
     setItems((x) => [...x, { variantId: h.variantId, sku: h.sku, name: h.name, color: h.color, size: h.size, quantityOrdered: 1, quantityReceived: 0, quantityDamaged: 0, unitCost: h.cost ?? 0 }]);
   };
   const upd = (variantId: string, patch: Partial<Item>) => setItems((x) => x.map((i) => (i.variantId === variantId ? { ...i, ...patch } : i)));
+  const draftInput = () => ({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) });
+  /** Run it; if it goes over a buying budget nothing was saved yet, so ask, then run it again accepting that. */
+  const askIfOver = async (run: (acceptOverBudget: boolean) => ReturnType<typeof savePurchaseOrder>, question: string) => {
+    const r = await run(false);
+    if (r.ok || !r.overBudget) return r;
+    return confirm(`${r.error}\n\n${question}`) ? run(true) : null;
+  };
   const save = () => start(async () => {
-    const r = await savePurchaseOrder({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) });
-    if (r.ok) toast.success("Saved"); else toast.error(r.error);
+    const r = await askIfOver((acceptOverBudget) => savePurchaseOrder({ ...draftInput(), acceptOverBudget }), "Save it anyway?");
+    if (r?.ok) toast.success("Saved"); else if (r) toast.error(r.error);
   });
   const status = (to: "ORDERED" | "CANCELLED") => start(async () => {
     if (to === "CANCELLED" && !confirm("Cancel this purchase order?")) return;
-    if (to === "ORDERED") { const s = await savePurchaseOrder({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) }); if (!s.ok) { toast.error(s.error); return; } }
-    const r = await setPurchaseOrderStatus(po.id, to);
-    if (r.ok) toast.success(to === "ORDERED" ? "Order placed with supplier" : "Cancelled"); else toast.error(r.error);
+    if (to === "ORDERED") { const s = await savePurchaseOrder(draftInput()); if (!s.ok) { toast.error(s.error); return; } }
+    const r = await askIfOver((acceptOverBudget) => setPurchaseOrderStatus(po.id, to, { acceptOverBudget }), "Place the order anyway? This is recorded in the activity log.");
+    if (r?.ok) toast.success(to === "ORDERED" ? "Order placed with supplier" : "Cancelled"); else if (r) toast.error(r.error);
   });
   const receive = () => start(async () => {
     const lines = items.filter((i) => i.id).map((i) => ({ poItemId: i.id!, quantity: Number(counts[i.variantId]?.good || 0), damaged: Number(counts[i.variantId]?.damaged || 0) }));
@@ -65,7 +72,7 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
         <div className="flex gap-2">
           {anyReceived && <Link href={`/admin/labels?po=${po.id}`} className="flex h-10 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13.5px] hover:border-ink"><Tag className="h-4 w-4" /> Labels for received</Link>}
           {po.status === "DRAFT" && <button onClick={() => status("ORDERED")} disabled={pending} className="h-10 rounded-md bg-ink px-4 text-[13.5px] font-medium text-white">Place order</button>}
-          {editable && !anyReceived && <button onClick={() => status("CANCELLED")} disabled={pending} className="h-10 rounded-md px-3 text-[13.5px] text-danger hover:bg-[#fbe9e7]">Cancel PO</button>}
+          {editable && !anyReceived && <button onClick={() => status("CANCELLED")} disabled={pending} className="h-10 rounded-md px-3 text-[13.5px] text-danger hover:bg-danger-soft">Cancel PO</button>}
         </div>
       </div>
 
@@ -81,6 +88,7 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
             {hits.map((h) => <button key={h.variantId} onClick={() => addHit(h)} className="flex items-center gap-1 rounded border border-line bg-white px-2 py-1 text-[12.5px] hover:border-ink"><Plus className="h-3 w-3" />{h.name} · {h.color} {h.size}</button>)}
           </div>
         )}
+        {editable && <p className="border-b border-line px-4 py-2.5 text-[12.5px] text-muted">Unit cost: with a VAT bill, type the price <b className="font-medium text-ink">without VAT</b> (we record that VAT on the supplier&apos;s bill). Without a VAT bill, type the full price you pay.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-4 py-2">Item</th><th className="px-2 text-right">Ordered</th><th className="px-2 text-right">Unit cost (Rs)</th><th className="px-2 text-right">Landed/unit</th><th className="px-2 text-right">Received</th>{receivable && <th className="px-2 text-right">Count now: good · damaged</th>}<th /></tr></thead>

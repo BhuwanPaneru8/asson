@@ -37,7 +37,7 @@ export function AuditRow({ e, canSeeCost, showEntity = true }: { e: AuditLog; ca
   const href = showEntity ? entityHref(e.entityType, e.entityId) : null;
   const changes = redactChanges(e.changes, canSeeCost);
   return (
-    <li className={`px-5 py-3 ${alert ? "bg-[#fbe9e7]/60" : ""}`}>
+    <li className={`px-5 py-3 ${alert ? "bg-danger-soft/60" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 text-[14px]">
           {alert && <ShieldAlert className="mr-1.5 inline h-4 w-4 -translate-y-px text-danger" aria-label="Security alert" />}

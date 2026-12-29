@@ -127,7 +127,7 @@ export function makeSupply(c: Ctx) {
       transferItems.push({ transferId: id, variantId: l.v.id, quantity: l.q, received: arrived ? l.q - lost : null });
       if (!arrived) continue;
       if (l.q - lost > 0) c.ledger.add(to.id, l.v.id, l.q - lost, "TRANSFER_IN", receivedAt, { actorId: taker.id, note: `TR-${number} from ${from.name}` });
-      if (lost) c.ledger.add(to.id, l.v.id, 0, "TRANSFER_LOSS", receivedAt, { actorId: taker.id, note: `TR-${number}: 1 short on arrival` });
+      if (lost) c.ledger.add(to.id, l.v.id, 0, "TRANSFER_LOSS", receivedAt, { actorId: taker.id, note: `TR-${number}: 1 short on arrival`, lost: 1, unitCost: l.v.costPrice });
     }
   }
 

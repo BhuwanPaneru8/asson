@@ -43,9 +43,9 @@ Credit notes carry, as the VAT Rules ask: their own number and date, supplier an
 
 ## 3. Numbering, immutability, reprints
 
-- **Gap-free per fiscal year and series.** Fiscal year = Shrawan 1 to the last day of Asar, from the BS date of issue (`fiscalYearOf`). Series = the till's location code (`FLAGSHIP`, `PKR1`), and `WEB` for online orders (`store.invoices.onlineSeries`). Credit notes have their own series (`CN-…`). Numbers come from the `InvoiceSeries` counter, incremented with `UPDATE … RETURNING` **inside the sale's transaction**: the row lock serialises issuers, and if the sale fails its number rolls back with it. Tested with 25 concurrent issuers and a failing one (and the test fails if the counter is replaced by "max + 1").
+- **Gap-free per fiscal year and series.** Fiscal year = Shrawan 1 to the last day of Asar, from the BS date of issue (`fiscalYearOf`). Series = the till's location code (`FLAGSHIP`, `PKR1`), `WEB` for online orders (`store.invoices.onlineSeries`) and `DLR` for wholesale to dealers (`store.invoices.wholesaleSeries`). Credit notes have their own series (`CN-…`). Numbers come from the `InvoiceSeries` counter, incremented with `UPDATE … RETURNING` **inside the sale's transaction**: the row lock serialises issuers, and if the sale fails its number rolls back with it. Tested with 25 concurrent issuers and a failing one (and the test fails if the counter is replaced by "max + 1").
 - **Separate from order numbers.** Orders keep `AS000123`; the invoice shows the order number as a reference.
-- **When.** Till sale: at the sale. Online order: when delivered (courier or COD) or collected at the shop (`transitionOrder → DELIVERED`). Free size-exchange replacements get no invoice (the original covers the goods).
+- **When.** Till sale: at the sale. Online order: when delivered (courier or COD) or collected at the shop (`transitionOrder → DELIVERED`). Wholesale order: when it is sent (`dispatchOrder`), always a full tax invoice with the dealer's PAN and payment method "Credit"; `TaxInvoice.wholesaleId` is set instead of `orderId` (CHECK: exactly one). Free size-exchange replacements get no invoice (the original covers the goods).
 - **Never changed.** Database triggers refuse `UPDATE`/`DELETE` on `TaxInvoice`, `CreditNote` and `InvoicePrint`; CHECK constraints keep `gross − discount = taxable`, `taxable + VAT = total`. Corrections are credit notes.
 - **Returns are credit notes.** A till return (`processReturn`) issues one for the refunded lines; an online order returned whole (`→ RETURNED`) issues one for what till returns haven't already credited (goods less discount and points; the delivery charge isn't refunded). A credit note can never exceed what's left on its invoice (invoice row locked while checking).
 - **Reprints.** The first print is the original; every later print is marked **"Copy of original (n)"** (the procedure's "प्रतिलिपि / Copy of Original" with the print count). Prints go through the Print button only (Ctrl+P prints a note instead), each is a row in `InvoicePrint` and an audit entry (`invoice.print` / `invoice.reprint`). The customer's online A4 page is marked "Customer copy (electronic)" and isn't counted (§6).
@@ -58,7 +58,7 @@ Credit notes carry, as the VAT Rules ask: their own number and date, supplier an
 - **Finance → Tax invoices** (`/admin/finance/invoices`): every invoice and credit note with BS/AD dates, prints and CBMS state.
 - Customer: `/orders/[id]/invoice` (A4, print or save as PDF), linked from the order page once invoiced.
 - **Sales register CSV** (Finance → Accounting export): one row per invoice (number, BS date, buyer PAN, order); returns register: one row per credit note against its invoice. **VAT returns** are computed from these documents and show the number ranges they cover.
-- Timing difference with the P&L: the P&L counts online orders by order date; invoices by delivery date. The export page shows the orders not yet invoiced.
+- The P&L counts a sale on the day it is delivered or collected, the same day its invoice is issued. Orders still on their way are in neither; the export page shows how many.
 
 ## 5. CBMS (Central Billing Monitoring System)
 
@@ -106,6 +106,9 @@ What the procedure asks of the software, and where we stand:
 10. **Customer's electronic copy** (`/orders/[id]/invoice`) is marked "Customer copy (electronic)" and not counted as a print. Is that the right marking, and should we email it (we have no email sender yet; the order page links it)?
 11. **Copies.** The Rules mention an original and copies kept by the seller; paper copies at the till are numbered reprints and everything is stored electronically. Is printing only the customer's original enough?
 12. **Signature** on the 80 mm roll: the format shows "Authorised signature"; the till roll omits it. OK?
+13. **Gift cards.** Selling a gift card is recorded as money we owe (a liability), not as a sale: no tax invoice, no revenue, no VAT. The full tax invoice, with its VAT, is issued when the card is spent, for the whole price of the goods, with "Gift card" as the payment method. Is that right for our cards, or is VAT due when the card is sold? Cards never expire, so an unspent balance stays a liability for good: may old balances ever be written off as income, and after how long? The figures are on Finance → "Gift cards" and in the "Gift card movements" register.
+
+14. **Dealers.** Wholesale invoices have their own series (`DLR`), are dated when the goods leave, and dealer prices include VAT. Is that right, and what do we issue when a dealer returns goods (credit notes for wholesale aren't built yet)?
 
 ## 7. Calendar
 

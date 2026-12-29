@@ -64,13 +64,15 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Commerce | Catalogue, search, cart, checkout | `lib/catalog.ts`, `lib/cart.ts`, `actions/cart.ts`, `actions/checkout.ts`, `app/(shop)` | ✅ |
 | Payments | eSewa, Khalti, COD, reconciliation | `lib/payments/*`, `app/api/payments/*`, `app/api/cron/payments` | 🟡 |
 | Orders and fulfilment | State machine, events, packing slip; waves, scan packing, courier manifests (hand-over ships every parcel in one transaction), failed deliveries and returns to origin, online size exchanges | `lib/orders.ts`, `lib/order-status.ts`, `lib/fulfilment.ts`, `lib/manifests.ts`, `lib/deliveries.ts`, `lib/exchanges.ts`, `actions/admin/orders.ts` | ✅ |
-| Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (no costing yet) |
+| Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (weighted-average cost, see Procurement) |
 | Customers | Accounts, addresses, wishlist, reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
-| POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ core; returns ⬜ |
+| POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
+| Buying plan | Season and category budgets with open-to-buy, over-budget warning on purchase orders, store grades, size curves, first allocation of new products | `lib/open-to-buy.ts`, `lib/allocation.ts` (pure rules in `lib/otb-core.ts`, `lib/allocation-core.ts`), `actions/admin/buying.ts`, `app/admin/buying` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
-| Returns | Store returns and exchanges, store credit | `actions/returns.ts`, `components/pos/return-panel.tsx` | ✅ |
+| Gift cards | Sell, spend, return, void, new code, liability | `lib/gift-cards.ts`, `lib/gift-card-shared.ts`, `actions/gift-cards.ts`, `components/pos/gift-card-panel.tsx`, `/admin/gift-cards`, `/gift-card` | ✅ |
+| Returns and refunds | Store returns and exchanges, store credit; the money sent back for cancelled or returned online orders | `actions/returns.ts`, `components/pos/return-panel.tsx`; `lib/refunds.ts`, `components/admin/order-money.tsx` | ✅ |
 | Shipping | NCM integration | — | ⬜ Phase 6 |
 | Reporting | Dashboard, daily closing | `app/admin/page.tsx` | 🟡 |
 
@@ -168,8 +170,12 @@ erDiagram
 
 | `Variant.costPrice` / `OrderItem.unitCost` | Weighted-average cost (owner-only) and the cost snapshotted on each sale line, so profit never changes retroactively |
 | `Return` / `ReturnItem` | Store return against any delivered order: lines with condition (RESELLABLE restocks, DAMAGED quarantined), refund method, approver, voucher code, idempotency `clientRef` |
+| `Refund` | Money sent back for an online order cancelled after payment or returned whole: amount, method, reference, who recorded and who approved. One per order, append-only (trigger). Until it exists the order stays PAID, shown as "refund due" |
+| `RateLimit` | Counters behind `withinLimit` (sign-in, codes, PINs, orders, coupon guessing): shared by all processes, kept across deploys, keys hashed |
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
+| `GiftCard` / `GiftCardEntry` | A sold gift card (code stored only as a SHA-256 hash plus its last 4 characters, `balance`, status) and its append-only ledger: SOLD, SPENT, RETURNED, VOIDED. Database rules: entries can't be changed or deleted, balance ≥ 0 and always Σ entries (deferred trigger). `Order.giftCardAmount` = what cards pay of an order now, so **what's left to collect is `payable(o)`, never `o.total`**; `Return.giftCardAmount` = the part of a refund put back on a card |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
+| `BuyingSeason` / `BuyingBudget` | A season is a date range (no overlaps: advisory lock and check); one budget per season and category in paisa (BigInt). Committed and received are always computed from purchase orders and receipts, never stored |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
 
 | `Store` / `StoreStock` | Locations (shops with tills, warehouses) and units per location. `Variant.stock` = Σ `StoreStock.quantity`, maintained by trigger `store_stock_sync`; `variant_stock_guard` rejects direct writes; `quantity >= 0` check. All changes go through `lib/stock.ts` (conditional decrement + `InventoryLog` row with `storeId`) |
@@ -183,6 +189,8 @@ erDiagram
 | `StockCount` / `StockCountLine` | Count at one location (whole or one category): COUNTING → SUBMITTED → APPROVED/CANCELLED. Lines hold `counted` and `systemAt` (location stock when counted); approval moves stock by the difference (reason `COUNT`) |
 
 | `SupplierBill` / `SupplierPayment` / `PaymentAllocation` | Accounts payable. Bills (amount incl. VAT, `paid`, OPEN/PAID/VOID) and payments (`unallocated` = supplier credit) joined by allocations; all money moves in `lib/payables.ts` under row locks and conditional updates, with DB CHECKs on the bounds. Voids, never deletes |
+
+| `Dealer` / `DealerPriceList` / `DealerPrice` / `WholesaleOrder` / `WholesaleItem` / `DealerPayment` / `DealerPaymentAllocation` | Wholesale on credit, apart from retail `Order`s. Every change to what a dealer owes takes the dealer's row lock first (`lockDealer`), so concurrent orders can't share the last of a credit limit. Dispatch moves stock (reason `WHOLESALE`), snapshots cost, issues the `DLR` invoice and applies credit in one transaction. `lib/dealers.ts` (accounts, prices, reports), `lib/wholesale.ts` (orders, payments), `lib/dealer-shared.ts` (pure sums) |
 
 **Planned tables:** `Shipment` (NCM).
 
@@ -272,9 +280,12 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 ### 8.2 Auth and authorisation
 
 - Session is a signed JWT in the httpOnly cookie `tl_session` (30 days), containing `{sub, role, v, m?}`; `m: 1` means the sign-in passed two-step verification.
+- **Staff idle limit:** a staff session ends 12 hours after it was last used (`STAFF_IDLE_SECONDS`). `proxy.ts` re-issues the token every 15 minutes of use, keeping the original 30-day expiry. Shoppers keep the plain 30 days.
 - `getCurrentUser()` checks the token against the DB **and** `tokenVersion`. Bumping the version signs the user out everywhere (password change, role change, two-step reset). For staff who use or must use two-step sign-in it also needs `m`, so a session from before it was required stops working on the next click.
 - **Two-step sign-in for staff** (`lib/two-factor.ts`, pure parts in `lib/two-factor-core.ts`): required for MANAGER and ADMIN (`TWO_FACTOR_ROLES` / `twoFactorStep` in `lib/permissions.ts`), and for anyone the owner ticks in Team & access (`User.twoFactorRequired`); optional for others from My account & security (`/admin/me`). After the password (`beginSignIn`, also used by invite links) a 10-minute `tl_2fa` token, signed with a separate key and audience so it can never pass as a session, sends them to `/login/two-factor`: set up an authenticator app (QR code, confirm with a code, 10 backup codes shown once) or type a code. Methods: TOTP (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step, each step accepted once via `totpLastStep`), SMS through the outbox (`LoginCode` purpose `MFA`, only when `codeMode()` isn't `off`), or a backup code (HMAC-SHA256 hash, single use). Secrets are AES-256-GCM encrypted with `TWO_FACTOR_KEY` (fallback: a key derived from `AUTH_SECRET`; each value records its key). "Trust this device for 30 days" sets `tl_trust_<hash of user id>`, a JWT tied to `tokenVersion`. Tries: 8 per network and 20 per person per 15 minutes. Audit actions: `auth.2fa_enabled`, `auth.2fa_disabled`, `auth.2fa_failed`, `auth.2fa_blocked`, `auth.2fa_backup_used`, `auth.2fa_backup_codes`, `team.2fa_reset`, `team.2fa_required`, and `auth.login` says how the second step was passed. Customers never see it.
 - Authorisation is **permission-based**: `lib/permissions.ts` maps CASHIER, STAFF, MANAGER and ADMIN to permissions (`pos.sell`, `orders`, `closing`, `approve.discount`, `catalog.edit`, `delivery`, …). Pages and actions call `requirePermission(p)`; the admin menu filters with `can(role, p)`. Approvers authorise till discounts with a bcrypt-hashed PIN (rate-limited).
+- **Prices are separate from words:** `catalog.price` (owner, buyer) covers prices, new products and sizes, publishing, markdowns and import; `catalog.edit` (also marketing) covers words, photos, tags and the lookbook. Costs need `finance`; opening stock needs `inventory.adjust`.
+- **Content Security Policy** (`next.config.ts`) on every page: scripts, frames and form targets only from us, the ad pixels and the payment and sign-in providers. Inline scripts are still allowed, because Next's own need a per-request nonce, which would stop pages being cached.
 - `proxy.ts` gives a fast redirect for `/account` and `/admin`. **This is not the security boundary.** Every page and server action re-checks with `requireUser`, `requireStaff` or `requireAdmin`.
 - Guest orders are reachable by unguessable cuid. Account orders are visible only to their owner and staff (`lib/order-access.ts`).
 
@@ -285,7 +296,28 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 - Times are stored in UTC and displayed in `Asia/Kathmandu` (dashboard SQL uses the same zone).
 - **Storefront language** (English / नेपाली): `src/lib/i18n` holds typed dictionaries (`en.ts` is the source, `ne.ts` must match it), `getT()` for server components, `useT()` (via `I18nProvider` in the root layout) for client ones, and `rich()` for sentences with links. The choice lives in the `asson_lang` cookie (default: browser's first language, else English). Shopper-facing server actions return English and are wrapped in `localiseResult`, which maps each message onto its dictionary template. Prices stay `Rs.` with 0–9 digits in both languages; admin is English only.
 
-### 8.4 Configuration
+### 8.4 Profit rules
+
+Approved by the owner on 29 Dec 2026. `lib/finance.ts` (company), `lib/shop-pl.ts` (per location, adds up to the company to the paisa), `lib/profit-costs.ts` (costs nobody types) and `lib/vat-basis.ts` (VAT) all follow them; `tests/integration/profit-rules.test.ts` has a case for each.
+
+| Rule | How |
+|---|---|
+| **VAT isn't income** | Sales, discounts, refunds and delivery income lose their VAT from `store.vatRegisteredFrom`; `vatCollected` is a separate line. **While it is `null` (now), VAT stays in and the screens say so.** The sale's own day decides, also for its return. |
+| **Costs without VAT when it can be claimed** | A service bill's VAT is left out once registered and if the supplier has a PAN. Purchase costs are used as typed; the forms say which figure to type. |
+| **A sale counts on the day of delivery or collection** | `Order.soldAt`, set once by the trigger `order_sale_dates`; till sales at once. Undelivered orders are "on the way" (`onTheWay`). |
+| **A return counts on the day it comes in** | `Return.createdAt`, or `Order.returnedAt` (same trigger) for a whole order. Neither can move. |
+| **Part return, then the rest** | The whole return counts what tills hadn't already taken back (`remainderOf`). |
+| **Delivery charge refunded** | Reduces delivery income, on the day of the refund. |
+| **Lost stock is a cost** | `InventoryLog.lost` × `unitCost` (cost that day): count differences, transfer losses, damaged, retired, lost by a courier. Repairs and found units give it back. A unit sold and returned damaged stays in cost of goods instead. Courier claim payments (`ReturnToOrigin.claimReceived`) come off. |
+| **Courier costs** | Return fees (`courierCharge`) and short COD payments, less the part already recorded elsewhere (`CodRemittance.alreadyCounted`). |
+| **Service bills** | `SupplierBill.expenseCategory` + `storeId`: a cost in the month of the bill. Never together with a purchase order (database check). A credit note doesn't reduce it: void the bill and record it again. |
+| **A closed month is frozen** | `closeMonth` saves the whole P&L and shop split; `monthPl` and `shopPl` read it. Months closed before these rules show the saved figures, marked "old rules". A late offline till sale for a closed month counts now. |
+
+Not built yet: **store credit spent online as a payment, not a discount**. It needs the part-payment work done for gift cards on another branch.
+
+Dashboard, KPI pulse, scorecard and network reports count **orders taken** by order date (they show demand as it happens), so they don't add up to the P&L.
+
+### 8.5 Configuration
 
 | Variable | Purpose |
 |---|---|
@@ -299,7 +331,7 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 
 Business settings (free-delivery threshold, express fee, default zone rates, COD limit, return window, brand, `onlinePaymentsLive`) live in `src/lib/config.ts`. Per-district delivery prices live in the `DeliveryRate` table and are edited in the admin.
 
-### 8.5 Testing
+### 8.6 Testing
 
 | Layer | Tool | Scope | Command |
 |---|---|---|---|
@@ -308,11 +340,13 @@ Business settings (free-delivery threshold, express fee, default zone rates, COD
 | End-to-end | Playwright (local Chrome) | Production build on :3100 with a freshly seeded `asson_e2e` database | `npm run test:e2e` |
 | CI | GitHub Actions | typecheck → lint → unit → integration → build → E2E | `.github/workflows/ci.yml` |
 
-### 8.6 Notifications (outbox)
+### 8.7 Notifications (outbox)
 
 Customer SMS rows are written in the same transaction as the order event (`queueOrderNotice`), then `dispatchNotifications()` sends them after the response (`after()`) and from `/api/cron/notifications`. Claims use a conditional update so concurrent dispatchers never double-send. Provider is set by `NOTIFY_SMS_PROVIDER`; in production with none set, messages wait in the queue.
 
-### 8.7 Errors and observability
+**Campaigns** use the same outbox with `bulk = true`: the dispatcher sends those after everything else and only between `store.campaigns.fromHour` and `toHour`. `campaigns.run` works out the audience in one SQL statement under an advisory lock (so two campaigns can't pick the same person), then hands over at most 400 messages at a time; stopping a campaign or withdrawing consent therefore takes effect at once. Always change consent through `setConsent()` (`lib/consent.ts`), which also drops messages still waiting.
+
+### 8.8 Errors and observability
 
 - Server actions return `{ ok, error, fieldErrors }` for expected failures and log unexpected ones with context.
 - Route segments have `error.tsx` and `not-found.tsx`.

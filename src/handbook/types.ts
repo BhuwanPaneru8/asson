@@ -8,7 +8,8 @@ import type { JobKey, Permission } from "@/lib/permissions";
 // **bold**, and [links](/admin/...). No backticks (the bodies are template strings).
 // Raise `version` when a change means people must read the page again (it shows as "changed" on their path).
 
-export type SectionKey = "start" | "system" | "shop" | "procedures" | "roles" | "hiring" | "owner" | "worldclass";
+export type SectionKey = "start" | "system" | "shop" | "procedures" | "roles" | "hiring" | "owner" | "worldclass"
+  | "strategy" | "brand" | "product" | "policies" | "templates";
 
 export type Question = {
   q: string;
