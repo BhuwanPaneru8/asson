@@ -49,7 +49,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
         <div className="flex justify-between"><div><p className="text-[18px] font-semibold">{storeCfg.name} · courier manifest {manifestRef(m.number)}</p><p className="text-[12px]">{m.store.name} · {m.store.address}{m.store.phone ? ` · ${m.store.phone}` : ""}</p></div><div className="text-right text-[12px]"><p className="font-semibold">{m.carrier}</p><p>{formatDateTime(m.handedAt ?? new Date())}</p></div></div>
       </div>
       {!open && m.status === "HANDED_OVER" && (
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden">
+        <div className="mb-4 stat-strip print:hidden">
           {[["Parcels", String(m.parcels)], ["COD to collect", formatPrice(m.codTotal ?? 0)], ["Delivered", `${v.delivered} of ${v.parcels.length}`], ["Paid by the courier", `${v.remitted} of ${v.parcels.filter((p) => p.cod).length}`]].map(([l, x]) => (
             <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[20px] font-semibold tabular-nums">{x}</p></div></Card>
           ))}

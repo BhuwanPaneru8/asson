@@ -24,20 +24,15 @@ export default async function PayrollPage() {
   return (
     <>
       <PageHeader title="Payroll" description="Monthly salaries from each person's pay terms and the timesheet, with SSF (11% / 20% of basic) and income tax from the bands you confirm. Paid payrolls post their cost to Expenses." actions={<BuildPayroll months={[prev, thisMonth]} />} />
-      <div className="mb-4 flex flex-wrap gap-2 text-[13.5px]">
-        <Link href="/admin/payroll/staff" className="rounded-md border border-line bg-white px-3 py-2 hover:border-ink">Pay terms ({onPayroll} of {staff} staff on payroll)</Link>
-        <Link href="/admin/payroll/commissions" className="rounded-md border border-line bg-white px-3 py-2 hover:border-ink">Sales commission</Link>
-        <Link href="/admin/payroll/statutory" className="rounded-md border border-line bg-white px-3 py-2 hover:border-ink">TDS and SSF deposits</Link>
-        <Link href="/admin/payroll/tax" className="rounded-md border border-line bg-white px-3 py-2 hover:border-ink">Tax bands · FY {fiscalYearOf(thisMonth)} {fy?.confirmedAt ? "✓" : <span className="text-warn">needs confirming</span>}</Link>
-      </div>
-      <Card title="Payrolls">
+      {!fy?.confirmedAt && <p className="mb-4 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn">The tax bands for FY {fiscalYearOf(thisMonth)} need confirming before payroll can run. <Link href="/admin/payroll/tax" className="underline underline-offset-4">Check the tax bands</Link></p>}
+      <Card title="Payrolls" action={<span className="text-[13px] text-muted">{onPayroll} of {staff} staff on payroll</span>}>
         {!runs.length ? <p className="p-8 text-center text-[14px] text-muted">None yet. Set pay terms, confirm this year&apos;s tax bands, then build the month.</p> : (
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Month</th><th className={th}>Status</th><th className={`${th} text-right`}>People</th><th className={`${th} text-right`}>Net pay</th><th className={`${th} text-right`}>TDS</th><th className={`${th} text-right`}>SSF</th><th className={`${th} text-right`}>Cost</th></tr></thead>
             <tbody className="divide-y divide-line">{runs.map((r) => { const t = runTotals(r.slips); return (
               <tr key={r.id} className="hover:bg-cloud/40"><td className="px-4 py-2.5"><Link href={`/admin/payroll/${r.month}`} className="font-medium underline-offset-4 hover:underline">{r.month}</Link></td><td className="px-4 py-2.5"><Pill tone={r.status === "PAID" ? "success" : r.status === "APPROVED" ? "warn" : "neutral"}>{r.status.toLowerCase()}</Pill></td><td className="px-4 py-2.5 text-right tabular-nums">{t.people}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatPrice(t.net)}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatPrice(t.tds)}</td><td className="px-4 py-2.5 text-right tabular-nums">{formatPrice(t.ssfEmployee + t.ssfEmployer)}</td><td className="px-4 py-2.5 text-right font-medium tabular-nums">{formatPrice(t.cost)}</td></tr>
             ); })}</tbody>
-          </table>
+          </table></div>
         )}
       </Card>
     </>

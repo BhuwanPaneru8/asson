@@ -4,14 +4,13 @@ import { can } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { prdNo } from "@/lib/production";
 import { cn, formatDate, formatPrice, now } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, headerLink } from "@/components/admin/ui";
 
 export const metadata = { title: "Production" };
 
 const TONE = { DRAFT: "neutral", ISSUED: "warn", PARTIAL: "warn", COMPLETED: "success", CANCELLED: "neutral" } as const;
 const LABEL = { DRAFT: "Draft", ISSUED: "At the workshop", PARTIAL: "Part delivered", COMPLETED: "Complete", CANCELLED: "Cancelled" } as const;
 const th = "px-4 py-2.5 text-left text-[11.5px] font-medium uppercase tracking-wider text-muted";
-const navClass = "rounded-md border border-line bg-white px-3 py-2 text-[13.5px] hover:border-ink";
 
 export default async function ProductionPage() {
   const me = await requirePermission("production");
@@ -28,8 +27,7 @@ export default async function ProductionPage() {
   return (
     <>
       <PageHeader title="Production" description="Our own making: fabric and trims in, finished pieces out. Issue materials to a workshop, count what comes back, and every piece enters stock at its real cost."
-        actions={<Link href="/admin/production/new" className="rounded-md bg-ink px-4 py-2 text-[14px] font-medium text-white">New production order</Link>} />
-      <div className="mb-4 flex flex-wrap gap-2"><Link href="/admin/production/materials" className={navClass}>Fabric &amp; trims</Link><Link href="/admin/production/products" className={navClass}>Products &amp; bills of materials</Link><Link href="/admin/payables" className={navClass}>Workshop bills</Link></div>
+        actions={<><Link href="/admin/payables" className={headerLink()}>Workshop bills</Link><Link href="/admin/production/new" className={headerLink(true)}>New production order</Link></>} />
       {low.length > 0 && (
         <Card title={`Running low (${low.length})`} className="mb-4">
           <ul className="divide-y divide-line">{low.map((m) => <li key={m.code} className="flex justify-between px-5 py-2 text-[13.5px]"><span>{m.name} <span className="text-muted">({m.code})</span></span><span className="tabular-nums text-warn">{(Number(m.have) / 1000).toLocaleString("en-IN")} {m.unit} left · reorder at {(m.min / 1000).toLocaleString("en-IN")}</span></li>)}</ul>

@@ -143,7 +143,7 @@ If a page doesn't match what you see on screen, or something you do every day is
 Staff sign in at **/admin/login** (asson.bhuwanpaneru.com/admin/login, or just open /admin), never on the shop's sign-in. The shop's sign-in is for customers only: if you type a staff email there, it sends you to the staff page. Customers can't sign in on the staff page. Forgot your password? Ask the owner for a new sign-in link from Team & access.
 
 - Your **level** (Cashier, Fulfilment staff, Manager or Owner) sets your approval limits and which procedures you must sign.
-- Your **job** decides which parts of the system you see. The menu on the left only shows what your job needs.
+- Your **job** decides which parts of the system you see. The menu only shows what your job needs: on the left on a computer, behind **Menu** at the bottom on a phone. To jump to any page, press **Ctrl K** (⌘K on a Mac) or tap the search icon and type what you want, such as "salary" or an order number.
 - Your **locations** (Works at) decide which shops or warehouses you can act at: their tills, stock, closing and team.
 
 ## The nine jobs

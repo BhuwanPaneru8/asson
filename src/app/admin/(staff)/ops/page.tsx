@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ktmDate } from "@/lib/pos";
 import { compliance, readStats } from "@/lib/ops";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { cn, formatDateTime } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, Step } from "@/components/admin/ui";
 import { AnnouncementForm, ChecklistEditor } from "@/components/admin/ops-forms";
 
 export const metadata = { title: "Shop operations" };
@@ -29,7 +28,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader title="Shop operations" description="Tell every shop what matters and see that they've read it; set the daily checklists and see, shop by shop, what's been done." />
-      <Card title={`Checklists · ${date}${lateCount ? ` · ${lateCount} late` : ""}`} className="mb-4" action={<span className="flex gap-3 text-[13px]"><Link href={`/admin/ops?date=${prev}`} className="underline">← {prev}</Link>{date < today && <Link href="/admin/ops" className="underline">today →</Link>}</span>}>
+      <Card title={`Checklists · ${date}${lateCount ? ` · ${lateCount} late` : ""}`} className="mb-4" action={<span className="flex gap-2"><Step to="prev" href={`/admin/ops?date=${prev}`}>{prev}</Step>{date < today && <Step to="next" href="/admin/ops">today</Step>}</span>}>
         {!grid.templates.length ? <p className="p-6 text-[14px] text-muted">No checklists yet: add one below.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-[13.5px]">

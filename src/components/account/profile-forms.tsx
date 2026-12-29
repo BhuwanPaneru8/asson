@@ -49,7 +49,7 @@ export function ProfileForms({ user }: { user: { name: string; email: string; ph
       </form>
       <form action={pwAction} className="space-y-4">
         <h2 className="text-[18px] font-semibold">{t("prof.changePw")}</h2>
-        {pw?.error && <p role="alert" className="bg-[#fbe9e7] p-3 text-[14px] text-danger">{pw.error}</p>}
+        {pw?.error && <p role="alert" className="bg-danger-soft p-3 text-[14px] text-danger">{pw.error}</p>}
         <Field label={t("prof.current")}><Input name="current" type="password" autoComplete="current-password" required /></Field>
         <Field label={t("prof.newPw")} hint={t("prof.newPwHint")}><Input name="next" type="password" autoComplete="new-password" required /></Field>
         <Button type="submit" variant="secondary" loading={pwPending}>{t("prof.updatePw")}</Button>

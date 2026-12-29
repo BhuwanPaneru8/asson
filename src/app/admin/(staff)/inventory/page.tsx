@@ -53,17 +53,17 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Inventory" description={`${(units._sum.quantity ?? 0).toLocaleString("en-IN" /* lakh grouping, as used in Nepal */)} units on hand ${here ? `at ${here.name}` : "across all locations"}. Every adjustment is logged against a location.`} />
       {locations.length > 1 && (
-        <nav className="mb-3 flex flex-wrap gap-2" aria-label="Location">
+        <nav className="mb-3 choice-row" aria-label="Location">
           <Link href={qs({ at: undefined, page: undefined })} className={cn("rounded-md px-3 py-1.5 text-[13.5px]", !here ? "bg-ink text-white" : "border border-line bg-white hover:border-ink")}>All locations</Link>
           {locations.map((l) => <Link key={l.id} href={qs({ at: l.id, page: undefined })} className={cn("rounded-md px-3 py-1.5 text-[13.5px]", here?.id === l.id ? "bg-ink text-white" : "border border-line bg-white hover:border-ink")}>{l.name}</Link>)}
         </nav>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tab(undefined, "All SKUs")}{tab("low", "Low stock", low)}{tab("out", "Out of stock", out)}
-        <form className="ml-auto flex gap-2">
+        <form className="flex w-full gap-2 md:ml-auto md:w-auto">
           {here && <input type="hidden" name="at" value={here.id} />}
           {sp.filter && <input type="hidden" name="filter" value={sp.filter} />}
-          <input name="q" defaultValue={sp.q} placeholder="SKU or product name" aria-label="Search SKU or product" className="h-9 w-56 rounded-md border border-line bg-white px-3 text-[13.5px] outline-none focus:border-ink" />
+          <input name="q" defaultValue={sp.q} placeholder="SKU or product name" aria-label="Search SKU or product" className="h-9 min-w-0 flex-1 rounded-md md:w-56 md:flex-none border border-line bg-white px-3 text-[13.5px] outline-none focus:border-ink" />
           <button className="h-9 rounded-md bg-ink px-3 text-[13.5px] text-white">Search</button>
         </form>
       </div>

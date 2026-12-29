@@ -34,7 +34,7 @@ export default async function CodPage() {
         ))}
         {!pending.length && <Card><p className="p-8 text-center text-muted">Nothing outstanding — every delivered COD order has been remitted.</p></Card>}
         <Card title="Remittance history">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-5 py-2">Date</th><th>Courier</th><th>Reference</th><th className="text-right">Orders</th><th className="text-right">Expected</th><th className="px-5 text-right">Received</th></tr></thead>
             <tbody className="divide-y divide-line">
               {history.map((h) => (
@@ -42,7 +42,7 @@ export default async function CodPage() {
                   <td className="px-5 text-right tabular-nums">{formatPrice(h.received)} {h.received !== h.expected && <Pill tone="danger">{h.received < h.expected ? "short " : "over "}{formatPrice(Math.abs(h.received - h.expected))}</Pill>}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {!history.length && <p className="px-5 pb-5 text-muted">No remittances recorded yet.</p>}
         </Card>
       </div>

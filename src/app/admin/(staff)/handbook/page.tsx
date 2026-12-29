@@ -53,7 +53,7 @@ export default async function HandbookHome({ searchParams }: { searchParams: Pro
               : <>Read these in order. Pages with questions count once you score 80% or more.{next && <> Next up: <Link href={`/admin/handbook/${next.slug}`} className="font-medium text-accent underline underline-offset-2">{next.title}</Link>.</>}</>}
             {" "}Procedures to sign in <Link href="/admin/training" className="font-medium text-accent underline underline-offset-2">Training</Link>: {sopsSigned} of {sopsDue.length}.
           </p>
-          <ol className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          <ol className="grid *:min-w-0 gap-x-6 gap-y-1 sm:grid-cols-2">
             {path.items.map((i, n) => (
               <li key={i.slug}><Link href={`/admin/handbook/${i.slug}`} className="flex items-center gap-2.5 rounded px-1 py-1 text-[14px] hover:bg-cloud/50">
                 <StateMark state={i.state} /><span className="tabular-nums text-muted">{n + 1}.</span><span className="min-w-0 flex-1 truncate">{i.title}</span><span className="text-[12px] text-muted">{i.minutes} min</span>

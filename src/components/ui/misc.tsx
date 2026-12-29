@@ -1,8 +1,9 @@
 import { Star } from "lucide-react";
 import { cn, discountPercent, formatPrice } from "@/lib/utils";
 
-/** offWord: the translated word after the discount percentage ("off" / "छुट"). */
-export function Price({ price, compareAt, className, size = "md", offWord = "off" }: { price: number; compareAt?: number | null; className?: string; size?: "sm" | "md" | "lg"; offWord?: string }) {
+/** showOff={false}: leave out "24% off" where a badge on the photo already says it.
+ *  offWord: the translated word after the discount percentage ("off" / "छुट"). */
+export function Price({ price, compareAt, className, size = "md", offWord = "off", showOff = true }: { price: number; compareAt?: number | null; className?: string; size?: "sm" | "md" | "lg"; offWord?: string; showOff?: boolean }) {
   const off = discountPercent(price, compareAt);
   return (
     <div className={cn("flex flex-wrap items-baseline gap-x-2", className)}>
@@ -10,7 +11,7 @@ export function Price({ price, compareAt, className, size = "md", offWord = "off
       {off > 0 && (
         <>
           <span className={cn("text-muted line-through", size === "lg" ? "text-base" : "text-[13px]")}>{formatPrice(compareAt!)}</span>
-          <span className={cn("font-medium text-accent", size === "lg" ? "text-base" : "text-[13px]")}>{off}% {offWord}</span>
+          {showOff && <span className={cn("font-medium text-accent", size === "lg" ? "text-base" : "text-[13px]")}>{off}% {offWord}</span>}
         </>
       )}
     </div>
@@ -39,9 +40,9 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
   const tones = {
     neutral: "bg-cloud text-ink-soft",
     accent: "bg-accent-soft text-accent",
-    success: "bg-[#e6f1ea] text-success",
-    warn: "bg-[#fbf1df] text-warn",
-    danger: "bg-[#fbe9e7] text-danger",
+    success: "bg-success-soft text-success",
+    warn: "bg-warn-soft text-warn",
+    danger: "bg-danger-soft text-danger",
     dark: "bg-ink text-white",
   };
   return <span className={cn("inline-flex items-center px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider", tones[tone], className)}>{children}</span>;

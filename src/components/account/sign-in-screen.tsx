@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Heart, Package, Sparkles } from "lucide-react";
+import { Heart, Package, Award } from "lucide-react";
 import { store, whatsappUrl } from "@/lib/config";
 import { googleEnabled } from "@/lib/google";
 import { getT } from "@/lib/i18n/server";
@@ -22,7 +22,7 @@ export async function SignInScreen({ next, title }: { next?: string; title: "sig
         <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-accent">{store.name}</p>
         <p className="mt-3 font-display text-3xl leading-tight">{store.tagline}</p>
         <ul className="mt-8 space-y-5 text-[15px]">
-          {([[Package, "auth.why1"], [Heart, "auth.why2"], [Sparkles, "auth.why3"]] as const).map(([Icon, k]) => (
+          {([[Package, "auth.why1"], [Heart, "auth.why2"], [Award, "auth.why3"]] as const).map(([Icon, k]) => (
             <li key={k} className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center bg-white"><Icon className="h-5 w-5" strokeWidth={1.6} /></span>{t(k)}</li>
           ))}
         </ul>

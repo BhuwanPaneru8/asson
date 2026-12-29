@@ -365,7 +365,7 @@ function Terminal({ cashier, shift, session, till }: { cashier: Cashier; shift: 
           <p className="text-[13px] uppercase tracking-wider text-warn">Saved on this device · pending sync</p>
           <p className="mt-1 text-[26px] font-semibold">{receipt.number}</p>
           <p className="mt-1 text-[13px] text-muted">It goes to the server by itself when the internet is back.</p>
-          {receipt.change > 0 && <p className="mt-3 rounded-md bg-[#fbf1df] p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(receipt.change)}</p>}
+          {receipt.change > 0 && <p className="mt-3 rounded-md bg-warn-soft p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(receipt.change)}</p>}
           <div className="mt-6 flex gap-2">
             <button onClick={printOfflineReceipt} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-md border border-line hover:border-ink"><Printer className="h-4 w-4" /> Print receipt</button>
             <button autoFocus onClick={() => setReceipt(null)} className="h-11 flex-1 rounded-md bg-ink font-medium text-white">New sale</button>
@@ -377,7 +377,7 @@ function Terminal({ cashier, shift, session, till }: { cashier: Cashier; shift: 
         <Modal onClose={() => setReceipt(null)}>
           <p className="text-[13px] uppercase tracking-wider text-success">Sale complete</p>
           <p className="mt-1 text-[26px] font-semibold">{receipt.number}</p>
-          {receipt.change > 0 && <p className="mt-3 rounded-md bg-[#fbf1df] p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(receipt.change)}</p>}
+          {receipt.change > 0 && <p className="mt-3 rounded-md bg-warn-soft p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(receipt.change)}</p>}
           <div className="mt-6 flex gap-2">
             <a href={`/admin/pos/receipt/${receipt.orderId}`} target="_blank" rel="noreferrer" className="flex h-11 flex-1 items-center justify-center gap-2 rounded-md border border-line hover:border-ink"><Printer className="h-4 w-4" /> Print receipt</a>
             <button autoFocus onClick={() => setReceipt(null)} className="h-11 flex-1 rounded-md bg-ink font-medium text-white">New sale</button>

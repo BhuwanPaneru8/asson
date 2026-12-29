@@ -15,7 +15,6 @@ export default async function LookbookPage() {
   return (
     <div className="container-page pb-16 pt-10 md:pt-16">
       <header className="mx-auto mb-10 max-w-2xl text-center md:mb-14">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-accent">{t("home.styledBy")}</p>
         <h1 className="mt-3 font-display text-5xl md:text-6xl">{t("home.lookbook")}</h1>
         <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">{t("look.intro")}</p>
       </header>

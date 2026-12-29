@@ -57,7 +57,7 @@ export default async function CartPage() {
             <div className="mt-4 flex justify-between gap-4 border-t border-line pt-4 text-[16px] font-semibold"><span>{totalLabel}</span><span className="whitespace-nowrap tabular-nums">{formatPrice(cart.subtotal)}</span></div>
             <p className="mt-1 text-[12.5px] text-muted">{localise(locale, store.vatLabel)}. {t("bag.feeNote")}</p>
             <DeliveryEstimator rates={rates} subtotal={cart.subtotal} className="mt-4" compact />
-            {blocked && <p className="mt-4 bg-[#fbe9e7] p-3 text-[13px] text-danger">{t("bag.blocked")}</p>}
+            {blocked && <p className="mt-4 bg-danger-soft p-3 text-[13px] text-danger">{t("bag.blocked")}</p>}
             <Link href="/checkout" aria-disabled={blocked} className={buttonClass("primary", "lg", `mt-5 w-full ${blocked ? "pointer-events-none opacity-40" : ""}`)}>{t("bag.checkoutSecure")}</Link>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px] text-muted"><ShieldCheck className="h-3.5 w-3.5" /> {t("bag.secureCod")}</p>
           </div>

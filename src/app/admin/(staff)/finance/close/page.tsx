@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { closeChecklist, closeOverview } from "@/lib/month-close";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice } from "@/components/admin/ui";
 import { CloseMonthButton, ReopenMonth } from "@/components/admin/close-forms";
 
 export const metadata = { title: "Month-end close" };
@@ -17,8 +17,8 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Month-end close" description="Close each finished month once its books are complete. A closed month is locked: no expense, supplier bill or payment dated in it can be added, changed or voided until it's reopened (with a reason)." actions={<Link href={`/admin/finance?month=${pick.month}`} className="text-[13.5px] underline underline-offset-4">P&L for {pick.month}</Link>} />
-      <div className="mb-4 flex flex-wrap gap-1.5">{months.map((m) => (
-        <Link key={m.month} href={`/admin/finance/close?month=${m.month}`} className={cn("rounded-full border px-3 py-1 text-[13px]", m.month === pick.month ? "border-ink bg-ink text-white" : "border-line bg-white")}>{m.month}{m.closed ? " ✓" : m.current ? " (now)" : ""}</Link>
+      <div className="mb-4 choice-row">{months.map((m) => (
+        <Link key={m.month} href={`/admin/finance/close?month=${m.month}`} className={choice(m.month === pick.month)}>{m.month}{m.closed ? " ✓" : m.current ? " (now)" : ""}</Link>
       ))}</div>
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <Card title={`${pick.month} checklist`}>

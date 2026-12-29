@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { store } from "@/lib/config";
@@ -7,7 +6,7 @@ import { leaveNo, leaveType, managesPerson, minutesOf, timesheet } from "@/lib/p
 import { scopeFor } from "@/lib/scope";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { cn, formatDateTime, now } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, Step } from "@/components/admin/ui";
 import { DecideButtons, FixEntryForm } from "@/components/admin/people-forms";
 
 export const metadata = { title: "People" };
@@ -37,8 +36,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const t = now();
   return (
     <>
-      <PageHeader title="People" description="Who's working now, leave waiting for you, entries to fix, and each person's month: the record payroll is built on." actions={<Link href="/admin/people/absences" className="text-[13.5px] underline underline-offset-4">Missed shifts{missed ? ` (${missed} to decide)` : ""}</Link>} />
-      {missed > 0 && <Link href="/admin/people/absences" className="mb-4 block rounded-lg border border-danger/30 bg-danger/5 px-5 py-3 text-[13.5px]"><span className="font-medium">{missed} missed shift{missed === 1 ? "" : "s"} to decide:</span> unpaid, leave or worked. Payroll waits for these. →</Link>}
+      <PageHeader title="People" description="Who's working now, leave waiting for you, entries to fix, and each person's month: the record payroll is built on." />
+      {missed > 0 && <Step to="next" href="/admin/people/absences"><span className="font-medium">{missed} missed shift{missed === 1 ? "" : "s"} to decide:</span> unpaid, leave or worked. Payroll waits for these.</Step>}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title={`Working now (${inNow.length})`}>
           {!inNow.length ? <p className="p-5 text-[13.5px] text-muted">Nobody is clocked in at your locations.</p> : (
@@ -60,7 +59,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           ))}</ul>
         </Card>
       )}
-      <Card title={`Month · ${month}`} className="mt-4" action={<span className="flex gap-3 text-[13px]"><Link href={`/admin/people?month=${prev}`} className="underline">← {prev}</Link>{month < thisMonth && <Link href={`/admin/people?month=${next}`} className="underline">{next} →</Link>}</span>}>
+      <Card title={`Month · ${month}`} className="mt-4" action={<span className="flex gap-2"><Step to="prev" href={`/admin/people?month=${prev}`}>{prev}</Step>{month < thisMonth && <Step to="next" href={`/admin/people?month=${next}`}>{next}</Step>}</span>}>
         {!sheet.length ? <p className="p-8 text-center text-[14px] text-muted">No attendance at your locations this month.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[13.5px]">

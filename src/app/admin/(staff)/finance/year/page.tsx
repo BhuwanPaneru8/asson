@@ -5,7 +5,7 @@ import { ktmDate } from "@/lib/pos";
 import { REGISTERS } from "@/lib/accounting";
 import { yearChecklist, yearPack } from "@/lib/fiscal-year";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice } from "@/components/admin/ui";
 import { CloseYear, ReopenYear, StartYear } from "@/components/admin/year-forms";
 
 export const metadata = { title: "Fiscal year" };
@@ -25,7 +25,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const closed = !!y?.closedAt && (!y.reopenedAt || y.reopenedAt < y.closedAt);
   return (
     <>
-      <PageHeader title={y ? `Fiscal year ${y.label}` : "Fiscal year"} description="Sign off a year (Shrawan–Ashadh) once every month in it is closed, its VAT is filed for every day, payroll TDS/SSF is deposited and the bank is explained. The pack below is what the auditor needs." actions={<span className="flex flex-wrap gap-1.5">{years.map((x) => <Link key={x.id} href={`/admin/finance/year?fy=${encodeURIComponent(x.label)}`} className={cn("rounded-full border px-3 py-1 text-[13px]", x.label === y?.label ? "border-ink bg-ink text-white" : "border-line bg-white")}>{x.label}</Link>)}</span>} />
+      <PageHeader title={y ? `Fiscal year ${y.label}` : "Fiscal year"} description="Sign off a year (Shrawan–Ashadh) once every month in it is closed, its VAT is filed for every day, payroll TDS/SSF is deposited and the bank is explained. The pack below is what the auditor needs." actions={<span className="choice-row">{years.map((x) => <Link key={x.id} href={`/admin/finance/year?fy=${encodeURIComponent(x.label)}`} className={choice(x.label === y?.label)}>{x.label}</Link>)}</span>} />
       <Card title="Set up a year" className="mb-4"><StartYear guess={guess} /></Card>
       {y && c && pack && (
         <>
@@ -46,7 +46,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               </div>
             </Card>
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mb-4 stat-strip">
             {[["Net sales", money(pack.total.netSales)], ["Net profit", money(pack.total.netProfit)], ["VAT paid", money(pack.vat.paid)], ["Salary TDS", money(pack.tds.tds)]].map(([l, v]) => (
               <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[18px] font-semibold tabular-nums sm:text-[22px]">{v}</p></div></Card>
             ))}

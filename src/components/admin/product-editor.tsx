@@ -86,7 +86,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
           {initial && f.status === "ACTIVE" && <Link href={`/p/${f.slug}`} target="_blank" className="inline-flex items-center gap-1.5 text-[13.5px] underline">View in store <ExternalLink className="h-3.5 w-3.5" /></Link>}
         </div>
       </div>
-      {readOnly && <p className="mb-4 rounded-md bg-[#fbf1df] px-4 py-3 text-[13.5px] text-warn">You have view-only access. Ask an admin to edit products; stock can be adjusted from Inventory.</p>}
+      {readOnly && <p className="mb-4 rounded-md bg-warn-soft px-4 py-3 text-[13.5px] text-warn">You have view-only access. Ask an admin to edit products; stock can be adjusted from Inventory.</p>}
 
       <fieldset disabled={readOnly || pending} className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -112,7 +112,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
 
           <Card title={`Images (${images.length})`}>
             <div className="p-5">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="stat-strip">
                 {images.map((im, i) => (
                   <div key={im.url + i} className="rounded-md border border-line p-2">
                     <div className="relative aspect-[3/4] overflow-hidden rounded bg-cloud"><Image src={im.url} alt="" fill sizes="160px" className="object-cover" />{i === 0 && <span className="absolute left-1 top-1 rounded bg-ink px-1.5 text-[10.5px] text-white">Main</span>}</div>
@@ -211,7 +211,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
       </fieldset>
 
       {!readOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur lg:left-60">
+        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 backdrop-blur lg:bottom-0 lg:left-60">
           <div className="flex items-center justify-end gap-3 px-4 py-3 md:px-8">
             {Object.keys(errors).length > 0 && <p className="mr-auto text-[13px] text-danger">Some fields need attention.</p>}
             <Link href="/admin/products" className="rounded-md px-4 py-2 text-[14px] hover:bg-cloud">Discard</Link>

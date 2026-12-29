@@ -34,13 +34,13 @@ export default async function ShopPlPage({ searchParams }: { searchParams: Promi
   const losing = r.rows.filter((x) => x.afterHq < 0).length;
   return (
     <>
-      <PageHeader title={`Profit by shop · ${label}`} description="Same rules as the Finance P&L (sales incl. VAT after discounts and returns, cost of goods as sold), split by the location the goods came from. Costs are the expenses recorded against each location; salaries follow each person's location." actions={<form className="flex flex-wrap gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Go</button><Link href={`/admin/finance?month=${month}`} className="flex h-10 items-center text-[13.5px] underline underline-offset-4">Company P&L</Link></form>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <PageHeader title={`Profit by shop · ${label}`} description="Same rules as the Finance P&L (sales incl. VAT after discounts and returns, cost of goods as sold), split by the location the goods came from. Costs are the expenses recorded against each location; salaries follow each person's location." actions={<form className="flex gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Show</button></form>} />
+      <div className="mb-4 stat-strip">
         {[["Company net profit", money(r.total.profit)], ["Shops and warehouses", String(r.rows.length)], ["Losing money after HQ costs", String(losing)], ["Central (HQ) net cost", r.hq ? money(-r.hq.profit) : "—"]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[22px] font-semibold tabular-nums", l.startsWith("Losing") && losing > 0 && "text-danger")}>{v}</p></div></Card>
         ))}
       </div>
-      {r.unitsWithoutCost > 0 && <p className="mb-4 rounded-md bg-[#fbf1df] px-4 py-3 text-[14px] text-warn">{r.unitsWithoutCost} units sold this month had no purchase cost, so profit is overstated.</p>}
+      {r.unitsWithoutCost > 0 && <p className="mb-4 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn">{r.unitsWithoutCost} units sold this month had no purchase cost, so profit is overstated.</p>}
       <Card>
         <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
           <thead className="border-b border-line bg-cloud/40"><tr><th className={cn(th, "text-left")}>Location</th><th className={th}>Net sales</th><th className={th}>Gross profit</th><th className={th}>Staff</th><th className={th}>Rent</th><th className={th}>Other costs</th><th className={th}>Shop profit</th><th className={th}>After HQ share</th></tr></thead>

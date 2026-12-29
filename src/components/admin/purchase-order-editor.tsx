@@ -65,7 +65,7 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
         <div className="flex gap-2">
           {anyReceived && <Link href={`/admin/labels?po=${po.id}`} className="flex h-10 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13.5px] hover:border-ink"><Tag className="h-4 w-4" /> Labels for received</Link>}
           {po.status === "DRAFT" && <button onClick={() => status("ORDERED")} disabled={pending} className="h-10 rounded-md bg-ink px-4 text-[13.5px] font-medium text-white">Place order</button>}
-          {editable && !anyReceived && <button onClick={() => status("CANCELLED")} disabled={pending} className="h-10 rounded-md px-3 text-[13.5px] text-danger hover:bg-[#fbe9e7]">Cancel PO</button>}
+          {editable && !anyReceived && <button onClick={() => status("CANCELLED")} disabled={pending} className="h-10 rounded-md px-3 text-[13.5px] text-danger hover:bg-danger-soft">Cancel PO</button>}
         </div>
       </div>
 

@@ -24,7 +24,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Customer notifications" description="Every SMS sent to customers about their orders — written first, then delivered by the SMS gateway, with automatic retries." actions={<NotificationActions />} />
-      {!provider && <p className="mb-4 rounded-md bg-[#fbf1df] px-4 py-3 text-[14px] text-warn">No SMS gateway is connected yet, so messages are queued and will send automatically once one is set up (Sparrow SMS or Aakash SMS account + API key).</p>}
+      {!provider && <p className="mb-4 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn">No SMS gateway is connected yet, so messages are queued and will send automatically once one is set up (Sparrow SMS or Aakash SMS account + API key).</p>}
       <div className="mb-4 flex flex-wrap gap-2">
         {[["", "All"], ["QUEUED", `Queued (${count("QUEUED")})`], ["SENT", `Sent (${count("SENT")})`], ["FAILED", `Failed (${count("FAILED")})`], ["SKIPPED", `Skipped (${count("SKIPPED")})`]].map(([v, l]) => (
           <Link key={v} href={v ? `?status=${v}` : "?"} className={`rounded-md px-3 py-1.5 text-[13.5px] ${(status ?? "") === v ? "bg-ink text-white" : "border border-line bg-white"}`}>{l}</Link>

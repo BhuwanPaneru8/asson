@@ -17,7 +17,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
   const me = await getCurrentUser();
   if (me && isStaffRole(me.role)) redirect(dest);
   return (
-    <main id="main" className="flex min-h-screen items-center justify-center bg-[#f6f5f2] px-4 py-12">
+    <main id="main" className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Logo />

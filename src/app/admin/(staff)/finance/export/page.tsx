@@ -38,7 +38,7 @@ export default async function AccountingExportPage({ searchParams }: { searchPar
             {line(`Input VAT on supplier bills (${s.purchases.count})`, -s.vat.input)}
             {line(s.vat.payable >= 0 ? "VAT payable" : "VAT to carry forward", Math.abs(s.vat.payable), true)}
           </dl>
-          {s.purchases.missingPan > 0 && <p className="mx-5 mb-4 flex items-start gap-2 rounded-md bg-[#fbf1df] px-3 py-2 text-[13px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{s.purchases.missingPan} VAT bill{s.purchases.missingPan > 1 ? "s are" : " is"} from suppliers without a PAN. Add it under <Link href="/admin/suppliers" className="underline">Suppliers</Link> so the input VAT can be claimed.</span></p>}
+          {s.purchases.missingPan > 0 && <p className="mx-5 mb-4 flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{s.purchases.missingPan} VAT bill{s.purchases.missingPan > 1 ? "s are" : " is"} from suppliers without a PAN. Add it under <Link href="/admin/suppliers" className="underline">Suppliers</Link> so the input VAT can be claimed.</span></p>}
           <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Input VAT on expenses isn&apos;t tracked; add expense VAT bills as supplier bills if you want to claim it. Check the figures with your accountant before filing.</p>
         </Card>
         <Card title="Totals">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Phone, Mail, MapPin } from "lucide-react";
+import { MessageCircle, Phone, Mail, MapPin, Plus } from "lucide-react";
 import { store, whatsappUrl } from "@/lib/config";
 import { getProductRail } from "@/lib/catalog";
 import { Logo } from "./logo";
@@ -39,7 +39,7 @@ export async function Footer() {
             <details className="group border-b border-line md:hidden">
               <summary className={`flex cursor-pointer list-none items-center justify-between py-3.5 ${heading} [&::-webkit-details-marker]:hidden`}>
                 {t(c.title)}
-                <span className="text-[20px] font-normal leading-none text-muted transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
+                <Plus className="h-[18px] w-[18px] transition-transform duration-200 group-open:rotate-45" strokeWidth={1.6} aria-hidden />
               </summary>
               <ul className="space-y-0.5 pb-4 text-[14.5px]">
                 {c.links.map(([label, href]) => <li key={href}><Link href={href} className={link}>{t(label)}</Link></li>)}

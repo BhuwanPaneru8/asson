@@ -43,7 +43,7 @@ export function OrderControls({ orderId, status, next: allowed, paymentPending, 
           <button key={s} disabled={pending} onClick={() => go(s)} className={`h-10 w-full rounded-md text-[14px] font-medium disabled:opacity-50 ${i === 0 ? "bg-ink text-white hover:bg-ink-soft" : "border border-line bg-white hover:border-ink"}`}>{pickupAt && s === "PACKED" ? `Ready for pickup at ${pickupAt} (texts customer)` : LABEL[s] ?? s}</button>
         ))}
         {pickupAt && status === "PACKED" && <p className="text-[13.5px] text-muted">Waiting at {pickupAt}. Hand it over at that shop&apos;s till: Point of sale → Pickups.</p>}
-        {next.includes("CANCELLED") && <button disabled={pending} onClick={() => go("CANCELLED")} className="h-10 w-full rounded-md text-[14px] text-danger hover:bg-[#fbe9e7] disabled:opacity-50">Cancel order</button>}
+        {next.includes("CANCELLED") && <button disabled={pending} onClick={() => go("CANCELLED")} className="h-10 w-full rounded-md text-[14px] text-danger hover:bg-danger-soft disabled:opacity-50">Cancel order</button>}
         {next.length === 0 && !(pickupAt && status === "PACKED") && <p className="text-[13.5px] text-muted">This order is {status.toLowerCase().replace(/_/g, " ")}. No further steps.</p>}
         {paymentPending && <button disabled={pending} onClick={() => start(async () => { const r = await markPaid(orderId); if (r.ok) toast.success("Marked paid"); else toast.error(r.error); })} className="h-10 w-full rounded-md border border-line bg-white text-[14px] hover:border-ink">Mark payment received</button>}
       </div>

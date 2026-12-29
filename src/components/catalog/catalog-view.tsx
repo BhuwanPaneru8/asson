@@ -60,9 +60,9 @@ export async function CatalogView({
       )}
 
       <div className="sticky top-[var(--header-offset)] motion-safe:transition-[top] motion-safe:duration-300 z-20 -mx-4 mb-6 flex items-center justify-between gap-3 border-y border-line bg-paper/95 px-4 py-3 backdrop-blur md:mx-0 md:px-0 lg:static lg:border-x-0 lg:bg-transparent">
-        <p className="text-[14px] text-muted">{t(result.total === 1 ? "cat.count1" : "cat.countN", { n: result.total.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */) })}{filters.q && <> {t("cat.for", { q: filters.q })}</>}</p>
+        <p className={cn("text-[14px] text-muted", !filters.q && "whitespace-nowrap")}>{t(result.total === 1 ? "cat.count1" : "cat.countN", { n: result.total.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */) })}{filters.q && <> {t("cat.for", { q: filters.q })}</>}</p>
         {/* a search that found nothing has nothing to filter or sort: the empty state below suggests what to try */}
-        <div className={cn("flex items-center gap-2", bareMiss && "hidden")}>
+        <div className={cn("flex min-w-0 items-center gap-2", bareMiss && "hidden")}>
           <MobileFilterButton facets={facets} filters={filters} total={result.total} />
           <SortSelect sorts={sorts} value={filters.sort ?? "featured"} />
         </div>

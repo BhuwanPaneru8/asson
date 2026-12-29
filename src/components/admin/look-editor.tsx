@@ -105,7 +105,7 @@ export function LookEditor({ look: initial }: { look: Look }) {
           <p className="mt-2 text-[12px] text-muted">Use your own photos (or ones you have the rights to). Portrait works best.</p>
         </section>
         <section className="space-y-2 rounded-lg border border-line bg-white p-4">
-          <p className="text-[13.5px]">{look.published ? <span className="text-success">● Published</span> : <span className="text-muted">○ Draft: only staff can see it here</span>}</p>
+          <p className="text-[13.5px]">{look.published ? <span className="text-success">Published</span> : <span className="text-muted">Draft: only staff can see it here</span>}</p>
           <button type="button" disabled={pending} onClick={() => save(true)} className="h-10 w-full rounded-md bg-ink text-[14px] font-medium text-white disabled:opacity-40">{look.published ? "Save changes" : "Publish"}</button>
           <button type="button" disabled={pending} onClick={() => save(false)} className="h-10 w-full rounded-md border border-line bg-white text-[14px] hover:border-ink disabled:opacity-40">{look.published ? "Unpublish" : "Save draft"}</button>
           {look.published && look.slug && <Link href={`/lookbook/${look.slug}`} target="_blank" className="flex h-10 items-center justify-center gap-1.5 text-[13.5px] underline">View on the shop <ExternalLink className="h-3.5 w-3.5" /></Link>}

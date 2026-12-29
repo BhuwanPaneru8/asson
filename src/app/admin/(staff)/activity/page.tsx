@@ -39,7 +39,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       />
 
       {alerts > 0 && sp.group !== "security" && (
-        <Link href={`/admin/activity?group=security&from=${weekAgo.toISOString().slice(0, 10)}`} className="mb-4 flex items-center gap-2 rounded-md border border-danger/30 bg-[#fbe9e7] px-4 py-3 text-[14px] text-danger">
+        <Link href={`/admin/activity?group=security&from=${weekAgo.toISOString().slice(0, 10)}`} className="mb-4 flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-[14px] text-danger">
           <ShieldAlert className="h-4 w-4 shrink-0" /> {alerts} failed sign-in or PIN attempt{alerts > 1 ? "s" : ""} in the last 7 days — review
         </Link>
       )}

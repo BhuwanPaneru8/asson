@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 test("the owner's dashboard leads with what needs attention, each item linking to where it's dealt with", async ({ page }) => {
   await signIn(page, "owner", "/admin");
   await expect(page.getByRole("heading", { name: /^Needs attention/ })).toBeVisible();
-  const items = page.locator("ul li a").filter({ has: page.locator("span[aria-hidden]") });
+  const items = page.getByRole("list", { name: "Needs attention" }).getByRole("link");
   if (await items.count()) {
     const href = await items.first().getAttribute("href");
     await items.first().click();

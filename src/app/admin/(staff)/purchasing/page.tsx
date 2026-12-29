@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { getReorderSuggestions } from "@/actions/admin/purchasing";
 import { formatDate, formatPrice } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, headerLink } from "@/components/admin/ui";
 import { NewPurchaseOrder } from "@/components/admin/new-purchase-order";
 
 export const metadata = { title: "Purchasing" };
@@ -25,7 +25,7 @@ export default async function PurchasingPage() {
   const showCost = can(me, "finance");
   return (
     <>
-      <PageHeader title="Purchasing" description="Order from suppliers, count what arrives, and keep costs accurate." actions={<Link href="/admin/suppliers" className="flex h-10 items-center rounded-md border border-line bg-white px-4 text-[14px] hover:border-ink">Suppliers</Link>} />
+      <PageHeader title="Purchasing" description="Order from suppliers, count what arrives, and keep costs accurate." actions={<Link href="/admin/suppliers" className={headerLink()}>Suppliers</Link>} />
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
         <Card title="Purchase orders">
           <div className="overflow-x-auto">

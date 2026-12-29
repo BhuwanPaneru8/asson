@@ -37,17 +37,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Finance"
         description={`Profit & loss for ${label} — revenue by order date, cost of goods at the cost recorded when each item was sold.`}
-        actions={<form className="flex flex-wrap gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Go</button><Link href={`/admin/finance/shops?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Profit by shop</Link><Link href={`/admin/finance/budgets?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Budgets</Link><Link href="/admin/finance/bank" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Bank statements</Link><Link href={`/admin/finance/close?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Month-end close</Link><Link href="/admin/finance/invoices" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Tax invoices</Link><Link href="/admin/finance/vat" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">VAT</Link><Link href="/admin/finance/year" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Fiscal year</Link><Link href="/admin/finance/export" className="flex h-10 items-center rounded-md bg-ink px-3 text-[14px] text-white">Accounting export</Link></form>}
+        actions={<form className="flex gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Show</button></form>}
       />
       {closed && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[14px]">{month} is closed: its expenses, bills and payments are locked. <Link href={`/admin/finance/close?month=${month}`} className="underline">Month-end close</Link></p>}
       {(pl.unitsWithoutCost > 0 || stock.skusWithoutCost > 0) && (
-        <p className="mb-4 flex gap-2 rounded-md bg-[#fbf1df] px-4 py-3 text-[14px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <p className="mb-4 flex gap-2 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           {pl.unitsWithoutCost > 0 && `${pl.unitsWithoutCost} units sold this month had no purchase cost, so profit is overstated. `}
           {stock.skusWithoutCost > 0 && `${stock.skusWithoutCost} SKUs in stock have no cost — set it in the product editor or receive them through a purchase order.`}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-strip">
         {[
           ["Net sales", formatPrice(pl.netSales), `${pl.orders} orders`],
           ["Gross profit", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin`],
@@ -64,7 +64,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {row("Returns & refunds", pl.refunds, { neg: true, muted: true })}
             {row("Net sales", pl.netSales, { bold: true })}
             {row("Cost of goods sold", pl.cogs, { neg: true, muted: true })}
-            {pl.supplierCredits > 0 && <p className="-mt-1 pb-1 pl-1 text-[12px] text-muted">after {formatPrice(pl.supplierCredits)} of supplier credits for damaged goods sent back</p>}
+            {pl.supplierCredits > 0 && <p className="-mt-1 px-5 pb-1 text-[12px] text-muted">after {formatPrice(pl.supplierCredits)} of supplier credits for damaged goods sent back</p>}
             {row("Gross profit", pl.grossProfit, { bold: true })}
             {row("Delivery charged to customers", pl.deliveryIncome, { muted: true })}
             {pl.expenses.map((e) => <div key={e.category}>{row(e.label, e.amount, { neg: true, muted: true })}</div>)}
@@ -72,27 +72,27 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </div>
         </Card>
         <Card title="Most profitable products">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-5 py-2">Product</th><th className="text-right">Units</th><th className="text-right">Revenue</th><th className="text-right">Profit</th><th className="px-5 text-right">Margin</th></tr></thead>
             <tbody className="divide-y divide-line">
               {pl.products.slice(0, 12).map((p) => (
                 <tr key={p.id}><td className="px-5 py-2"><Link href={`/admin/products/${p.id}`} className="hover:underline">{p.name}</Link></td><td className="text-right tabular-nums">{p.units}</td><td className="text-right tabular-nums">{formatPrice(p.revenue)}</td><td className="text-right font-medium tabular-nums">{formatPrice(p.profit)}</td><td className={`px-5 text-right tabular-nums ${p.margin < 30 ? "text-warn" : ""}`}>{p.margin}%</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {!pl.products.length && <p className="p-5 text-muted">No sales this month.</p>}
         </Card>
       </div>
 
       <Card title="Expenses" className="mt-4">
         <ExpenseForm defaultDate={month === thisMonth ? ktmDate() : `${month}-01`} locations={locations} />
-        <table className="w-full text-[13.5px]">
+        <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
           <tbody className="divide-y divide-line">
             {expenses.map((e) => (
               <tr key={e.id}><td className="px-5 py-2 text-muted">{formatDate(`${e.date}T12:00:00+05:45`)}</td><td>{EXPENSE_LABEL[e.category]}</td><td>{e.description}{e.paidVia ? <span className="text-muted"> · {e.paidVia}</span> : null}</td><td className="text-[12.5px] text-muted">{e.store?.name ?? "HQ"}</td><td className={`px-5 text-right tabular-nums ${e.amount < 0 ? "text-success" : ""}`}>{formatPrice(e.amount)}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {!expenses.length && <p className="px-5 pb-5 text-muted">No expenses recorded for this month.</p>}
       </Card>
 

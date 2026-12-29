@@ -5,7 +5,7 @@ import { can, type Role } from "@/lib/permissions";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { fulfilmentOverview, waveRef } from "@/lib/fulfilment";
 import { cn, formatDateTime } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice, headerLink } from "@/components/admin/ui";
 import { CreateWave, PackingStation } from "@/components/admin/fulfilment-forms";
 import { OpenManifest } from "@/components/admin/manifest-forms";
 import { manifestOverview, manifestRef } from "@/lib/manifests";
@@ -22,9 +22,9 @@ export default async function FulfilmentPage({ searchParams }: { searchParams: P
   const [o, mf] = await Promise.all([fulfilmentOverview(here.id), manifestOverview(here.id)]);
   return (
     <>
-      <PageHeader title={`Fulfilment · ${here.name}`} description="Pick orders in waves (one walk, a slot per order), pack each one by scanning its items, then hand the parcels to couriers on a signed manifest." actions={<span className="flex gap-4"><Link href="/admin/fulfilment/deliveries" className="text-[13.5px] underline underline-offset-4">Deliveries</Link><Link href="/admin/fulfilment/exchanges" className="text-[13.5px] underline underline-offset-4">Exchanges</Link><Link href={`/admin/picking?store=${here.id}`} className="text-[13.5px] underline underline-offset-4">Single pick list</Link></span>} />
-      {locations.length > 1 && <div className="mb-4 flex flex-wrap gap-1.5">{locations.map((l) => <Link key={l.id} href={`/admin/fulfilment?store=${l.id}`} className={cn("rounded-full border px-3 py-1 text-[13px]", l.id === here.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l.name}</Link>)}</div>}
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <PageHeader title={`Fulfilment · ${here.name}`} description="Pick orders in waves (one walk, a slot per order), pack each one by scanning its items, then hand the parcels to couriers on a signed manifest." actions={<Link href={`/admin/picking?store=${here.id}`} className={headerLink()}>Single pick list</Link>} />
+      {locations.length > 1 && <div className="mb-4 choice-row">{locations.map((l) => <Link key={l.id} href={`/admin/fulfilment?store=${l.id}`} className={choice(l.id === here.id)}>{l.name}</Link>)}</div>}
+      <div className="mb-4 stat-strip">
         {[["Orders waiting for a wave", String(o.waiting)], ["Open waves", String(o.waves.filter((w) => w.status === "OPEN").length)], ["Packed today", String(o.packedToday)], ["Packed with an override", String(o.overrides)]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[20px] font-semibold tabular-nums", l.startsWith("Packed with") && o.overrides > 0 && "text-warn")}>{v}</p></div></Card>
         ))}

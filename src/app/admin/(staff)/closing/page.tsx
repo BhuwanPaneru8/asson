@@ -45,20 +45,20 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
               </select>
             )}
             <input type="date" name="date" defaultValue={date} max={today} aria-label="Date" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" />
-            <button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Go</button>
+            <button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Show</button>
           </form>
         }
       />
 
       {locked ? (
-        <p className="mb-4 flex items-center gap-2 rounded-md bg-[#e6f1ea] px-4 py-3 text-[14px] text-success"><Lock className="h-4 w-4" /> Locked by {lockedBy?.name} on {formatDateTime(locked.lockedAt)}{locked.note ? ` — “${locked.note}”` : ""}</p>
+        <p className="mb-4 flex items-center gap-2 rounded-md bg-success-soft px-4 py-3 text-[14px] text-success"><Lock className="h-4 w-4" /> Locked by {lockedBy?.name} on {formatDateTime(locked.lockedAt)}{locked.note ? ` — “${locked.note}”` : ""}</p>
       ) : s.alerts.length ? (
-        <ul className="mb-4 space-y-1.5 rounded-md bg-[#fbf1df] px-4 py-3 text-[14px] text-warn">{s.alerts.map((a) => <li key={a} className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{a}</li>)}</ul>
+        <ul className="mb-4 space-y-1.5 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn">{s.alerts.map((a) => <li key={a} className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{a}</li>)}</ul>
       ) : (
-        <p className="mb-4 flex items-center gap-2 rounded-md bg-[#e6f1ea] px-4 py-3 text-[14px] text-success"><CheckCircle2 className="h-4 w-4" /> No exceptions so far today.</p>
+        <p className="mb-4 flex items-center gap-2 rounded-md bg-success-soft px-4 py-3 text-[14px] text-success"><CheckCircle2 className="h-4 w-4" /> No exceptions so far today.</p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="stat-strip stat-strip-5">
         {[
           ["Store sales", formatPrice(s.store.net), `${s.store.transactions} transactions · ${s.store.units} units`],
           ["Discounts", formatPrice(s.store.discounts), `${s.discounts.length} discounted sales`],
@@ -72,14 +72,14 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <Card title="Payments received in store">
-          <table className="w-full text-[14px]"><tbody className="divide-y divide-line">
+          <div className="overflow-x-auto"><table className="w-full text-[14px]"><tbody className="divide-y divide-line">
             {s.tenders.length === 0 && <tr><td className="px-5 py-4 text-muted">No store sales.</td></tr>}
             {s.tenders.map((t) => <tr key={t.method}><td className="px-5 py-2.5">{t.label}</td><td className="px-5 text-muted">{t.count} payments</td><td className="px-5 text-right font-medium tabular-nums">{formatPrice(t.amount)}</td></tr>)}
-          </tbody></table>
+          </tbody></table></div>
           <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Check QR, card and bank totals against the eSewa / Khalti / Fonepay merchant apps and bank statement before locking.</p>
         </Card>
         <Card title="Shifts">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-5 py-2">Cashier</th><th>Open</th><th className="text-right">Expected</th><th className="text-right">Counted</th><th className="px-5 text-right">Diff</th></tr></thead>
             <tbody className="divide-y divide-line">
               {s.shifts.length === 0 && <tr><td colSpan={5} className="px-5 py-4 text-muted">No shifts.</td></tr>}
@@ -93,7 +93,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
         <Card title="Discounts given">
           <ul className="divide-y divide-line text-[13.5px]">
