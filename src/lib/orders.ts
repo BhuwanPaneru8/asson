@@ -9,6 +9,7 @@ import { audit } from "./audit";
 import { reverseReferral, rewardReferrer } from "./referrals";
 import { formatOrderNumber, formatPrice } from "./utils";
 import { cancelExchangeFor } from "./exchanges";
+import { returnToGiftCards } from "./gift-cards";
 import { creditRemainder, issueInvoice } from "./invoices";
 
 export { STATUS_LABEL, TRANSITIONS, CUSTOMER_CANCELLABLE } from "./order-status";
@@ -94,6 +95,14 @@ export async function transitionOrder(opts: {
       await reverseReferral(tx, orderId);
       const alreadyRefunded = await tx.returnItem.aggregate({ where: { orderItem: { orderId } }, _sum: { amount: true } });
       await reverseForReturn(tx, orderId, Math.max(0, order.total - order.shippingFee - (alreadyRefunded._sum.amount ?? 0)));
+    }
+    // what gift cards paid goes back on them: all of it for an order that never reached the customer, otherwise
+    // up to the value of the goods coming back (delivery isn't refunded)
+    if (order.giftCardAmount && (to === "CANCELLED" || to === "RETURNED")) {
+      const refunded = await tx.returnItem.aggregate({ where: { orderItem: { orderId } }, _sum: { amount: true } });
+      const amount = to === "CANCELLED" || order.status === "RETURNING" ? order.giftCardAmount : Math.max(0, order.total - order.shippingFee - (refunded._sum.amount ?? 0));
+      const back = await returnToGiftCards(tx, { orderId, amount, actorId, note: label(to) });
+      if (back) await tx.orderEvent.create({ data: { orderId, actor, message: `${formatPrice(back)} returned to the gift card` } });
     }
     const notice = pickup ? PICKUP_NOTICE_FOR_STATUS[to] ?? NOTICE_FOR_STATUS[to] : NOTICE_FOR_STATUS[to];
     if (notice) await queueOrderNotice(tx, orderId, notice);

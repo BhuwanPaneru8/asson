@@ -16,6 +16,8 @@ export default async function ReturnSlip({ params }: { params: Promise<{ id: str
   if (!ret) notFound();
   const people = await db.user.findMany({ where: { id: { in: [ret.processedById, ret.approvedById ?? ""] } }, select: { id: true, name: true } });
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? "—";
+  const rest = `${REFUND_LABEL[ret.refundMethod]}${ret.reference ? ` (${ret.reference})` : ""}`;
+  const via = ret.giftCardAmount && ret.giftCardAmount < ret.refundAmount ? `Gift card ${formatPrice(ret.giftCardAmount)} + ${rest} ${formatPrice(ret.refundAmount - ret.giftCardAmount)}` : rest;
   // a return against an invoiced sale is a credit note (older sales: the return slip below)
   const note = await creditNoteView({ returnId: ret.id });
   if (note) return (
@@ -24,7 +26,7 @@ export default async function ReturnSlip({ params }: { params: Promise<{ id: str
         <div className="mt-2 border-t border-dashed border-black pt-2 font-mono text-[12px]">
           <p>Return R{String(ret.number).padStart(5, "0")} · approved by {nameOf(ret.approvedById)}</p>
           <p className="flex justify-between font-bold"><span>REFUND</span><span>{formatPrice(ret.refundAmount)}</span></p>
-          <p>Via: {REFUND_LABEL[ret.refundMethod]}{ret.reference ? ` (${ret.reference})` : ""}</p>
+          <p>Via: {via}</p>
           {ret.voucherCode && <p className="mt-2 border border-black p-2 text-center text-[14px] font-bold">CREDIT CODE<br />{ret.voucherCode}<br /><span className="text-[11px] font-normal">Valid 1 year · in store & online</span></p>}
         </div>
       } />
@@ -46,7 +48,7 @@ export default async function ReturnSlip({ params }: { params: Promise<{ id: str
       ))}
       <div className="my-2 border-t border-dashed border-black" />
       <p className="flex justify-between text-[14px] font-bold"><span>REFUND</span><span>{formatPrice(ret.refundAmount)}</span></p>
-      <p>Via: {REFUND_LABEL[ret.refundMethod]}{ret.reference ? ` (${ret.reference})` : ""}</p>
+      <p>Via: {via}</p>
       {ret.voucherCode && <p className="mt-2 border border-black p-2 text-center text-[14px] font-bold">CREDIT CODE<br />{ret.voucherCode}<br /><span className="text-[11px] font-normal">Valid 1 year · in store & online</span></p>}
       <div className="mt-3 text-center"><PrintButton /></div>
     </div>

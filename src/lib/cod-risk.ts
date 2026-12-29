@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { store as storeCfg } from "./config";
 import { formatPrice } from "./utils";
+import { payable } from "./gift-card-shared";
 
 // Risk of a cash-on-delivery order coming back, shown on the confirmation-call queue so the riskiest are called
 // first and asked the right questions. Explainable, not a model: the customer's own record with us (by phone:
@@ -10,7 +11,7 @@ import { formatPrice } from "./utils";
 
 export type RiskLevel = "high" | "medium" | "low";
 export type CodRisk = { level: RiskLevel; reasons: string[] };
-type In = { id: string; phone: string; total: number; shippingAddress: unknown };
+type In = { id: string; phone: string; total: number; giftCardAmount: number; shippingAddress: unknown };
 
 export function scoreRisk(h: { delivered: number; returned: number; refused: number; fake: number }, district: { name: string; shipped: number; returned: number } | null, total: number): CodRisk {
   const reasons: string[] = [];
@@ -59,6 +60,6 @@ export async function codRiskFor(orders: In[], now = new Date()): Promise<Map<st
   return new Map(orders.map((o) => {
     const name = districtOf(o);
     const dd = d.get(name);
-    return [o.id, scoreRisk(h.get(o.phone) ?? none, dd ? { name, ...dd } : null, o.total)];
+    return [o.id, scoreRisk(h.get(o.phone) ?? none, dd ? { name, ...dd } : null, payable(o))];
   }));
 }

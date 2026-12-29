@@ -63,7 +63,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
           ["Store sales", formatPrice(s.store.net), `${s.store.transactions} transactions · ${s.store.units} units`],
           ["Discounts", formatPrice(s.store.discounts), `${s.discounts.length} discounted sales`],
           ["Online orders", formatPrice(s.online.total), `${s.online.orders} orders placed`],
-          ["Cash expected", formatPrice(s.cash.expected), `float ${formatPrice(s.cash.floats)} + sales ${formatPrice(s.cash.sales)}${s.cash.pickups ? ` + pickups ${formatPrice(s.cash.pickups)}` : ""} − refunds ${formatPrice(s.cash.refunds ?? 0)}`],
+          ["Cash expected", formatPrice(s.cash.expected), `float ${formatPrice(s.cash.floats)} + sales ${formatPrice(s.cash.sales)}${s.cash.pickups ? ` + pickups ${formatPrice(s.cash.pickups)}` : ""}${s.cash.giftCards ? ` + gift cards ${formatPrice(s.cash.giftCards)}` : ""} − refunds ${formatPrice(s.cash.refunds ?? 0)}`],
           ["Cash difference", s.cash.counted == null ? "—" : formatPrice(s.cash.difference), s.cash.counted == null ? "count pending" : s.cash.difference === 0 ? "Balanced" : s.cash.difference > 0 ? "Over" : "Short"],
         ].map(([l, v, sub]) => (
           <Card key={l} className="p-4"><p className="text-[13px] text-muted">{l}</p><p className="mt-1 whitespace-nowrap text-[20px] font-semibold tabular-nums">{v}</p><p className="text-[12.5px] text-muted">{sub}</p></Card>
@@ -78,6 +78,15 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
           </tbody></table>
           <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Check QR, card and bank totals against the eSewa / Khalti / Fonepay merchant apps and bank statement before locking.</p>
         </Card>
+        {/* (days locked before gift cards existed don't have this) */}
+        {!!s.giftCards?.count && (
+          <Card title="Gift cards sold">
+            <table className="w-full text-[14px]"><tbody className="divide-y divide-line">
+              {s.giftCards.byMethod.map((g) => <tr key={g.method}><td className="px-5 py-2.5">{g.label}</td><td className="px-5 text-muted">{g.count} card{g.count === 1 ? "" : "s"}</td><td className="px-5 text-right font-medium tabular-nums">{formatPrice(g.amount)}</td></tr>)}
+            </tbody></table>
+            <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Money taken, but not in store sales: it becomes a sale when the card is spent. Add these to the payments above when you check the QR and card totals.</p>
+          </Card>
+        )}
         <Card title="Shifts">
           <table className="w-full text-[13.5px]">
             <thead><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-5 py-2">Cashier</th><th>Open</th><th className="text-right">Expected</th><th className="text-right">Counted</th><th className="px-5 text-right">Diff</th></tr></thead>
@@ -110,7 +119,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
           <ul className="divide-y divide-line text-[13.5px]">
             {!(s.returns?.length) && <li className="px-5 py-4 text-muted">None.</li>}
             {s.returns?.map((r) => (
-              <li key={r.id} className="flex justify-between gap-3 px-5 py-2.5"><span><Link href={`/admin/pos/return/${r.id}`} className="font-medium hover:underline">R{String(r.number).padStart(5, "0")}</Link> <span className="text-muted">· {r.units} item(s) · {r.reason} · {r.by} · approved by {r.approver}{r.voucher ? ` · ${r.voucher}` : ""}</span></span><span className="tabular-nums">{formatPrice(r.amount)} {REFUND_LABEL[r.method]}</span></li>
+              <li key={r.id} className="flex justify-between gap-3 px-5 py-2.5"><span><Link href={`/admin/pos/return/${r.id}`} className="font-medium hover:underline">R{String(r.number).padStart(5, "0")}</Link> <span className="text-muted">· {r.units} item(s) · {r.reason} · {r.by} · approved by {r.approver}{r.voucher ? ` · ${r.voucher}` : ""}</span></span><span className="tabular-nums">{formatPrice(r.amount)} {r.onGiftCard && r.method !== "GIFT_CARD" ? `Gift card ${formatPrice(r.onGiftCard)} + ` : ""}{REFUND_LABEL[r.method]}</span></li>
             ))}
           </ul>
         </Card>

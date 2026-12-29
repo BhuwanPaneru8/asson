@@ -11,7 +11,7 @@ export const WORLDCLASS: HandbookPage[] = [
     summary: "Each part of the business compared with what the best retailers run, with strengths and gaps.",
     audience: ["owner"],
     minutes: 12,
-    version: 3,
+    version: 4,
     restricted: "system",
     related: ["worldclass-roadmap", "owner-launch"],
     body: `## How we compared
@@ -28,7 +28,7 @@ export const WORLDCLASS: HandbookPage[] = [
 | Area | Rating | What's strong | What's missing |
 |---|---|---|---|
 | Storefront and discovery | Strong | Fast pages (tested at national scale), typo-tolerant search incl. Nepali, live stock, delivery estimate per district, recommendations, lookbook, Nepali language, installable app | Product videos; live chat |
-| Checkout and payments | Partial | Guest checkout, COD with limits and risk rating, coupons, points, click-and-collect | **Online payments switched off** (built, on hold); gift cards |
+| Checkout and payments | Partial | Guest checkout, COD with limits and risk rating, coupons, points, click-and-collect, gift cards sold in shops and spent anywhere | **Online payments switched off** (built, on hold); selling gift cards online (waits for online payments) |
 | Omnichannel order management | World-class | One inventory; routing by district/province; click-and-collect; order-for-customer from any location; order changes before packing; self-service exchanges; buy again | Ship-from-store to the customer's door from the till (partly via routing) |
 | Store operations and POS | Strong | Shifts, scan-to-sell, split payments, PIN approvals, returns with condition, pickups, daily close and lock, cash books, checklists, VM, visits, scorecard | ✅ Till sells offline (done 15 Nov 2026); hardware integration (cash drawer, printers) is basic |
 | Inventory and warehouse | Strong | One ledger with reasons, transfers counted in, replenishment and rebalancing, bins, waves with slots, scan-verified packing, manifests, RTO, blind counts, damaged register, nightly audit | Carton and shelf-life features aren't needed; RFID later |
@@ -61,7 +61,7 @@ The next page turns these into an ordered roadmap.`,
     summary: "The prioritised list of improvements, why each matters, who does what, and its size.",
     audience: ["owner"],
     minutes: 8,
-    version: 3,
+    version: 4,
     restricted: "system",
     related: ["worldclass-review", "owner-launch", "owner-switch-on"],
     body: `Ordered by risk to daily operations first, then growth. Size: **S** days, **M** 1–2 weeks, **L** several weeks.
@@ -82,7 +82,7 @@ The next page turns these into an ordered roadmap.`,
 | 7 | **Recruitment and reviews**: vacancies, candidates, interview scorecards, offers; probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
 | 8 | **Open-to-buy and allocation**: buying budgets by season and category; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
 | 9 | **Online payments** (eSewa, Khalti, Fonepay) | Prepaid orders cut refusals and cash handling | Owner decision, developer | M (mostly built) |
-| 10 | **Gift cards** (physical and digital, usable in shops and online) | Festival gifting | Developer | M |
+| 10 | ✅ **Gift cards** (built Dec 2026): sold at the till, spent in part or full in shops and online, balance check, refunds back to the card, what we owe shown in Finance. Left: the accountant confirms the treatment; selling them online waits for online payments (9) | Festival gifting | Developer + accountant | M |
 | 11 | **Customer data rights**: download or delete my data on request | Privacy law and trust | Developer | S |
 
 ## Tier 3: national dominance (new channels and depth)

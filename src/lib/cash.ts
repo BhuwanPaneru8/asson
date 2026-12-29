@@ -151,7 +151,8 @@ export async function cashPosition(scope: Scope, now = new Date()): Promise<Cash
       (SELECT COUNT(*) FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'DISPUTED')::int AS "disputed",
       (SELECT SUM(sh."openingFloat"
           + COALESCE((SELECT SUM(t."amount") FROM "Tender" t JOIN "Order" o ON o."id" = t."orderId" WHERE o."shiftId" = sh."id" AND t."method" = 'CASH'), 0)
-          - COALESCE((SELECT SUM(r."refundAmount") FROM "Return" r WHERE r."shiftId" = sh."id" AND r."refundMethod" = 'CASH'), 0))
+          + COALESCE((SELECT SUM(g."initialValue") FROM "GiftCard" g WHERE g."shiftId" = sh."id" AND g."paidBy" = 'CASH' AND g."voidedAt" IS NULL), 0)
+          - COALESCE((SELECT SUM(r."refundAmount" - r."giftCardAmount") FROM "Return" r WHERE r."shiftId" = sh."id" AND r."refundMethod" = 'CASH'), 0))
         FROM "Shift" sh WHERE sh."storeId" = s."id" AND sh."status" = 'OPEN')::int AS "inTills"
     FROM "Store" s
     LEFT JOIN LATERAL (SELECT e."createdAt", CASE WHEN e."kind" = 'OPENING' THEN 0 ELSE e."amount" END AS "amount" FROM "CashEntry" e WHERE e."storeId" = s."id" AND e."kind" IN ('COUNT', 'OPENING') ORDER BY e."createdAt" DESC LIMIT 1) c ON TRUE
@@ -189,12 +190,14 @@ export const depositsToCheck = (take = 100) => db.bankDeposit.findMany({ where: 
 /** Cash collected by couriers on delivery: still owed to us, and remitted but not yet seen on a bank statement. */
 export async function codPosition() {
   const [owed, unseen] = await Promise.all([
-    db.order.groupBy({ by: ["carrier"], where: { channel: "ONLINE", paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, _sum: { total: true }, _count: { _all: true }, _min: { updatedAt: true } }),
+    db.order.groupBy({ by: ["carrier"], where: { channel: "ONLINE", paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, _sum: { total: true, giftCardAmount: true }, _count: { _all: true }, _min: { updatedAt: true } }),
     db.codRemittance.aggregate({ where: { statementLine: null }, _sum: { received: true }, _count: { _all: true } }),
   ]);
+  // the courier collects what gift cards didn't cover
+  const due = (o: (typeof owed)[number]) => (o._sum.total ?? 0) - (o._sum.giftCardAmount ?? 0);
   return {
-    owed: owed.map((o) => ({ carrier: o.carrier ?? "Unassigned", amount: o._sum.total ?? 0, orders: o._count._all, oldest: o._min.updatedAt })).sort((a, b) => b.amount - a.amount),
-    owedTotal: owed.reduce((a, o) => a + (o._sum.total ?? 0), 0),
+    owed: owed.map((o) => ({ carrier: o.carrier ?? "Unassigned", amount: due(o), orders: o._count._all, oldest: o._min.updatedAt })).sort((a, b) => b.amount - a.amount),
+    owedTotal: owed.reduce((a, o) => a + due(o), 0),
     unseen: { amount: unseen._sum.received ?? 0, count: unseen._count._all },
   };
 }

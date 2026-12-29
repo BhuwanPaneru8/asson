@@ -107,6 +107,8 @@ What the procedure asks of the software, and where we stand:
 11. **Copies.** The Rules mention an original and copies kept by the seller; paper copies at the till are numbered reprints and everything is stored electronically. Is printing only the customer's original enough?
 12. **Signature** on the 80 mm roll: the format shows "Authorised signature"; the till roll omits it. OK?
 
+13. **Gift cards.** Selling a gift card is recorded as money we owe (a liability), not as a sale: no tax invoice, no revenue, no VAT. The full tax invoice, with its VAT, is issued when the card is spent, for the whole price of the goods, with "Gift card" as the payment method. Is that right for our cards, or is VAT due when the card is sold? Cards never expire, so an unspent balance stays a liability for good: may old balances ever be written off as income, and after how long? The figures are on Finance → "Gift cards" and in the "Gift card movements" register.
+
 ## 7. Calendar
 
 BS dates come from a month-length table in `lib/nepali-calendar.ts` (2080–2088 BS), checked against known dates (1 Shrawan 2081 = 16 Jul 2024; 1 Baisakh 2083 = 14 Apr 2026; 1 Shrawan 2083 = 17 Jul 2026). **Years from 2084 on are the commonly published projection: check them against the official calendar (Nepal Panchanga Nirnayak Samiti) when it is published, and extend the table each year.** A unit test fails when the table covers less than a year ahead, and issuing an invoice fails loudly (the sale doesn't go through) outside the table rather than printing a wrong date.

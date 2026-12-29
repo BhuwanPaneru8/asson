@@ -7,6 +7,7 @@ import { ktmDate } from "@/lib/pos";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/admin/ui";
 import { ExpenseForm, RecurringForm } from "@/components/admin/expense-form";
+import { giftCardPosition } from "@/lib/gift-cards";
 import { isMonthClosed } from "@/lib/month-close";
 
 export const metadata = { title: "Finance" };
@@ -17,12 +18,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const month = sp.month && /^\d{4}-\d{2}$/.test(sp.month) && sp.month <= thisMonth ? sp.month : thisMonth;
   const { start, end, next } = monthBounds(month);
-  const [pl, stock, expenses, locations, recurring] = await Promise.all([
+  const [pl, stock, expenses, locations, recurring, gift] = await Promise.all([
     profitAndLoss(start, end, `${month}-01`, `${next}-01`),
     stockValuation(),
     db.expense.findMany({ where: { date: { gte: `${month}-01`, lt: `${next}-01` } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { store: { select: { name: true } } } }),
     db.store.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.recurringCost.findMany({ orderBy: [{ active: "desc" }, { createdAt: "asc" }], include: { store: { select: { name: true } } } }),
+    giftCardPosition(start, end),
   ]);
   const closed = await isMonthClosed(month);
   const label = new Date(`${month}-15T12:00:00+05:45`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -83,6 +85,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           {!pl.products.length && <p className="p-5 text-muted">No sales this month.</p>}
         </Card>
       </div>
+
+      {(gift.opening > 0 || gift.sold > 0 || gift.outstandingNow > 0) && (
+        <Card title={`Gift cards · ${label}`} className="mt-4">
+          <div className="py-2 text-[14px]">
+            {row("Owed at the start of the month", gift.opening, { muted: true })}
+            {row("Sold", gift.sold, { muted: true })}
+            {gift.voided > 0 && row("Sales undone", gift.voided, { neg: true, muted: true })}
+            {row("Spent (now in sales)", gift.spent, { neg: true, muted: true })}
+            {gift.returned > 0 && row("Put back by returns and cancellations", gift.returned, { muted: true })}
+            {row(month === thisMonth ? "Owed to customers now (liability)" : "Owed at the end of the month (liability)", gift.closing, { bold: true })}
+          </div>
+          <p className="border-t border-line px-5 py-3 text-[12.5px] text-warn">Your accountant should confirm this treatment: a sold card is counted as money we owe, not as a sale. Sales and VAT are recorded when it&apos;s spent. It isn&apos;t in the profit above. The movements are in <Link href="/admin/finance/export" className="underline">Accounting export</Link>.</p>
+        </Card>
+      )}
 
       <Card title="Expenses" className="mt-4">
         <ExpenseForm defaultDate={month === thisMonth ? ktmDate() : `${month}-01`} locations={locations} />

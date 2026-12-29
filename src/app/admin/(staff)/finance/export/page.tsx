@@ -18,7 +18,7 @@ export default async function AccountingExportPage({ searchParams }: { searchPar
   const to = sp.to && day.test(sp.to) && sp.to >= from ? sp.to : today;
   const s = await accountingSummary({ from, to });
   const qs = `from=${from}&to=${to}`;
-  const counts: Record<keyof typeof REGISTERS, number> = { sales: s.sales.count, returns: s.returns.count, purchases: s.purchases.count, payments: s.payments.count, expenses: s.expenses.count };
+  const counts: Record<keyof typeof REGISTERS, number> = { sales: s.sales.count, returns: s.returns.count, purchases: s.purchases.count, giftcards: s.giftCards.count, payments: s.payments.count, expenses: s.expenses.count };
   const line = (l: string, v: number, strong = false) => <div className={cn("flex justify-between py-1.5", strong && "border-t border-line pt-2 font-semibold")}><dt>{l}</dt><dd className="tabular-nums">{formatPrice(v)}</dd></div>;
 
   return (

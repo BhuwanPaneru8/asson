@@ -8,8 +8,8 @@ export const AUDIT_GROUPS: Record<string, { label: string; actions: string[] }> 
   catalog: { label: "Products & prices", actions: ["product.", "catalog.", "media.", "review."] },
   stock: { label: "Stock", actions: ["stock.", "po.receive"] },
   orders: { label: "Orders", actions: ["order."] },
-  money: { label: "Money", actions: ["order.paid", "cod.", "return.", "expense.", "pos.discount", "shift.close", "day.lock"] },
-  till: { label: "Shop till", actions: ["pos.", "shift.", "day.", "return."] },
+  money: { label: "Money", actions: ["order.paid", "cod.", "return.", "expense.", "pos.discount", "shift.close", "day.lock", "giftcard."] },
+  till: { label: "Shop till", actions: ["pos.", "shift.", "day.", "return.", "giftcard."] },
   purchasing: { label: "Purchasing", actions: ["po.", "supplier."] },
   settings: { label: "Coupons & delivery", actions: ["coupon.", "delivery."] },
   team: { label: "Team & sign-ins", actions: ["auth.", "user."] },
@@ -60,6 +60,7 @@ export function entityHref(type: string, id: string | null): string | null {
     case "Expense": return "/admin/finance";
     case "CodRemittance": return "/admin/cod";
     case "Shift": case "DayClose": return "/admin/closing";
+    case "GiftCard": return id ? `/admin/gift-cards/${id}` : "/admin/gift-cards";
     case "User": return "/admin/customers";
     default: return null;
   }

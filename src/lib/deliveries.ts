@@ -9,6 +9,7 @@ import { queueOrderNotice } from "./notifications";
 import { moveStock } from "./stock";
 import { quarantine } from "./damage";
 import { formatOrderNumber, formatPrice, parseOrderNumber } from "./utils";
+import { amountDue } from "./gift-card-shared";
 
 // After the courier has the parcel. Failed attempts are recorded as the courier reports them (the customer gets
 // an SMS to call us). A parcel that won't be delivered comes back: Returning to us, then received at a location,
@@ -125,8 +126,8 @@ export async function deliveriesDesk(scope: Scope, now = new Date()) {
   const chaseBefore = new Date(now.getTime() - storeCfg.delivery.chaseReturnDays * 86_400_000);
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const [onWay, returning, byCarrier, byDistrict, reasons, money] = await Promise.all([
-    db.$queryRawUnsafe<{ id: string; number: number; status: string; carrier: string | null; trackingNumber: string | null; paymentMethod: string; paymentStatus: string; total: number; shippingAddress: Addr; shippedAt: Date | null; attempts: number; lastReason: DeliveryFailReason | null }[]>(`
-      SELECT o."id", o."number", o."status"::text, o."carrier", o."trackingNumber", o."paymentMethod"::text, o."paymentStatus"::text, o."total", o."shippingAddress",
+    db.$queryRawUnsafe<{ id: string; number: number; status: string; carrier: string | null; trackingNumber: string | null; paymentMethod: string; paymentStatus: string; total: number; giftCardAmount: number; shippingAddress: Addr; shippedAt: Date | null; attempts: number; lastReason: DeliveryFailReason | null }[]>(`
+      SELECT o."id", o."number", o."status"::text, o."carrier", o."trackingNumber", o."paymentMethod"::text, o."paymentStatus"::text, o."total", o."giftCardAmount", o."shippingAddress",
         (SELECT MAX(e."createdAt") FROM "OrderEvent" e WHERE e."orderId" = o."id" AND e."status" = 'SHIPPED') AS "shippedAt",
         (SELECT COUNT(*)::int FROM "DeliveryAttempt" a WHERE a."orderId" = o."id") AS "attempts",
         (SELECT a."reason" FROM "DeliveryAttempt" a WHERE a."orderId" = o."id" ORDER BY a."createdAt" DESC LIMIT 1) AS "lastReason"
@@ -146,7 +147,7 @@ export async function deliveriesDesk(scope: Scope, now = new Date()) {
     db.returnToOrigin.groupBy({ by: ["reason"], where: { startedAt: { gte: since }, order: deliveryScope(scope) }, _count: { _all: true } }),
     db.returnToOrigin.aggregate({ where: { startedAt: { gte: since }, order: deliveryScope(scope) }, _sum: { courierCharge: true, claimAmount: true }, _count: { _all: true } }),
   ]);
-  const parcels = onWay.map((o) => ({ ...o, cod: o.paymentMethod === "COD" && o.paymentStatus !== "PAID" ? o.total : 0, name: o.shippingAddress?.fullName ?? "", district: o.shippingAddress?.district ?? o.shippingAddress?.city ?? "", stuck: !!o.shippedAt && o.shippedAt < stuckBefore, days: o.shippedAt ? Math.floor((now.getTime() - o.shippedAt.getTime()) / 86_400_000) : null }));
+  const parcels = onWay.map((o) => ({ ...o, cod: o.paymentMethod === "COD" ? amountDue(o) : 0, name: o.shippingAddress?.fullName ?? "", district: o.shippingAddress?.district ?? o.shippingAddress?.city ?? "", stuck: !!o.shippedAt && o.shippedAt < stuckBefore, days: o.shippedAt ? Math.floor((now.getTime() - o.shippedAt.getTime()) / 86_400_000) : null }));
   const shipped = byCarrier.reduce((s, c) => s + c.shipped, 0), returned = byCarrier.reduce((s, c) => s + c.returned, 0);
   return {
     parcels, stuck: parcels.filter((p) => p.stuck).length,

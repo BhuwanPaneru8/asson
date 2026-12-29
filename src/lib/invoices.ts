@@ -7,6 +7,7 @@ import { ktmDate, TENDER_LABEL } from "./pos";
 import { bsIso, fiscalYearOf, toBs } from "./nepali-calendar";
 import { documentFigures, type DocLine, type InLine } from "./invoice-math";
 import { addressLines, formatOrderNumber, formatPrice } from "./utils";
+import { payable } from "./gift-card-shared";
 
 // Tax invoices and credit notes (docs/Tax-Invoices.md). Issued inside the business transaction that makes the
 // sale final: a till sale (createPosSale), an online order delivered or collected (transitionOrder → DELIVERED),
@@ -68,7 +69,9 @@ export async function issueInvoice(tx: Tx, orderId: string, opts: { actorId?: st
   if (o.shippingFee > 0) lines.push({ name: "Delivery charge", quantity: 1, amount: o.shippingFee });
   const f = documentFigures(lines, o.total, store.vatPercent);
   const methods = [...new Set(o.tenders.map((t) => TENDER_LABEL[t.method]))];
-  const paymentMethod = methods.length ? methods.join(" + ") : o.paymentMethod === "COD" ? "Cash on delivery" : o.paymentMethod === "ONLINE" ? (o.paymentProvider === "KHALTI" ? "Khalti" : o.paymentProvider === "ESEWA" ? "eSewa" : "Online payment") : "Cash";
+  const rest = methods.length ? methods.join(" + ") : o.paymentMethod === "COD" ? "Cash on delivery" : o.paymentMethod === "ONLINE" ? (o.paymentProvider === "KHALTI" ? "Khalti" : o.paymentProvider === "ESEWA" ? "eSewa" : "Online payment") : "Cash";
+  // online orders keep the gift card on the order; till sales have it as a tender. The total and VAT are the full sale.
+  const paymentMethod = o.channel === "ONLINE" && o.giftCardAmount ? ["Gift card", ...(payable(o) > 0 ? [rest] : [])].join(" + ") : rest;
   const buyerName = (opts.buyerName?.trim() || addr?.fullName || "").slice(0, 80) || (till ? "Walk-in customer" : "Customer");
   const abbreviated = !!till && store.invoices.abbreviated && !pan && !opts.full && o.total <= store.invoices.abbreviatedMax;
   const inv = await tx.taxInvoice.create({

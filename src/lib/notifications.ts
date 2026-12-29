@@ -21,13 +21,14 @@ export type OrderNotice = "placed" | "confirmed" | "ready_for_pickup" | "collect
 
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
-type OrderForMessage = { id: string; number: number; phone: string; total: number; paymentMethod: string; paymentStatus?: string; carrier: string | null; trackingNumber: string | null; shippingAddress: unknown };
+type OrderForMessage = { id: string; number: number; phone: string; total: number; giftCardAmount?: number; paymentMethod: string; paymentStatus?: string; carrier: string | null; trackingNumber: string | null; shippingAddress: unknown };
 
 /** SMS copy: short (aim for one 160-char segment in English), specific, with the order link. Text lives in
  *  lib/i18n (sms.*); Nepali only when `store.smsInNepali` is on (Unicode SMS cost more, see config). */
 export function renderSms(notice: OrderNotice, o: OrderForMessage, extra: { amount?: number } = {}, locale: Locale = "en") {
   const t = makeT(locale);
   const name = ((o.shippingAddress as { fullName?: string })?.fullName ?? "").split(" ")[0];
+  const toPay = formatPrice(o.total - (o.giftCardAmount ?? 0));
   const p = o.shippingAddress as { store?: string; storeAddress?: string; hours?: string | null };
   return t(`sms.${notice}`, {
     store: store.name,
@@ -35,11 +36,11 @@ export function renderSms(notice: OrderNotice, o: OrderForMessage, extra: { amou
     hi: name ? t("sms.hi", { name }) : "",
     link: `${siteUrl()}/orders/${o.id}`,
     total: formatPrice(o.total),
-    cod: o.paymentMethod === "COD" ? t("sms.cod", { amount: formatPrice(o.total) }) : "",
+    cod: o.paymentMethod === "COD" ? t("sms.cod", { amount: toPay }) : "",
     shop: p?.store ?? "",
     address: p?.storeAddress ?? "",
     hours: p?.hours ? ` (${p.hours})` : "",
-    due: o.paymentStatus === "PAID" ? "" : t("sms.due", { amount: formatPrice(o.total) }),
+    due: o.paymentStatus === "PAID" ? "" : t("sms.due", { amount: toPay }),
     days: notice === "ready_for_pickup" ? store.pickup.holdDays : store.returnWindowDays,
     carrier: o.carrier ? t("sms.with", { carrier: o.carrier }) : "",
     tracking: o.trackingNumber ? ` (${o.trackingNumber})` : "",
@@ -60,7 +61,7 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 
 /** Write the message to the outbox (inside the caller's transaction when given). Store sales are skipped. */
 export async function queueOrderNotice(tx: Tx, orderId: string, notice: OrderNotice, extra: { amount?: number } = {}) {
-  const o = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, phone: true, locale: true, total: true, paymentMethod: true, paymentStatus: true, carrier: true, trackingNumber: true, shippingAddress: true, channel: true } });
+  const o = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, phone: true, locale: true, total: true, giftCardAmount: true, paymentMethod: true, paymentStatus: true, carrier: true, trackingNumber: true, shippingAddress: true, channel: true } });
   if (!o || (o.channel === "STORE" && notice !== "refund")) return;
   const valid = /^9[678]\d{8}$/.test(o.phone);
   await tx.notification.create({
