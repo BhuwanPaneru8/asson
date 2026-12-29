@@ -63,7 +63,7 @@ async function Reorder({ showCost }: { showCost: boolean }) {
   const now = rows.filter((r) => r.urgency === "now");
   const budget = rows.reduce((s, r) => s + (r.cost ?? 0) * r.suggested, 0);
   return (
-    <Card title={`${now.length} to order now · ${rows.length - now.length} soon`} action={<Link href="/admin/purchasing" className="text-[13px] underline">Start a purchase order →</Link>}>
+    <Card title={`${now.length} to order now · ${rows.length - now.length} soon`} action={<Link href="/admin/purchasing" className="text-[13px] underline">Start a purchase order</Link>}>
       <p className="border-b border-line px-5 py-3 text-[13px] text-muted">
         Based on how fast each size sells (last 30 days, steadied by 90) and what&apos;s already on order. <b>Order now</b> = runs out before a new order could arrive ({store.insights.leadTimeDays} days); <b>soon</b> = within two weeks after that. Quantities cover the lead time plus {store.insights.coverDays} days.
         {showCost && budget > 0 && <> Buying everything suggested costs about <b>{formatPrice(budget)}</b>.</>}
@@ -98,7 +98,7 @@ async function Dead({ showCost }: { showCost: boolean }) {
   return (
     <Card title={`${d.rows.length} sizes · ${d.units.toLocaleString("en-IN")} units not sold in ${store.insights.deadStockDays}+ days${showCost && d.value ? ` · ${formatPrice(d.value)} at cost` : ""}`}>
       <p className="border-b border-line px-5 py-3 text-[13px] text-muted">Cash sitting on shelves. Options: move it to the shop that sells that style (Transfers), mark it down, bundle it, or stop reordering it. Sorted by money tied up.</p>
-      {!d.rows.length ? <p className="p-10 text-center text-muted">Everything in stock has sold recently. 🎉</p> : (
+      {!d.rows.length ? <p className="p-10 text-center text-muted">Everything in stock has sold recently.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Item</th><th className={cn(th, "text-right")}>Units</th>{showCost && <th className={cn(th, "text-right")}>At cost</th>}<th className={th}>Last sold</th><th className={th}>Where</th></tr></thead>
@@ -187,26 +187,26 @@ async function Searches() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Found nothing">
           {!s.zero.length ? <p className="p-8 text-center text-muted">Every search found something.</p> : (
-            <table className="w-full text-[13.5px]">
+            <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
               <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Search</th><th className={cn(th, "text-right")}>Times</th><th className={th}>Now</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {s.zero.map((z) => (
                   <tr key={z.term}><td className="px-3 py-2 font-medium">{z.term}</td><td className={num}>{z.zero}</td><td className="px-3">{z.stillZero ? <Pill tone="danger">still nothing</Pill> : <Pill tone="success">finds results</Pill>}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Card>
         <Card title="Top searches">
           {!s.top.length ? <p className="p-8 text-center text-muted">No searches yet.</p> : (
-            <table className="w-full text-[13.5px]">
+            <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
               <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Search</th><th className={cn(th, "text-right")}>Times</th><th className={cn(th, "text-right")}>Found nothing</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {s.top.map((t) => (
                   <tr key={t.term}><td className="px-3 py-2"><Link href={`/shop?q=${encodeURIComponent(t.term)}`} className="font-medium hover:underline" target="_blank">{t.term}</Link></td><td className={num}>{t.searches}</td><td className={num}>{t.zero || "—"}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Card>
       </div>
@@ -220,7 +220,7 @@ async function Customers() {
   const heat = (v: number | null) => (v == null ? "" : v >= 30 ? "bg-ink text-white" : v >= 15 ? "bg-ink/60 text-white" : v >= 5 ? "bg-ink/25" : v > 0 ? "bg-ink/10" : "");
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-strip">
         {tile("Repeat customers", `${c.repeatRate}%`, `of ${c.customers.toLocaleString("en-IN")} customers bought 2+ times`)}
         {tile("Revenue from repeaters", `${c.repeatRevenueShare}%`, "of goods revenue")}
         {tile("Lifetime value", formatPrice(c.lifetimeValue), `${c.ordersPerCustomer} orders per customer`)}
@@ -228,20 +228,20 @@ async function Customers() {
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Segments">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Segment</th><th className={cn(th, "text-right")}>Customers</th><th className={cn(th, "text-right")}>Revenue</th></tr></thead>
             <tbody className="divide-y divide-line">
               {c.segments.map((x) => <tr key={x.key}><td className="px-3 py-2"><span className="font-medium">{x.label}</span><span className="block text-[12px] text-muted">{x.hint}</span></td><td className={num}>{x.customers}</td><td className={num}>{formatPrice(x.revenue)}</td></tr>)}
             </tbody>
-          </table>
+          </table></div>
         </Card>
         <Card title="Top customers">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Customer</th><th className={cn(th, "text-right")}>Orders</th><th className={cn(th, "text-right")}>Spent</th><th className={th}>Last order</th></tr></thead>
             <tbody className="divide-y divide-line">
               {c.top.map((t, i) => <tr key={i}><td className="px-3 py-2"><span className="font-medium">{t.name}</span> <span className="text-[12px] text-muted">{t.phone}</span></td><td className={num}>{t.orders}</td><td className={num}>{formatPrice(t.revenue)}</td><td className="px-3 text-muted">{formatDate(t.last)}</td></tr>)}
             </tbody>
-          </table>
+          </table></div>
         </Card>
       </div>
       <Card title="Do new customers come back? (share of each month's new customers who bought again N months later)">
@@ -268,7 +268,7 @@ async function Funnel() {
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted">Online only, from {formatDate(`${f.since}T12:00:00+05:45`)} (last 30 days{f.countingStarted && f.countingStarted === f.since ? ", or since views were first counted" : ""}). Counted per page view, not per person; bots excluded.</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-strip">
         <div className="rounded-lg border border-line bg-white p-4"><p className="text-[12px] uppercase tracking-wider text-muted">Product views</p><p className="mt-1 text-[22px] font-semibold">{f.views.toLocaleString("en-IN")}</p><p className="text-[12.5px] text-muted">product pages opened</p></div>
         {step("Added to bag", f.adds, f.rates.viewToAdd, "of views")}
         {step("Checkout visits", f.checkouts, f.rates.addToCheckout, "of adds")}

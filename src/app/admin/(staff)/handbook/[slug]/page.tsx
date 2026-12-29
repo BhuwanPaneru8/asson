@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ExternalLink, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Printer } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { JOBS } from "@/lib/permissions";
 import { canOpen, myPath } from "@/lib/handbook";
@@ -75,8 +75,8 @@ export default async function HandbookPageView({ params }: { params: Promise<{ s
         )}
 
         <nav className="flex justify-between gap-4 text-[13.5px]" aria-label="More in this section">
-          {prev ? <Link href={`/admin/handbook/${prev.slug}`} className="text-muted hover:text-ink">← {prev.title}</Link> : <span />}
-          {next ? <Link href={`/admin/handbook/${next.slug}`} className="text-right text-muted hover:text-ink">{next.title} →</Link> : <span />}
+          {prev ? <Link href={`/admin/handbook/${prev.slug}`} className="flex items-center gap-1 text-muted hover:text-ink"><ChevronLeft className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden />{prev.title}</Link> : <span />}
+          {next ? <Link href={`/admin/handbook/${next.slug}`} className="flex items-center gap-1 text-right text-muted hover:text-ink">{next.title}<ChevronRight className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden /></Link> : <span />}
         </nav>
       </div>
     </article>

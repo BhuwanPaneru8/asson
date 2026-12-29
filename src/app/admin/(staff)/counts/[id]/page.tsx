@@ -60,7 +60,7 @@ export default async function CountPage({ params }: { params: Promise<{ id: stri
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card title={diffs.length ? `${diffs.length} differences · +${plus} / −${minus} units${showCost ? ` · ${formatPrice(value)} at cost` : ""}` : "No differences"}>
-            {!diffs.length ? <p className="p-8 text-center text-[14px] text-muted">Everything counted matches the system. 👏</p> : (
+            {!diffs.length ? <p className="p-8 text-center text-[14px] text-muted">Everything counted matches the system.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[14px]">
                   <thead className="border-b border-line bg-cloud/40"><tr className="text-left text-[12px] uppercase tracking-wider text-muted"><th className="px-4 py-2.5">Item</th><th className="px-3 text-right">System</th><th className="px-3 text-right">Counted</th><th className="px-3 text-right">Difference</th>{showCost && <th className="px-3 text-right">At cost</th>}</tr></thead>

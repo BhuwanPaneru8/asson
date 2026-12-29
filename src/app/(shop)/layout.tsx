@@ -8,6 +8,7 @@ import { getCart } from "@/lib/cart";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Suspense } from "react";
+import { ShopBar } from "@/components/site/shop-bar";
 import { NavProgress } from "@/components/site/nav-progress";
 import { Marketing } from "@/components/site/marketing";
 import { marketingIds, readConsent } from "@/lib/marketing";
@@ -26,7 +27,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <Suspense fallback={null}><NavProgress /></Suspense>
       <div className="contents print:hidden"><CheckoutAware checkout={<CheckoutHeader />} rest={<Header />} /></div>
       <main id="main" className="flex-1">{children}</main>
-      <div className="contents print:hidden"><CheckoutAware checkout={<CheckoutFooter />} rest={<Footer />} /></div>
+      <div className="contents print:hidden"><CheckoutAware checkout={<CheckoutFooter />} rest={<><Footer /><ShopBar /></>} /></div>
       <CartDrawer />
       <Marketing ids={marketingIds()} initial={consent} />
     </ShopProvider>

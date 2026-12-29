@@ -22,7 +22,7 @@ test("the owner adds monthly rent for a shop and sees it in profit by shop, addi
   await expect(page.getByRole("row", { name: /^Company/ })).toBeVisible();
   // the company line here equals the Finance page's net profit (same figure, digit for digit)
   const company = digits((await page.getByRole("row", { name: /^Company/ }).locator("td").nth(5).innerText()).split("\n")[0]);
-  await page.getByRole("link", { name: "Company P&L" }).click();
+  await page.getByRole("navigation", { name: "Section pages" }).getByRole("link", { name: "Overview" }).click();
   const net = page.locator("div.flex.justify-between", { hasText: /^Net profit/ });
   expect(digits(await net.innerText())).toBe(company);
 });

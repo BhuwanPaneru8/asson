@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ktmDate } from "@/lib/pos";
@@ -25,7 +24,6 @@ export default async function AbsencesPage() {
       <PageHeader
         title="Missed shifts"
         description="Published shifts nobody clocked in for. Decide each one: unpaid (a day's pay comes off that month), taken as leave, or worked (they forgot to clock in). Payroll can't be approved while a month has missed shifts to decide."
-        actions={<Link href="/admin/people" className="text-[13.5px] underline underline-offset-4">← People</Link>}
       />
       <Card title={`To decide (${open.length})`}>
         {!open.length ? <p className="p-5 text-[13.5px] text-muted">Nothing to decide. Missed shifts appear here within an hour of the shift ending.</p> : (

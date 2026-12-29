@@ -29,7 +29,7 @@ export default async function PayablesPage() {
   return (
     <>
       <PageHeader title="Payables" description="What you owe suppliers and when. Bills are recorded as they arrive; payments are allocated to the oldest bills first, and anything extra is kept as credit." />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {tile("You owe", formatPrice(s.owed), `${s.open.length} open bill${s.open.length === 1 ? "" : "s"}`)}
         {tile("Overdue", formatPrice(s.overdue), s.overdueCount ? `${s.overdueCount} bill${s.overdueCount === 1 ? "" : "s"} past due` : "nothing late", s.overdue > 0)}
         {tile("Due in 7 days", formatPrice(s.dueThisWeek), "plan the cash")}
@@ -39,7 +39,7 @@ export default async function PayablesPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_420px]">
         <div className="min-w-0 space-y-4">
           <Card title="By supplier">
-            {!s.suppliers.length ? <p className="p-8 text-center text-muted">Nothing owed. 🎉</p> : (
+            {!s.suppliers.length ? <p className="p-8 text-center text-muted">Nothing owed.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[13.5px]">
                   <thead className="border-b border-line bg-cloud/40"><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-4 py-2.5">Supplier</th>{AGING_BUCKETS.map((b) => <th key={b.key} className="px-3 text-right">{b.label}</th>)}<th className="px-4 text-right">Total</th></tr></thead>

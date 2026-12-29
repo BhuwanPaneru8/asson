@@ -40,7 +40,7 @@ export async function Demand() {
   const reorders = selling.filter((r) => r.plan.reorder > 0);
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {[
           [`Units, next ${horizon} weeks`, Math.round(totalNext).toLocaleString("en-IN")],
           ["Rising products", radar.rising.length],
@@ -99,9 +99,9 @@ function ForecastRow({ r }: { r: DemandRow }) {
       <td className="px-3 py-2">
         <details>
           <summary className="cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">{r.name} <span className="text-[12px] font-normal text-muted">· {r.category} · sizes ▾</span></summary>
-          <table className="mt-2 text-[12.5px]"><tbody>{r.sizes.map((s) => (
+          <div className="overflow-x-auto"><table className="mt-2 text-[12.5px]"><tbody>{r.sizes.map((s) => (
             <tr key={s.size}><td className="pr-4 font-medium">{s.size}</td><td className="pr-4 text-muted">{Math.round(s.share * 100)}%</td><td className="pr-4 tabular-nums">{s.forecast} forecast</td><td className="pr-4 tabular-nums">{s.stock} in stock</td><td className={cn("tabular-nums", s.reorder > 0 && "font-medium text-warn")}>{s.reorder ? `order ${s.reorder}` : "—"}</td></tr>
-          ))}</tbody></table>
+          ))}</tbody></table></div>
         </details>
       </td>
       <td className="px-3 py-2"><Spark h={r.history} /></td>

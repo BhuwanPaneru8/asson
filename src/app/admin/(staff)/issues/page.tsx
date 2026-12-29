@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 import { CATEGORY_LABEL, issueRef, issueStats, listIssues, STATUS_LABEL, type IssueFilter } from "@/lib/issues";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { cn, formatDateTime, formatPrice, now } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice } from "@/components/admin/ui";
 import { ReportIssueForm } from "@/components/admin/issue-forms";
 
 export const metadata = { title: "Issues" };
@@ -29,7 +29,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
   ]);
   const at = now();
   const q = (p: Record<string, string | undefined>) => { const u = new URLSearchParams(); for (const [k, v] of Object.entries({ status: sp.status, store: sp.store, mine: sp.mine, overdue: sp.overdue, ...p })) if (v) u.set(k, v); const s = u.toString(); return `/admin/issues${s ? `?${s}` : ""}`; };
-  const chip = (on: boolean) => cn("rounded-full border px-3 py-1 text-[13px]", on ? "border-ink bg-ink text-white" : "border-line bg-white");
+  const chip = (on: boolean) => choice(on);
   return (
     <>
       <PageHeader title="Issues" description="Broken equipment, maintenance, IT and safety problems at shops and warehouses, and who's fixing them." />

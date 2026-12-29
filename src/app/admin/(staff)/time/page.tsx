@@ -53,10 +53,10 @@ export default async function MyTimePage() {
             </Card>
           )}
           <Card title="Leave this year">
-            <table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{bal.map((b) => (
+            <div className="overflow-x-auto"><table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{bal.map((b) => (
               <tr key={b.key}><td className="px-5 py-2"><span className="font-medium">{b.label}</span>{!b.paid && <span className="text-muted"> · unpaid</span>}<span className="block text-[12px] text-muted">{b.note}</span></td>
                 <td className="px-5 py-2 text-right tabular-nums">{b.left == null ? "—" : <><span className="font-medium">{b.left}</span> left</>}<span className="block text-[12px] text-muted">{b.used} taken{b.pending ? ` · ${b.pending} waiting` : ""}</span></td></tr>
-            ))}</tbody></table>
+            ))}</tbody></table></div>
           </Card>
         </div>
         <div className="space-y-4">

@@ -44,7 +44,7 @@ export default async function HomePage() {
             (featuredCoupon.type === "PERCENT" ? t("home.offerPercent", { n: featuredCoupon.value }) : featuredCoupon.type === "FIXED" ? t("home.offerFixed", { amount: formatPrice(featuredCoupon.value) }) : t("home.offerFree")),
           eyebrow: featuredCoupon.endsAt
             ? t("home.offerEnds", { date: featuredCoupon.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kathmandu" }) })
-            : t("home.limited"),
+            : null, // no made-up urgency: a date only when there is one
           terms:
             featuredCoupon.minSubtotal > 0
               ? t("home.useCodeMin", { amount: formatPrice(featuredCoupon.minSubtotal), days: store.returnWindowDays })
@@ -101,7 +101,7 @@ export default async function HomePage() {
             const I = Icon as typeof Truck;
             return (
               <div key={t as string} className="flex shrink-0 snap-start items-center gap-3 md:justify-center">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cloud"><I className="h-5 w-5" strokeWidth={1.5} /></span>
+                <I className="h-6 w-6 shrink-0" strokeWidth={1.4} aria-hidden />
                 <div className="whitespace-nowrap md:whitespace-normal"><p className="text-[14px] font-semibold">{t as string}</p><p className="text-[12.5px] text-muted">{d as string}</p></div>
               </div>
             );
@@ -124,22 +124,21 @@ export default async function HomePage() {
                   <span className="font-display text-[19px] leading-tight" aria-hidden>{c.name}</span>
                 </div>
               )}
-              <p className="mt-2.5 text-center text-[14px] font-medium leading-tight">{c.name}</p>
-              <p className="mt-0.5 text-center text-[11.5px] uppercase tracking-wider text-muted">{c.parent}</p>
+              <p className="mt-2.5 text-[14.5px] font-medium leading-tight">{c.name}</p>
+              <p className="mt-0.5 text-[12.5px] text-muted">{c.parent}</p>
             </Link>
           ))}
         </div>
       </section>
 
-      <ProductRail eyebrow={t("home.mostLoved")} title={t("nav.bestSellers")} href="/shop?sort=best" products={best} viewAll={t("rail.viewAll")} />
+      <ProductRail title={t("nav.bestSellers")} href="/shop?sort=best" products={best} viewAll={t("rail.viewAll")} />
 
       {/* Lookbook: styled outfits from our own pieces (only once the owner has published some) */}
       {looks.length > 0 && (
         <section className="container-page py-12 md:py-16">
           <div className="mb-6 flex items-end justify-between gap-4 md:mb-8">
             <div>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-accent">{t("home.styledBy")}</p>
-              <h2 className="mt-2 font-display text-3xl md:text-4xl">{t("home.lookbook")}</h2>
+              <h2 className="font-display text-3xl md:text-[34px]">{t("home.lookbook")}</h2>
             </div>
             <Link href="/lookbook" className="group/all inline-flex shrink-0 items-center gap-1.5 text-[14px] font-medium"><span className="underline-offset-4 group-hover/all:underline">{t("home.allLooks")}</span><ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/all:translate-x-0.5" strokeWidth={1.8} aria-hidden /></Link>
           </div>
@@ -166,9 +165,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <ProductRail eyebrow={t("home.justLanded")} title={t("nav.newArrivals")} href="/shop?sort=new" products={fresh} viewAll={t("rail.viewAll")} />
+      <ProductRail title={t("nav.newArrivals")} href="/shop?sort=new" products={fresh} viewAll={t("rail.viewAll")} />
       <RecentlyViewed title={t("home.pickUp")} />
-      <ForYou eyebrow={t("reco.forYouEyebrow")} title={t("reco.forYou")} />
+      <ForYou title={t("reco.forYou")} />
 
       <section className="container-page py-8">
         <div className="grid gap-4 md:grid-cols-2">
@@ -187,12 +186,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <ProductRail eyebrow={t("home.limited")} title={t("home.onSaleNow")} href="/shop?sale=1" products={sale} viewAll={t("rail.viewAll")} />
+      <ProductRail title={t("home.onSaleNow")} href="/shop?sale=1" products={sale} viewAll={t("rail.viewAll")} />
 
       {offer && (
         <section className="container-page pt-6">
           <div className="bg-ink px-6 py-14 text-center text-white md:py-20">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/60">{offer.eyebrow}</p>
+            {offer.eyebrow && <p className="text-[13px] text-white/70">{offer.eyebrow}</p>}
             <h2 className="mx-auto mt-3 max-w-2xl font-display text-4xl md:text-5xl">{offer.headline}</h2>
             <p className="mx-auto mt-3 max-w-md text-white/75">
               {rich(offer.terms, { code: <span className="font-semibold text-white">{offer.code}</span> })}

@@ -7,7 +7,7 @@ import { ktmDate } from "@/lib/pos";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { addDays, rosterOverview, rosterVsActual, rosterWeek, weekStartOf } from "@/lib/rosters";
 import { cn, formatDateTime } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice, Step } from "@/components/admin/ui";
 import { Holidays, MinStaff, RosterGrid } from "@/components/admin/roster-forms";
 import { swapsToApprove } from "@/lib/shift-swaps";
 import { ApproveSwaps } from "@/components/admin/swap-forms";
@@ -38,16 +38,16 @@ export default async function RostersPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title={`Rosters · ${here.name}`} description="Plan who works when, one week at a time. Staff see their shifts on Today once the week is published; afterwards the plan is checked against clock-ins." actions={<MinStaff storeId={here.id} value={w.store.minStaff} />} />
-      {locations.length > 1 && <div className="mb-3 flex flex-wrap gap-1.5">{locations.map((l) => <Link key={l.id} href={qs({ store: l.id })} className={cn("rounded-full border px-3 py-1 text-[13px]", l.id === here.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l.name}</Link>)}</div>}
+      {locations.length > 1 && <div className="mb-3 choice-row">{locations.map((l) => <Link key={l.id} href={qs({ store: l.id })} className={choice(l.id === here.id)}>{l.name}</Link>)}</div>}
       <div className="mb-4 flex flex-wrap items-center gap-3 text-[14px]">
-        <Link href={qs({ week: addDays(week, -7) })} className="rounded-md border border-line bg-white px-3 py-1.5 hover:border-ink">← Previous</Link>
+        <Step to="prev" href={qs({ week: addDays(week, -7) })}>Previous</Step>
         <b>Week of {week}</b>{week === thisWeek && <span className="text-muted">(this week)</span>}
-        <Link href={qs({ week: addDays(week, 7) })} className="rounded-md border border-line bg-white px-3 py-1.5 hover:border-ink">Next →</Link>
+        <Step to="next" href={qs({ week: addDays(week, 7) })}>Next</Step>
         {w.published ? <Pill tone={w.changedSincePublish ? "warn" : "success"}>{w.changedSincePublish ? "changed since publishing: publish again" : `published ${formatDateTime(w.published.at)}`}</Pill> : <Pill tone="warn">draft: staff can&apos;t see it</Pill>}
       </div>
       {toApprove.length > 0 && <Card title={`Shift swaps to approve · ${toApprove.length}`} className="mb-4"><ApproveSwaps rows={toApprove} /></Card>}
       {w.warnings.length > 0 && (
-        <div className="mb-4 rounded-lg border border-warn/40 bg-[#fbeee0] px-4 py-3 text-[13.5px] text-[#7a4a10]">
+        <div className="mb-4 rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-[13.5px] text-warn">
           <p className="font-semibold">{w.warnings.length} thing{w.warnings.length === 1 ? "" : "s"} to check</p>
           <ul className="mt-1 list-disc pl-5">{w.warnings.slice(0, 12).map((x, i) => <li key={i}>{x.text}</li>)}</ul>
         </div>
@@ -60,15 +60,15 @@ export default async function RostersPage({ searchParams }: { searchParams: Prom
         <Card title={`Roster vs clock-ins · last 14 days${actual.onTimePct != null ? ` · ${actual.onTimePct}% on time` : ""}`} className="xl:col-span-2">
           {!actual.people.length ? <p className="p-5 text-[14px] text-muted">No published shifts have happened yet.</p> : (
             <div className="grid gap-0 lg:grid-cols-2">
-              <table className="w-full text-[13.5px]">
+              <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
                 <thead className="border-b border-line text-left text-[11.5px] uppercase tracking-wider text-muted"><tr><th className="px-4 py-2">Person</th><th className="px-2 text-right">Shifts</th><th className="px-2 text-right">Late</th><th className="px-2 text-right">Early</th><th className="px-4 text-right">No-show</th></tr></thead>
                 <tbody className="divide-y divide-line">{actual.people.map((p) => (
                   <tr key={p.name}><td className="px-4 py-2">{p.name}</td><td className="px-2 text-right tabular-nums">{p.shifts}</td><td className={cn("px-2 text-right tabular-nums", p.late > 0 && "text-warn")}>{p.late}</td><td className="px-2 text-right tabular-nums">{p.early}</td><td className={cn("px-4 text-right tabular-nums", p.noShow > 0 && "font-semibold text-danger")}>{p.noShow}</td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
               <ul className="divide-y divide-line border-t border-line text-[13px] lg:border-l lg:border-t-0">{misses.length ? misses.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-2 px-4 py-2"><span><span className="tabular-nums text-muted">{r.date.slice(5)}</span> {r.name} · {r.label}</span><Pill tone={RESULT_TONE[r.result] ?? "neutral"}>{r.result}{r.result.startsWith("late") && r.lateBy ? ` ${r.lateBy} min` : ""}</Pill></li>
-              )) : <li className="px-4 py-3 text-muted">Everyone turned up on time. 👏</li>}</ul>
+              )) : <li className="px-4 py-3 text-muted">Everyone turned up on time.</li>}</ul>
             </div>
           )}
         </Card>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { AuthPanel } from "@/components/account/auth-panel";
-import { Heart, Menu, ShoppingBag, User, ChevronRight, Package, LifeBuoy, MessageCircle } from "lucide-react";
+import { Heart, Menu, ShoppingBag, User, ChevronLeft, ChevronRight, Package, LifeBuoy, MessageCircle } from "lucide-react";
 import { whatsappUrl } from "@/lib/config";
 import { Sheet } from "@/components/ui/sheet";
 import { useShop } from "./shop-provider";
@@ -63,12 +63,12 @@ export function MobileNavButton({ nav, collections, hasSale = true, hasLooks = f
       <button className="-ml-2 p-2 lg:hidden" onClick={() => setOpen(true)} aria-label={t("nav.openMenu")}>
         <Menu className="h-6 w-6" strokeWidth={1.6} />
       </button>
-      <Sheet open={open} onClose={close} side="left" title={current ? <button onClick={() => setSection(null)} className="text-muted">{t("nav.back")}</button> : t("nav.menu")}>
+      <Sheet open={open} onClose={close} side="left" title={current ? <button onClick={() => setSection(null)} className="-ml-1 flex items-center gap-1 text-muted hover:text-ink"><ChevronLeft className="h-5 w-5" strokeWidth={1.6} aria-hidden />{t("nav.back")}</button> : t("nav.menu")}>
         {!current ? (
           <div className="flex flex-col">
             {nav.map((n) => (
               <button key={n.slug} onClick={() => setSection(n.slug)} className="flex items-center justify-between border-b border-line px-5 py-4 text-left text-[17px] font-medium">
-                {n.name} <ChevronRight className="h-5 w-5 text-muted" />
+                {n.name} <ChevronRight className="h-5 w-5 text-muted" strokeWidth={1.6} aria-hidden />
               </button>
             ))}
             <Link onClick={close} href="/shop?sort=new" className="border-b border-line px-5 py-4 text-[17px] font-medium">{t("nav.newIn")}</Link>

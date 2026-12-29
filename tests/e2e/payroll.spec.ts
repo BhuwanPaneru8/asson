@@ -29,5 +29,5 @@ test("owner pays the month: pay terms, confirmed tax bands, build, approve, paid
   await signIn(cashier, "cashier", "/admin/time");
   await cashier.getByRole("link", { name: /net/ }).first().click();
   await expect(cashier.getByText("Net pay")).toBeVisible();
-  await expect(cashier.getByText("Ram Cashier")).toBeVisible();
+  await expect(cashier.locator("#main").getByText("Ram Cashier")).toBeVisible();
 });

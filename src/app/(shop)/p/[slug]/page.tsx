@@ -100,7 +100,7 @@ export default async function ProductPage({ params }: Props) {
       {/* bought together (from real orders) replaces the owner's look when there's enough data; else the look shows */}
       {together.length >= 2 && together.some((c) => !lookIds.has(c.id))
         ? <div className="mt-16"><ProductRail eyebrow={t("reco.fromOrders")} title={t("reco.together")} products={together} /></div>
-        : look.length > 0 && <div className="mt-16"><ProductRail eyebrow={t("home.styledBy")} title={t("pdp.completeLook")} products={look} /></div>}
+        : look.length > 0 && <div className="mt-16"><ProductRail title={t("pdp.completeLook")} products={look} /></div>}
       {inLooks.length > 0 && (
         <p className="mt-6 text-[14px] text-ink-soft">
           {t("pdp.inLookbook")} {inLooks.map((l, i) => <span key={l.slug}>{i > 0 && " · "}<Link href={`/lookbook/${l.slug}`} className="font-medium underline underline-offset-4">{l.title}</Link></span>)}

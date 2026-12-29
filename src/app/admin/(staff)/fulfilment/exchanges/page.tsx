@@ -18,7 +18,7 @@ export default async function ExchangesPage() {
     <>
       <Link href="/admin/fulfilment" className="mb-4 inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" /> Fulfilment</Link>
       <PageHeader title="Exchanges" description="Customers swap sizes from their order page within the return window. The new size goes out as a free order (it's in the normal pick and pack flow); the rider collects the old item at the door. Receive the old items here when they arrive." />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {([["Waiting for old items", String(d.open.length)], ["Last 30 days", String(d.last30.total)], ["Completed", String(d.last30.done)], ["Cancelled (kept original)", String(d.last30.cancelled)]] as const).map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[20px] font-semibold tabular-nums">{v}</p></div></Card>
         ))}

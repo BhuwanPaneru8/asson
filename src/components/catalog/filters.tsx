@@ -198,9 +198,9 @@ export function SortSelect({ sorts, value }: { sorts: { id: string; label: strin
   const { update } = useFilters();
   const { t } = useT();
   return (
-    <label className="relative flex items-center">
+    <label className="relative flex min-w-0 items-center">
       <span className="sr-only">{t("f.sortBy")}</span>
-      <select value={value} onChange={(e) => update((p) => p.set("sort", e.target.value))} className="h-10 appearance-none border border-line bg-white pl-3 pr-9 text-[14px] outline-none hover:border-ink focus:border-ink">
+      <select value={value} onChange={(e) => update((p) => p.set("sort", e.target.value))} className="h-10 w-full min-w-0 appearance-none text-ellipsis border border-line bg-white pl-3 pr-9 text-[14px] outline-none hover:border-ink focus:border-ink">
         {sorts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
       </select>
       <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4" />

@@ -72,7 +72,7 @@ export function ImportWizard() {
       {preview && <PreviewView p={preview} pending={pending} onConfirm={confirm} onReset={reset} />}
 
       {done && (
-        <section className="rounded-md border border-success/40 bg-[#edf5ef] p-5">
+        <section className="rounded-md border border-success/40 bg-success-soft p-5">
           <p className="flex items-center gap-2 text-[15px] font-semibold text-success"><CheckCircle2 className="h-5 w-5" /> Imported: {done.created} new, {done.updated} updated</p>
           <p className="mt-2 text-[13.5px] text-ink-soft">New products are drafts unless your file said active. Add photos and publish them from the product page.</p>
           <ul className="mt-3 max-h-64 space-y-1 overflow-auto text-[13.5px]">
@@ -99,13 +99,13 @@ function PreviewView({ p, pending, onConfirm, onReset }: { p: ImportPreview; pen
       </div>
 
       {p.errors.length > 0 && (
-        <div className="border-b border-line bg-[#fbe9e7] p-5">
+        <div className="border-b border-line bg-danger-soft p-5">
           <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-danger"><AlertCircle className="h-4 w-4" /> Fix {p.errors.length} problem{p.errors.length > 1 ? "s" : ""} in the spreadsheet, then upload it again</p>
           <ul className="max-h-72 space-y-1 overflow-auto text-[13.5px]">{p.errors.map((e, i) => <li key={i}><b>Row {e.row}:</b> {e.message}</li>)}</ul>
         </div>
       )}
       {p.warnings.length > 0 && (
-        <div className="border-b border-line bg-[#fbf1df] p-5">
+        <div className="border-b border-line bg-warn-soft p-5">
           <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-warn"><AlertTriangle className="h-4 w-4" /> Worth a look ({p.warnings.length})</p>
           <ul className="max-h-48 space-y-1 overflow-auto text-[13.5px]">{p.warnings.map((e, i) => <li key={i}><b>Row {e.row}:</b> {e.message}</li>)}</ul>
         </div>

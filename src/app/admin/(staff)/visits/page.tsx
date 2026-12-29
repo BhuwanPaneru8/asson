@@ -34,7 +34,7 @@ export default async function VisitsPage() {
                 <tr key={r.storeId}>
                   <td className="px-3 py-2 font-medium">{r.name}</td>
                   <td className={cn("px-3 py-2", r.due && "font-medium text-danger")}>{r.lastAt ? <Link href={`/admin/visits/${r.lastNumber}`} className="hover:underline">{formatDate(r.lastAt)}</Link> : "never"}{r.due ? " · visit due" : ""}</td>
-                  <td className="px-3 py-2 tabular-nums">{r.lastScore == null ? "—" : <span className={cn("font-semibold", r.lastScore >= 85 ? "text-success" : r.lastScore < 60 ? "text-danger" : "")}>{r.lastScore}%</span>}{r.prevScore != null && r.lastScore != null && <span className="ml-1 text-[12px] text-muted">{r.lastScore > r.prevScore ? "▲" : r.lastScore < r.prevScore ? "▼" : "="} {r.prevScore}%</span>}</td>
+                  <td className="px-3 py-2 tabular-nums">{r.lastScore == null ? "—" : <span className={cn("font-semibold", r.lastScore >= 85 ? "text-success" : r.lastScore < 60 ? "text-danger" : "")}>{r.lastScore}%</span>}{r.prevScore != null && r.lastScore != null && <span className="ml-1 text-[12px] text-muted">was {r.prevScore}%</span>}</td>
                   <td className={cn("px-3 py-2 tabular-nums", r.overdue && "font-medium text-danger")}>{r.open}{r.overdue ? ` (${r.overdue} late)` : ""}</td>
                   <td className="px-3 py-2 text-right">{r.draft && <Link href={`/admin/visits/${r.draft}`} className="text-[12.5px] underline">visit in progress</Link>}</td>
                 </tr>

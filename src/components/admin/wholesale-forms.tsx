@@ -75,7 +75,7 @@ export function NewOrder({ dealerId, creditLimit, exposure }: { dealerId: string
         <div className="space-y-3 border-t border-line p-4 text-[14px]">
           <p className="flex justify-between text-[16px] font-semibold"><span>Total incl. VAT · {pieces} pcs</span><span className="tabular-nums" data-testid="order-total">{formatPrice(total)}</span></p>
           <p className="flex justify-between text-muted"><span>They will owe / limit</span><span className="tabular-nums">{formatPrice(after)} / {formatPrice(creditLimit)}</span></p>
-          {over && total > 0 && <p className="rounded-md bg-[#fbf1df] px-3 py-2 text-[13px] text-warn">Over the credit limit by {formatPrice(after - creditLimit)}: the owner has to approve this order before it can be sent.</p>}
+          {over && total > 0 && <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">Over the credit limit by {formatPrice(after - creditLimit)}: the owner has to approve this order before it can be sent.</p>}
           <label className="block text-[13px] font-medium text-ink-soft">Note<input className={`mt-1 ${input}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" maxLength={500} /></label>
           <button type="button" onClick={place} disabled={saving || !pieces} className={`${primary} w-full`}>{saving ? "Saving…" : "Save order"}</button>
         </div>
@@ -102,7 +102,7 @@ export function OrderActions({ id, no, canApprove, needsApproval, canSend, locat
     <div className="space-y-4 p-4 text-[14px]">
       {needsApproval && (canApprove
         ? <button type="button" onClick={approve} disabled={pending} className={`${primary} w-full`}>Approve over the limit</button>
-        : <p className="rounded-md bg-[#fbf1df] px-3 py-2 text-[13px] text-warn">Over the credit limit: the owner has to approve it before it can be sent.</p>)}
+        : <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">Over the credit limit: the owner has to approve it before it can be sent.</p>)}
       {canSend && <>
         <label className="block text-[13px] font-medium text-ink-soft">Send from<select className={`mt-1 ${input}`} value={storeId} onChange={(e) => setStore(e.target.value)}><option value="">Choose…</option>{locations.map((l) => <option key={l.id} value={l.id} disabled={!!l.short}>{l.name}{l.short ? ` (${l.short} pcs short)` : ""}</option>)}</select></label>
         {!locations.some((l) => !l.short) && <p className="text-[13px] text-warn">No location you work at has the whole order. Transfer the missing pieces to one of them first.</p>}

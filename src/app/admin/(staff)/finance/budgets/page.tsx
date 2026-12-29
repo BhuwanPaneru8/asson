@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ktmDate } from "@/lib/pos";
 import { store } from "@/lib/config";
 import { budgetReport, shiftMonth } from "@/lib/budgets";
 import { cn, formatPrice } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, Step } from "@/components/admin/ui";
 import { BudgetEditor } from "@/components/admin/budget-editor";
 
 export const metadata = { title: "Budgets" };
@@ -27,11 +26,11 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   const pct = Math.round((r?.progress ?? 0) * 100);
   return (
     <>
-      <PageHeader title={`Budgets · ${label}`} description="Each location's sales target, margin target and cost budget, against the month's actuals. For the month in progress: where each should be by now and where it's heading." actions={<span className="flex items-center gap-2 text-[13.5px]"><Link href={`/admin/finance/budgets?month=${shiftMonth(month, -1)}`} className="underline">← {shiftMonth(month, -1)}</Link><Link href={`/admin/finance/budgets?month=${shiftMonth(month, 1)}`} className="underline">{shiftMonth(month, 1)} →</Link><Link href={`/admin/finance/shops?month=${month}`} className="ml-2 underline">Profit by shop</Link></span>} />
+      <PageHeader title={`Budgets · ${label}`} description="Each location's sales target, margin target and cost budget, against the month's actuals. For the month in progress: where each should be by now and where it's heading." actions={<span className="flex items-center gap-2 text-[13.5px]"><Step to="prev" href={`/admin/finance/budgets?month=${shiftMonth(month, -1)}`}>{shiftMonth(month, -1)}</Step><Step to="next" href={`/admin/finance/budgets?month=${shiftMonth(month, 1)}`}>{shiftMonth(month, 1)}</Step></span>} />
       {store.vatRegisteredFrom && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[14px]">Actual sales are shown without VAT from {store.vatRegisteredFrom}. A sales target set before that included VAT: divide it by {1 + store.vatPercent / 100}, or set it again below.</p>}
       {r && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mb-4 stat-strip">
             {[["Sales target", formatPrice(r.total.target)], [`Actual (${pct}% of the month gone)`, formatPrice(r.total.actual)], ["Heading for", r.progress < 1 ? formatPrice(r.total.forecast) : "—"], ["Locations behind", String(r.total.behind)]].map(([l, v]) => (
               <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[22px] font-semibold tabular-nums", l === "Locations behind" && r.total.behind > 0 && "text-danger")}>{v}</p></div></Card>
             ))}

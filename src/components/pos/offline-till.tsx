@@ -17,7 +17,7 @@ export function TillBanner({ online, queue, syncing, waitingForOthers, standalon
   const failed = unsent(queue).filter((s) => s.status === "failed");
   if (online && !st.pending && !standalone) return null;
   return (
-    <div role="status" className={`-mx-4 -mt-4 mb-4 space-y-1 border-b border-line px-4 py-2.5 text-[14px] md:-mx-8 md:-mt-8 md:px-8 ${online ? "bg-cloud" : "bg-[#fbf1df]"}`}>
+    <div role="status" className={`-mx-4 -mt-4 mb-4 space-y-1 border-b border-line px-4 py-2.5 text-[14px] md:-mx-8 md:-mt-8 md:px-8 ${online ? "bg-cloud" : "bg-warn-soft"}`}>
       {!online ? (
         <p className="flex flex-wrap items-center gap-2 font-medium text-warn">
           <CloudOff className="h-4 w-4" aria-hidden /> Offline: sales are saved on this device

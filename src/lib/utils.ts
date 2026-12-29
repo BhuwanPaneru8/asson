@@ -30,7 +30,8 @@ export function formatOrderNumber(n: number) {
 export function parseOrderNumber(s: string): number | null {
   const m = s.trim().toUpperCase().replace(store.orderPrefix, "").replace(/^#/, "");
   const n = Number.parseInt(m, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  // past the column's limit it's a phone number or a courier's code, and the database would refuse the query
+  return Number.isFinite(n) && n > 0 && n <= 2_147_483_647 ? n : null;
 }
 
 type AddressLike = { fullName?: string; phone?: string; line1?: string; line2?: string | null; city?: string; district?: string | null; state?: string; postalCode?: string | null };

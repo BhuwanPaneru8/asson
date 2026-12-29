@@ -17,7 +17,7 @@ export default async function DamagedPage() {
   return (
     <>
       <PageHeader title="Damaged stock" description="Everything that came back damaged (store returns, exchanges, parcels back from couriers) or was taken off sale by staff. It's off sale and counted here until it's repaired, written off or sent back to the supplier." />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {([["Damaged units held", String(r.units)], ["At cost", formatPrice(r.value)], ["Came in, 90 days", String(r.flow.IN ?? 0)], ["Supplier credits owed", formatPrice(r.owedTotal)]] as const).map(([l, v]) => <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[20px] font-semibold tabular-nums">{v}</p></div></Card>)}
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_400px]">

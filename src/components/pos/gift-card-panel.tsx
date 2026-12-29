@@ -84,7 +84,7 @@ export function GiftCardPanel({ shop, canApprove }: { shop: string; canApprove: 
           <div role="status">
             <p className="mt-3 text-[13px] uppercase tracking-wider text-success">Gift card sold</p>
             <CodeOnce card={sold} />
-            {sold.change > 0 && <p className="mt-3 rounded-md bg-[#fbf1df] p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(sold.change)}</p>}
+            {sold.change > 0 && <p className="mt-3 rounded-md bg-warn-soft p-3 text-[18px] font-semibold text-warn">Give change: {formatPrice(sold.change)}</p>}
             <div className="mt-4 flex gap-2">
               <button onClick={printOfflineReceipt} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-md border border-line hover:border-ink"><Printer className="h-4 w-4" aria-hidden /> Print slip</button>
               <button onClick={() => setSold(null)} className="h-11 flex-1 rounded-md bg-ink font-medium text-white">Done, it&apos;s printed</button>

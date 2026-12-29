@@ -39,7 +39,7 @@ export default async function PickingPage({ searchParams }: { searchParams: Prom
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title={`1 · Collect ${list.units} unit${list.units === 1 ? "" : "s"}`}>
-            <table className="w-full text-[14px]">
+            <div className="overflow-x-auto"><table className="w-full text-[14px]">
               <thead className="border-b border-line bg-cloud/40"><tr className="text-left text-[12px] uppercase tracking-wider text-muted"><th className="px-4 py-2">Bin</th><th className="px-3">SKU</th><th className="px-3">Item</th><th className="px-3 text-right">Qty</th><th className="w-8 print:table-cell" aria-label="Tick" /></tr></thead>
               <tbody className="divide-y divide-line">
                 {list.skus.map((s) => (
@@ -52,7 +52,7 @@ export default async function PickingPage({ searchParams }: { searchParams: Prom
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </Card>
           <Card title={`2 · Bag ${list.orders.length} order${list.orders.length === 1 ? "" : "s"}`}>
             <ul className="divide-y divide-line">

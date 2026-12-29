@@ -29,7 +29,7 @@ export default async function DeliveriesPage() {
     <>
       <Link href="/admin/fulfilment" className="mb-4 inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" /> Fulfilment</Link>
       <PageHeader title="Deliveries" description={`Parcels with couriers. Record failed attempts as the courier reports them (the customer gets an SMS to call us), bring back what won't be delivered, and scan returns in where they arrive. Stuck = not delivered ${storeCfg.delivery.stuckDays}+ days after hand-over.`} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 stat-strip">
         {tiles.map(([l, v, warn]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[20px] font-semibold tabular-nums", warn && "text-warn")}>{v}</p></div></Card>
         ))}
@@ -72,14 +72,14 @@ export default async function DeliveriesPage() {
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card title="Returned by courier (90 days)">
-          <table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{d.byCarrier.map((c) => (
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{d.byCarrier.map((c) => (
             <tr key={c.carrier}><td className="px-4 py-2">{c.carrier}</td><td className="px-3 text-right tabular-nums text-muted">{c.returned} of {c.shipped}</td><td className={cn("px-4 text-right font-semibold tabular-nums", c.shipped > 0 && c.returned / c.shipped >= 0.1 && "text-warn")}>{pct(c.returned, c.shipped)}</td></tr>
-          ))}{!d.byCarrier.length && <tr><td className="p-5 text-muted">Nothing shipped in 90 days.</td></tr>}</tbody></table>
+          ))}{!d.byCarrier.length && <tr><td className="p-5 text-muted">Nothing shipped in 90 days.</td></tr>}</tbody></table></div>
         </Card>
         <Card title="Districts returning the most">
-          <table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{d.byDistrict.map((c) => (
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]"><tbody className="divide-y divide-line">{d.byDistrict.map((c) => (
             <tr key={c.district}><td className="px-4 py-2">{c.district}</td><td className="px-3 text-right tabular-nums text-muted">{c.returned} of {c.shipped}</td><td className="px-4 text-right font-semibold tabular-nums">{pct(c.returned, c.shipped)}</td></tr>
-          ))}{!d.byDistrict.length && <tr><td className="p-5 text-muted">No returns in 90 days.</td></tr>}</tbody></table>
+          ))}{!d.byDistrict.length && <tr><td className="p-5 text-muted">No returns in 90 days.</td></tr>}</tbody></table></div>
         </Card>
         <Card title="Why parcels came back">
           {d.reasons.length ? <ul className="divide-y divide-line text-[13.5px]">{d.reasons.map((r) => <li key={r.reason} className="flex justify-between px-4 py-2"><span>{REASON_LABEL[r.reason]}</span><span className="tabular-nums">{r.count}</span></li>)}</ul> : <p className="p-5 text-[14px] text-muted">No returns in 90 days.</p>}

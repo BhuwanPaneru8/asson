@@ -15,7 +15,7 @@ import { ktmDate } from "@/lib/pos";
 import { formatPrice } from "@/lib/utils";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { formatDateTime } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, choice } from "@/components/admin/ui";
 import { ChecklistCard, ReadButton } from "@/components/admin/ops-forms";
 
 export const metadata = { title: "Today" };
@@ -31,7 +31,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Today" description="Messages from HQ, today's checklists and open issues for your location." />
-      {locations.length > 1 && <div className="mb-4 flex flex-wrap gap-1.5">{locations.map((l) => <Link key={l.id} href={`/admin/today?store=${l.id}`} className={`rounded-full border px-3 py-1 text-[13px] ${l.id === here?.id ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>{l.name}</Link>)}</div>}
+      {locations.length > 1 && <div className="mb-4 choice-row">{locations.map((l) => <Link key={l.id} href={`/admin/today?store=${l.id}`} className={choice(l.id === here?.id)}>{l.name}</Link>)}</div>}
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-4">
           {!here ? <p className="text-[14px] text-muted">You aren&apos;t assigned to a location yet.</p>
@@ -50,7 +50,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <Card title={`From store visits · ${visits.actions.length} to fix`}>
               <ul className="divide-y divide-line">
                 {visits.toAck.map((v) => <li key={`ack-${v.number}`}><Link href={`/admin/visits/${v.number}`} className="flex items-center justify-between gap-3 px-5 py-3 text-[14px] hover:bg-cloud/40"><span><span className="text-muted">{visitRef(v.number)}</span> New visit report{v.score != null ? ` · ${v.score}%` : ""}</span><span className="shrink-0 text-[12.5px] font-medium">read and acknowledge</span></Link></li>)}
-                {visits.actions.map((a) => <li key={a.id}><Link href={`/admin/visits/${a.visit.number}`} className="flex items-center justify-between gap-3 px-5 py-3 text-[14px] hover:bg-cloud/40"><span className="min-w-0 truncate">{a.critical && <span className="mr-1 text-danger">●</span>}{a.text}</span><span className={`shrink-0 text-[12.5px] ${a.overdue ? "font-medium text-danger" : "text-muted"}`}>{a.overdue ? "overdue" : `by ${formatDateTime(a.dueAt)}`}</span></Link></li>)}
+                {visits.actions.map((a) => <li key={a.id}><Link href={`/admin/visits/${a.visit.number}`} className="flex items-center justify-between gap-3 px-5 py-3 text-[14px] hover:bg-cloud/40"><span className="min-w-0 truncate">{a.critical && <span className="mr-1.5 font-medium text-danger">Critical</span>}{a.text}</span><span className={`shrink-0 text-[12.5px] ${a.overdue ? "font-medium text-danger" : "text-muted"}`}>{a.overdue ? "overdue" : `by ${formatDateTime(a.dueAt)}`}</span></Link></li>)}
               </ul>
             </Card>
           )}

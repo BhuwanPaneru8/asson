@@ -81,7 +81,7 @@ export function PackingStation({ storeId, manager }: { storeId: string; manager:
       {order && (
         <div className="space-y-3">
           <p className="text-[15px]"><b>{formatOrderNumber(order.number)}</b>{order.slot ? <> · slot <b>{order.slot}</b> of wave W-{order.wave}</> : null}{order.express ? <span className="ml-2 rounded bg-danger/10 px-1.5 py-0.5 text-[12px] font-semibold text-danger">EXPRESS</span> : null}{order.pickup ? <span className="ml-2 text-[13px] text-muted">pickup at {order.pickup}</span> : null}</p>
-          {order.from.length > 1 && <p className="rounded-md bg-[#fbf1df] px-3 py-2 text-[13px] text-warn">Its items come from {order.from.join(" and ")}: wait until everything is here.</p>}
+          {order.from.length > 1 && <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">Its items come from {order.from.join(" and ")}: wait until everything is here.</p>}
           <form onSubmit={(e) => { e.preventDefault(); if (scan.trim()) scanItem(); }}>
             <input ref={itemRef} className={`${input} w-full font-mono placeholder:font-sans`} placeholder="Scan each item" value={scan} onChange={(e) => setScan(e.target.value)} aria-label="Scan item" />
           </form>

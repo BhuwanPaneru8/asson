@@ -35,7 +35,7 @@ export default async function ShopScorePage({ params }: { params: Promise<{ stor
   return (
     <>
       <PageHeader title={row.name} description={[row.district, row.province].filter(Boolean).join(" · ")} actions={<Link href="/admin/scorecard" className="text-[13.5px] underline underline-offset-4">All shops</Link>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mb-4 stat-strip stat-strip-5">
         {[["Operations score", row.opsScore === null ? "—" : `${row.opsScore}%`], ["Sales (30 d)", formatPrice(row.revenue)], ["Checklists done", row.checklistPct === null ? "—" : `${row.checklistPct}%`], ["Display score", row.displayAvg === null ? "—" : `${row.displayAvg}%`], ["Last visit", row.visitScore === null ? "—" : `${row.visitScore}%`]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className="mt-1 text-[22px] font-semibold tabular-nums">{v}</p></div></Card>
         ))}

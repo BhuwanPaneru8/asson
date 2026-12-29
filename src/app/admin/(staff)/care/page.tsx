@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/auth";
 import { CATEGORY_LABEL, CHANNEL_LABEL, careRef, careStats, listCases, STATUS_LABEL, type CareFilter } from "@/lib/care";
 import { scopeFor } from "@/lib/scope";
 import { cn, formatDateTime, formatOrderNumber, now } from "@/lib/utils";
-import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { Card, PageHeader, Pill, choice } from "@/components/admin/ui";
 
 export const metadata = { title: "Customer care" };
 
@@ -20,13 +20,13 @@ export default async function CarePage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Customer care" description="Every complaint and order problem, from the website, phone, WhatsApp, shops and social media, in one queue." actions={<Link href="/admin/care/new" className="h-10 rounded-md bg-ink px-4 py-2.5 text-[14px] font-medium text-white">Log a case</Link>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mb-4 stat-strip stat-strip-5">
         {[["Need a reply", stats.open, false], ["Overdue", stats.overdue, stats.overdue > 0], ["Median first reply (30 d)", stats.medianFirstReplyHours == null ? "—" : stats.medianFirstReplyHours < 1 ? `${Math.round(stats.medianFirstReplyHours * 60)} min` : `${stats.medianFirstReplyHours.toFixed(1)} h`, false], ["Received · resolved (30 d)", `${stats.received} · ${stats.resolved}`, false], ["Satisfied (4–5★, 30 d)", stats.csat === null ? "—" : `${stats.csat}% · ${stats.avgRating}★ (${stats.rated})`, stats.csat !== null && stats.csat < 70]].map(([l, v, bad]) => (
           <Card key={String(l)}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[22px] font-semibold tabular-nums", bad && "text-danger")}>{v}</p></div></Card>
         ))}
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        {VIEWS.map(([v, l]) => <Link key={v} href={`/admin/care?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ""}`} className={cn("rounded-full border px-3 py-1 text-[13px]", v === view ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l}</Link>)}
+        {VIEWS.map(([v, l]) => <Link key={v} href={`/admin/care?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ""}`} className={choice(v === view)}>{l}</Link>)}
         <form action="/admin/care" className="ml-auto flex gap-1"><input type="hidden" name="view" value={view} /><input name="q" defaultValue={q} placeholder="Phone, name, C-12, AS000123" aria-label="Search cases" className="h-8 w-56 rounded-md border border-line bg-white px-2 text-[13px]" /><button className="h-8 rounded-md border border-line px-2 text-[13px]">Search</button></form>
       </div>
       <Card>

@@ -40,7 +40,7 @@ export default async function DealerPage({ params }: { params: Promise<{ id: str
     <>
       <div className="print:hidden">
         <PageHeader title={d.businessName} description={`${dealerNo(d.number)} · PAN ${d.pan} · ${d.address}, ${d.district} · ${d.contactName}, ${d.phone}`} actions={can(me, "dealers") && d.active ? <Link href={`/admin/dealers/${id}/order`} className="flex h-10 items-center rounded-md bg-ink px-4 text-[14px] text-white">New order</Link> : undefined} />
-        {!d.active && <p className="mb-4 rounded-md bg-[#fbe9e7] px-4 py-3 text-[14px] text-danger">On hold: no new orders and nothing can be sent until the owner lifts it. Payments can still be recorded.</p>}
+        {!d.active && <p className="mb-4 rounded-md bg-danger-soft px-4 py-3 text-[14px] text-danger">On hold: no new orders and nothing can be sent until the owner lifts it. Payments can still be recorded.</p>}
         <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">{facts.map(([l, v, bad]) => (
           <div key={l} className="bg-white p-4"><dt className="text-[12.5px] text-muted">{l}</dt><dd className={cn("mt-0.5 text-[16px] font-semibold tabular-nums", bad && "text-danger")}>{v}</dd></div>
         ))}</dl>

@@ -35,7 +35,7 @@ test("a cashier follows their handbook path: reads a page, passes its questions,
   // a link to where it happens in the system works
   await page.goto("/admin/handbook/sys-pos");
   await expect(page.getByRole("heading", { name: "Point of sale (the till)" })).toBeVisible();
-  await expect(page.locator("ol").first()).toContainText("Scan");
+  await expect(page.locator("#main ol").first()).toContainText("Scan");
 
   // the manager's view
   await page.context().clearCookies({ name: /^(?!asson_consent$)/ });

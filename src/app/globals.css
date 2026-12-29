@@ -12,6 +12,13 @@
   --color-success: #2f6b45;
   --color-warn: #8f5a0f; /* 5.5:1 on paper — AA for small text */
   --color-danger: #b42318;
+  /* quiet backgrounds behind status words (pills, notices); the word itself uses the colour above */
+  --color-canvas: #f7f6f3; /* the back office's page, behind white cards */
+  --color-success-soft: #e8f1eb;
+  --color-warn-soft: #fbf1df;
+  --color-danger-soft: #fbe9e7;
+  --color-info: #2f5583;
+  --color-info-soft: #e8eef5;
 
   --font-sans: var(--font-inter), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-serif), var(--font-deva-serif), ui-serif, Georgia, serif;
@@ -41,6 +48,30 @@
   padding-inline: 1rem;
   @media (width >= 48rem) { padding-inline: 2rem; }
   @media (width >= 80rem) { padding-inline: 3rem; }
+}
+
+/* A row of figures in one frame, split by hairlines (back office). Each child is one figure. */
+@utility stat-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: white;
+  @media (width >= 64rem) { grid-template-columns: repeat(var(--stats, 4), minmax(0, 1fr)); }
+  && > * { min-width: 0; border-width: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--color-line); }
+}
+@utility stat-strip-5 { --stats: 5; }
+
+/* "Pick one" buttons in a line: they wrap on a wide screen and slide on a phone, so the page itself starts higher up. */
+@utility choice-row {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+  & > * { flex-shrink: 0; }
+  @media (width >= 48rem) { flex-wrap: wrap; overflow: visible; }
 }
 
 @utility no-scrollbar {

@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 import { scopeFor } from "@/lib/scope";
 import { cashierReport, networkAlerts, networkReport, type Grouping } from "@/lib/network";
 import { cn, formatPrice } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, Change } from "@/components/admin/ui";
 
 export const metadata = { title: "Network" };
 
@@ -22,7 +22,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
   const [{ rows, total }, cashiers, alerts] = await Promise.all([networkReport({ days, scope, group }), cashierReport({ days, scope }), networkAlerts(scope)]);
   const href = (q: Record<string, string>) => `/admin/network?${new URLSearchParams({ days: String(days), group, ...q })}`;
   const chip = (on: boolean) => cn("rounded-md px-3 py-1.5 text-[13px]", on ? "bg-ink text-white" : "border border-line bg-white hover:border-ink");
-  const growth = (g: number | null) => (g == null ? <span className="text-muted">new</span> : <span className={g >= 0 ? "text-success" : "text-danger"}>{g >= 0 ? "▲" : "▼"} {Math.abs(g)}%</span>);
+  const growth = (g: number | null) => (g == null ? <span className="text-muted">new</span> : <Change percent={g} />);
   const tile = (l: string, v: React.ReactNode, sub: React.ReactNode) => <div className="rounded-lg border border-line bg-white p-4"><p className="text-[12px] uppercase tracking-wider text-muted">{l}</p><p className="mt-1 text-[22px] font-semibold tabular-nums">{v}</p><p className="text-[12.5px] text-muted">{sub}</p></div>;
 
   return (
@@ -34,7 +34,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
         {(["location", "district", "province"] as const).map((g) => <Link key={g} href={href({ group: g })} className={chip(group === g)}>By {g}</Link>)}
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 stat-strip stat-strip-5">
         {tile("Revenue", formatPrice(total.revenue), <>{growth(total.growth)} vs previous {days} days</>)}
         {tile("Units sold", total.units.toLocaleString("en-IN"), `${total.orders.toLocaleString("en-IN")} orders`)}
         {tile("Locations", total.locations, scope.all ? "active" : "yours")}

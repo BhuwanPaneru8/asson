@@ -29,7 +29,7 @@ export function CareForm({ defaults }: { defaults: { name: string; phone: string
         });
       }}
     >
-      {err.error && !err.fields && <p role="alert" className="bg-[#fbe9e7] p-3 text-[14px] text-danger sm:col-span-2">{err.error}</p>}
+      {err.error && !err.fields && <p role="alert" className="bg-danger-soft p-3 text-[14px] text-danger sm:col-span-2">{err.error}</p>}
       <Field label={t("care.name")} error={err.fields?.name}><Input value={f.name} onChange={set("name")} autoComplete="name" required /></Field>
       <Field label={t("care.phone")} error={err.fields?.phone}><Input value={f.phone} onChange={set("phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="98XXXXXXXX" required /></Field>
       <Field label={t("care.email")} error={err.fields?.email}><Input value={f.email} onChange={set("email")} type="email" autoComplete="email" /></Field>
@@ -52,7 +52,7 @@ export function CareReply({ token }: { token: string }) {
   const [pending, start] = useTransition();
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await replyToCareCase(token, body); if (r.ok) { setBody(""); setError(""); router.refresh(); } else setError(r.error); }); }}>
-      {error && <p role="alert" className="bg-[#fbe9e7] p-3 text-[14px] text-danger">{error}</p>}
+      {error && <p role="alert" className="bg-danger-soft p-3 text-[14px] text-danger">{error}</p>}
       <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("care.replyPlaceholder")} aria-label={t("care.replyPlaceholder")} rows={3} />
       <Button type="submit" loading={pending} disabled={body.trim().length < 2}>{t("care.reply")}</Button>
     </form>

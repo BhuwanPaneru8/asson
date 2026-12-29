@@ -46,20 +46,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Finance"
         description={`Profit & loss for ${label}. A sale counts on the day it's delivered or collected (till sales at once), a return on the day it comes in, and goods at the cost recorded when they sold.`}
-        actions={<form className="flex flex-wrap gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Go</button><Link href={`/admin/finance/shops?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Profit by shop</Link><Link href={`/admin/finance/budgets?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Budgets</Link><Link href="/admin/finance/bank" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Bank statements</Link><Link href={`/admin/finance/close?month=${month}`} className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Month-end close</Link><Link href="/admin/finance/invoices" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Tax invoices</Link><Link href="/admin/finance/vat" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">VAT</Link><Link href="/admin/finance/year" className="flex h-10 items-center rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Fiscal year</Link><Link href="/admin/finance/export" className="flex h-10 items-center rounded-md bg-ink px-3 text-[14px] text-white">Accounting export</Link></form>}
+        actions={<form className="flex gap-2"><input type="month" name="month" defaultValue={month} max={thisMonth} aria-label="Month" className="h-10 rounded-md border border-line bg-white px-3 text-[14px]" /><button className="h-10 rounded-md border border-line bg-white px-3 text-[14px] hover:border-ink">Show</button></form>}
       />
       <VatNote />
       {month === thisMonth && way.orders > 0 && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[14px]">On the way: {way.orders} online order{way.orders === 1 ? "" : "s"} worth {formatPrice(way.total)}. They count as sales when they&apos;re delivered or collected.</p>}
       {closed && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[14px]">{month} is closed: its expenses, bills and payments are locked. These are the figures saved when it was closed{old ? <>, under the <b>old rules</b> (sales counted when ordered, with VAT)</> : ""}. <Link href={`/admin/finance/close?month=${month}`} className="underline">Month-end close</Link></p>}
       {(pl.unitsWithoutCost > 0 || (!old && pl.lostWithoutCost > 0) || stock.skusWithoutCost > 0) && (
-        <p className="mb-4 flex gap-2 rounded-md bg-[#fbf1df] px-4 py-3 text-[14px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <p className="mb-4 flex gap-2 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           {pl.unitsWithoutCost > 0 && `${pl.unitsWithoutCost} units sold this month had no purchase cost, so profit is overstated. `}
           {!old && pl.lostWithoutCost > 0 && `${pl.lostWithoutCost} lost unit${pl.lostWithoutCost === 1 ? "" : "s"} had no purchase cost, so that loss isn't counted. `}
           {stock.skusWithoutCost > 0 && `${stock.skusWithoutCost} SKUs in stock have no cost — set it in the product editor or receive them through a purchase order.`}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-strip">
         {[
           ["Net sales", formatPrice(pl.netSales), old ? `${pl.orders} orders placed` : `${pl.orders} orders delivered or sold`],
           ["Gross profit", formatPrice(pl.grossProfit), `${pl.grossMargin}% margin`],
@@ -77,7 +77,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {row("Net sales", pl.netSales, { bold: true })}
             {!old && pl.vatCollected !== null && <p className="-mt-1 px-5 pb-1 text-[12px] text-muted">VAT collected on top: {formatPrice(pl.vatCollected)}. It belongs to the government and isn&apos;t in these figures.</p>}
             {row("Cost of goods sold", pl.cogs, { neg: true, muted: true })}
-            {!old && pl.supplierCredits > 0 && <p className="-mt-1 pb-1 pl-1 text-[12px] text-muted">after {formatPrice(pl.supplierCredits)} of supplier credits for damaged goods sent back</p>}
+            {!old && pl.supplierCredits > 0 && <p className="-mt-1 px-5 pb-1 text-[12px] text-muted">after {formatPrice(pl.supplierCredits)} of supplier credits for damaged goods sent back</p>}
             {row("Gross profit", pl.grossProfit, { bold: true })}
             {row("Delivery charged to customers", pl.deliveryIncome, { muted: true })}
             {!old && (pl.stockLost !== 0 || pl.courierClaims !== 0) && row("Lost stock (missing, damaged, lost by couriers)", pl.stockLost, { neg: true, muted: true })}

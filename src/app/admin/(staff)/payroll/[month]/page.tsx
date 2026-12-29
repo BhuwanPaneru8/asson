@@ -22,7 +22,7 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
     <>
       <PageHeader title={`Payroll ${r.month}`} description={`FY ${r.fiscalYear} · ${r.status === "PAID" ? `paid ${formatDateTime(r.paidAt!)}` : r.status === "APPROVED" ? `approved ${formatDateTime(r.approvedAt!)}, not paid yet` : "draft: rebuild after fixing the timesheet; adjust bonuses and absences per person"}`}
         actions={<div className="flex items-center gap-2"><a href={`/admin/payroll/${r.month}/export.csv`} className="rounded-md border border-line bg-white px-3 py-2 text-[13.5px] hover:border-ink">Download CSV</a><RunActions month={r.month} status={r.status} /></div>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 stat-strip stat-strip-5">
         {[["Net pay to staff", t.net], ["TDS to deposit (IRD)", t.tds], ["SSF to deposit", t.ssfEmployee + t.ssfEmployer], ["Gross salaries", t.gross], ["Cost to the company", t.cost]].map(([k, v]) => (
           <div key={k as string} className="rounded-lg border border-line bg-white p-4"><p className="text-[12px] uppercase tracking-wider text-muted">{k}</p><p className="mt-1 text-[20px] font-semibold tabular-nums">{formatPrice(v as number)}</p></div>
         ))}

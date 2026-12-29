@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Lock, Tag, X, Check, Plus, Sparkles, Store, Truck, ChevronDown } from "lucide-react";
+import { Lock, Tag, X, Check, Plus, Award, Store, Truck, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { placeOrder, quoteCheckout, type Quote } from "@/actions/checkout";
 import type { CartView } from "@/lib/cart";
@@ -145,7 +145,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
             )}
           </div>
 
-          {formError && <div role="alert" className="border border-danger/30 bg-[#fbe9e7] p-4 text-[14.5px] text-danger">{formError}</div>}
+          {formError && <div role="alert" className="border border-danger/30 bg-danger-soft p-4 text-[14.5px] text-danger">{formError}</div>}
 
           <Step n={1} title={t("co.contact")}>
             {!user && <p className="mb-4 text-[14px] text-muted">{rich(t("co.haveAccount"), { link: <Link href="/login?next=/checkout" className="font-medium text-ink underline underline-offset-4">{t("nav.signIn")}</Link> })}</p>}
@@ -220,7 +220,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
               {!rate ? (
                 <p className="border border-dashed border-line p-4 text-[14px] text-muted">{t("co.chooseDistrictFirst")}</p>
               ) : notServiceable ? (
-                <p className="border border-danger/30 bg-[#fbe9e7] p-4 text-[14px] text-danger">{t("co.notServiceable", { district, phone: store.supportPhone })}</p>
+                <p className="border border-danger/30 bg-danger-soft p-4 text-[14px] text-danger">{t("co.notServiceable", { district, phone: store.supportPhone })}</p>
               ) : (
                 ([
                   { id: "standard", label: t("co.standardTo", { district }), eta: etaText(t, rate), ok: true },
@@ -280,7 +280,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
 
             <div className="mt-5 border-t border-line pt-5">
               {coupon && quote?.ok && quote.coupon ? (
-                <div className="flex items-center justify-between bg-[#e6f1ea] px-3 py-2.5 text-[13.5px] text-success">
+                <div className="flex items-center justify-between bg-success-soft px-3 py-2.5 text-[13.5px] text-success">
                   <span className="flex items-center gap-2"><Tag className="h-4 w-4" /><span>{rich(t("co.applied"), { code: <b>{quote.coupon.code}</b> })}{quote.coupon.description ? ` — ${quote.coupon.description}` : ""}</span></span>
                   <button type="button" onClick={() => { setCoupon(undefined); setCouponInput(""); }} aria-label={t("co.removeCoupon")}><X className="h-4 w-4" /></button>
                 </div>
@@ -311,11 +311,11 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
                 {quote.points.usable > 0 || usePoints ? (
                   <label className="flex cursor-pointer items-start gap-2.5">
                     <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="mt-0.5 h-4 w-4 accent-ink" />
-                    <span><span className="flex items-center gap-1.5 font-medium"><Sparkles className="h-3.5 w-3.5" /> {t("co.usePoints", { n: quote.points.usable, amount: formatPrice(quote.points.usable * store.loyalty.pointValue) })}</span>
+                    <span><span className="flex items-center gap-1.5 font-medium"><Award className="h-3.5 w-3.5" /> {t("co.usePoints", { n: quote.points.usable, amount: formatPrice(quote.points.usable * store.loyalty.pointValue) })}</span>
                       <span className="text-muted">{t("co.pointsInfo", { n: quote.points.balance, pct: store.loyalty.maxRedeemPercent })}</span></span>
                   </label>
                 ) : (
-                  <p className="flex items-center gap-1.5 text-muted"><Sparkles className="h-3.5 w-3.5" /> {t("co.pointsFrom", { n: quote.points.balance, min: store.loyalty.minRedeem })}</p>
+                  <p className="flex items-center gap-1.5 text-muted"><Award className="h-3.5 w-3.5" /> {t("co.pointsFrom", { n: quote.points.balance, min: store.loyalty.minRedeem })}</p>
                 )}
               </div>
             )}

@@ -66,9 +66,9 @@ export function Inline({ text }: { text: string }) {
 }
 
 const TONE: Record<string, string> = {
-  rule: "border-danger/50 bg-[#fdf3f1]",
+  rule: "border-danger/50 bg-danger-soft",
   why: "border-accent/50 bg-accent-soft/50",
-  tip: "border-success/50 bg-[#f1f8f3]",
+  tip: "border-success/50 bg-success-soft",
 };
 
 export function HandbookText({ body }: { body: string }) {

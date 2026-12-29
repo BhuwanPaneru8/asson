@@ -4,8 +4,8 @@ import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { scopeFor } from "@/lib/scope";
 import { giftCardNo, maskedCard, parseGiftCardNo } from "@/lib/gift-card-shared";
-import { cn, formatDate, formatPrice } from "@/lib/utils";
-import { AdminPager, Card, PageHeader, Pill, Td, Th } from "@/components/admin/ui";
+import { formatDate, formatPrice } from "@/lib/utils";
+import { AdminPager, Card, PageHeader, Pill, Td, Th, choice } from "@/components/admin/ui";
 
 export const metadata = { title: "Gift cards" };
 
@@ -35,7 +35,7 @@ export default async function GiftCardsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Gift cards" description={`${formatPrice(owed._sum.balance ?? 0)} still to be spent on ${owed._count._all} card${owed._count._all === 1 ? "" : "s"}${scope.all ? "" : " sold at your shops"}. Cards are sold at the till.`} />
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        {VIEWS.map(([v, l]) => <Link key={v} href={href({ view: v })} className={cn("rounded-full border px-3 py-1 text-[13px]", v === view ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l}</Link>)}
+        {VIEWS.map(([v, l]) => <Link key={v} href={href({ view: v })} className={choice(v === view)}>{l}</Link>)}
         <form action="/admin/gift-cards" className="ml-auto flex gap-1"><input name="q" defaultValue={q} placeholder="GC-000012 or buyer's mobile" aria-label="Search gift cards" className="h-8 w-56 rounded-md border border-line bg-white px-2 text-[13px]" /><button className="h-8 rounded-md border border-line bg-white px-2 text-[13px]">Search</button></form>
       </div>
       <Card>

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { binOverview } from "@/lib/bins";
 import { cn } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, PageHeader, choice } from "@/components/admin/ui";
 import { BulkBins, ScanAssign } from "@/components/admin/bin-forms";
 
 export const metadata = { title: "Bins" };
@@ -20,8 +20,8 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title={`Bins · ${here.name}`} description="Where each size lives on the shelves. Pick lists, putaway and count sheets walk the bins in order, so one pass covers the floor." />
-      {locations.length > 1 && <div className="mb-4 flex flex-wrap gap-1.5">{locations.map((l) => <Link key={l.id} href={`/admin/bins?store=${l.id}`} className={cn("rounded-full border px-3 py-1 text-[13px]", l.id === here.id ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l.name}</Link>)}</div>}
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {locations.length > 1 && <div className="mb-4 choice-row">{locations.map((l) => <Link key={l.id} href={`/admin/bins?store=${l.id}`} className={choice(l.id === here.id)}>{l.name}</Link>)}</div>}
+      <div className="mb-4 stat-strip">
         {[["Bins", String(o.bins.length)], ["Stock with a bin", `${pct}%`], ["Sizes in stock with no bin", String(o.unbinnedCount)], ["Units in stock", o.units.total.toLocaleString("en-IN")]].map(([l, v]) => (
           <Card key={l}><div className="p-4"><p className="text-[12px] text-muted">{l}</p><p className={cn("mt-1 text-[20px] font-semibold tabular-nums", l.startsWith("Sizes") && o.unbinnedCount > 0 && "text-warn")}>{v}</p></div></Card>
         ))}
