@@ -8,7 +8,7 @@ export const SYSTEM_STOCK: HandbookPage[] = [
     summary: "Adding and editing products, sizes and colours, photos, prices, import, and Nepali names.",
     audience: ["buyer", "marketing", "owner", "ops-manager"],
     minutes: 6,
-    version: 1,
+    version: 2,
     open: [{ label: "Products", href: "/admin/products" }, { label: "Import", href: "/admin/products/import" }, { label: "Nepali names", href: "/admin/nepali" }],
     related: ["sys-inventory", "sys-coupons-markdowns", "sys-lookbook-reviews"],
     body: `## A product and its variants
@@ -31,7 +31,12 @@ Products → Import adds or updates many products at once from a spreadsheet. **
 ## Barcodes and labels
 Each SKU gets a Code 128 barcode. Print shelf or swing-tag labels from Labels.
 
-> **Rule:** only the owner (and jobs with catalogue editing) change prices. A price change takes effect everywhere at once: website and every till. For a sale, use Markdowns, which starts and ends by itself and puts prices back safely.`,
+## Who changes what
+- **Marketing**: names, descriptions, photos, tags and the lookbook. Prices, sizes and status are shown but locked.
+- **Buyer**: everything above, plus prices, new products and sizes, publishing, markdowns and import.
+- **Costs** need finance access, and **opening stock** needs stock-adjustment access. Otherwise a new size starts at 0 and stock arrives through purchasing.
+
+> **Rule:** only the owner and the buyer change prices. A price change takes effect everywhere at once: website and every till. For a sale, use Markdowns, which starts and ends by itself and puts prices back safely.`,
   },
   {
     slug: "sys-inventory",

@@ -4,8 +4,14 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "tl_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
+/** Staff are signed out after this long without opening or doing anything in the admin (proxy.ts keeps it going). */
+export const STAFF_IDLE_SECONDS = 60 * 60 * 12;
+/** How old a staff token gets before proxy.ts issues a fresh one, so it isn't re-signed on every request. */
+export const STAFF_RENEW_SECONDS = 60 * 15;
+
 /** m: this sign-in passed two-step verification (a code, a backup code or a trusted device). */
-export type SessionPayload = { sub: string; role: "CUSTOMER" | "CASHIER" | "STAFF" | "MANAGER" | "ADMIN"; v: number; m?: 1 };
+export type SessionPayload = { sub: string; role: "CUSTOMER" | "CASHIER" | "STAFF" | "MANAGER" | "ADMIN"; v: number; m?: 1; /** 0: gone when the browser closes ("remember me" off) */ p?: 0 };
+type Dated = SessionPayload & { iat: number; exp: number };
 
 function secret() {
   const s = process.env.AUTH_SECRET;
@@ -24,11 +30,24 @@ export async function signSession(payload: SessionPayload) {
     .sign(key());
 }
 
+/**
+ * The same staff session with its idle clock restarted. The 30 days since the real sign-in still end it, and a
+ * token too old or not yet due for renewal returns null.
+ */
+export async function renewStaffSession(s: SessionPayload, now = Date.now()): Promise<{ token: string; maxAge: number | undefined } | null> {
+  const { iat, exp, ...payload } = s as Dated;
+  const t = Math.floor(now / 1000);
+  if (s.role === "CUSTOMER" || !exp || t - iat < STAFF_RENEW_SECONDS || exp <= t) return null;
+  const token = await new SignJWT(payload).setProtectedHeader({ alg: "HS256" }).setIssuedAt(t).setExpirationTime(exp).sign(key());
+  return { token, maxAge: s.p === 0 ? undefined : exp - t };
+}
+
 export async function verifySession(token: string | undefined): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     if (payload.aud !== undefined || typeof payload.sub !== "string" || typeof payload.v !== "number") return null;
+    if (payload.role !== "CUSTOMER" && Date.now() / 1000 - (payload.iat ?? 0) > STAFF_IDLE_SECONDS) return null;
     return payload as unknown as SessionPayload;
   } catch {
     return null;

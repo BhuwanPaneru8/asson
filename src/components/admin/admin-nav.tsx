@@ -47,7 +47,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Pe
   { href: "/admin/insights", label: "Insights", icon: Lightbulb, perm: "insights", group: "Grow" },
   { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers", group: "Grow" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, perm: "coupons", group: "Grow" },
-  { href: "/admin/markdowns", label: "Markdowns", icon: BadgePercent, perm: "catalog.edit", group: "Grow" },
+  { href: "/admin/markdowns", label: "Markdowns", icon: BadgePercent, perm: "catalog.price", group: "Grow" },
   { href: "/admin/lookbook", label: "Lookbook", icon: Sparkles, perm: "catalog.edit", group: "Grow" },
   { href: "/admin/nepali", label: "Nepali names", icon: Languages, perm: "catalog.edit", group: "Grow" },
   { href: "/admin/reviews", label: "Reviews", icon: MessageSquare, perm: "reviews", group: "Grow" },
@@ -62,7 +62,6 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Pe
 export function AdminNav({ badges, who }: { badges: { orders: number; stock: number }; who: Subject }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const role = who;
   const mine = NAV.filter((n) => can(who, n.perm));
   const links = (
     <nav className="flex flex-col gap-0.5 p-3" aria-label="Staff menu">

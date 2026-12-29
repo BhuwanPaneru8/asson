@@ -134,7 +134,7 @@ If a page doesn't match what you see on screen, or something you do every day is
     summary: "The nine jobs, the four levels, approval limits, and why access is split the way it is.",
     audience: "all",
     minutes: 6,
-    version: 2,
+    version: 3,
     open: [{ label: "Team & access", href: "/admin/team" }, { label: "My approval PIN", href: "/admin/me" }],
     related: ["how-we-run", "sys-team-access"],
     body: `Everyone on the staff side has their **own login**, a **level** and a **job**.
@@ -157,7 +157,7 @@ Staff sign in at **/admin/login** (asson.bhuwanpaneru.com/admin/login, or just o
 | Customer care | Staff | Answers customers: the care queue, orders, customer details, reviews. |
 | Buyer / merchandiser | Manager | What to stock: products and prices, purchasing, production, markdowns, the demand forecast. |
 | Accountant | Manager | The books: finance, supplier bills and payments, VAT, bank, payroll, the activity log. |
-| Marketing | Staff | Product words and photos, the lookbook, coupons, reviews, what shoppers search. |
+| Marketing | Staff | Product words and photos (not prices), the lookbook, coupons up to 15% off, reviews, what shoppers search. |
 
 The owner can add or remove single permissions for one person (for example, a cashier who also counts stock at the warehouse). Only the owner can manage the team and the system settings.
 
@@ -168,7 +168,9 @@ The owner can add or remove single permissions for one person (for example, a ca
 | Store return or refund | needs a PIN | approves with PIN | approves with PIN |
 | Stock adjustment | no | yes, with reason | yes |
 | Close and lock the day | no | yes | yes |
-| Prices, costs, delivery rates | no | no | yes |
+| Prices | no | the buyer only | yes |
+| Costs, delivery rates | no | no | yes |
+| Refund of an online order | needs a PIN | yes | yes |
 
 Approvals happen on the spot: the manager types their **approval PIN** on the till. The PIN is personal, set in My approval PIN, and every approval is recorded with their name.
 

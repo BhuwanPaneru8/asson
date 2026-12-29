@@ -385,7 +385,7 @@ More of the right customers find us, buy and come back, with a brand that looks 
 ## Responsibilities
 - Product content: names, descriptions, fabric and fit notes, photos to the standard, Nepali names.
 - The lookbook and styling content; social media from our own photos.
-- Campaigns: festival plans with the buyer, coupons, markdown communication, ads measured with the pixels.
+- Campaigns: festival plans with the buyer, coupons up to 15% off (more needs the owner), markdown communication, ads measured with the pixels.
 - Reviews and customer feedback; answering what searches with no result tell us.
 - Growth numbers: visits, bag rate, conversion, repeat rate, cost per order from ads.
 

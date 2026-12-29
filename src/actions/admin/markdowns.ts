@@ -19,7 +19,7 @@ const ktm = (s: string) => new Date(`${s}:00+05:45`);
 
 const createSchema = z.object({ name: z.string().max(80), startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).or(z.literal("")) });
 export async function createEventAction(input: z.input<typeof createSchema>) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   const p = createSchema.safeParse(input);
   if (!p.success) return { ok: false as const, error: "Choose when the sale starts." };
   return run("createEvent", async () => (await db.$transaction((tx) => createEvent(tx, me, { name: p.data.name, startsAt: ktm(p.data.startsAt), endsAt: p.data.endsAt ? ktm(p.data.endsAt) : null }))).id);
@@ -27,7 +27,7 @@ export async function createEventAction(input: z.input<typeof createSchema>) {
 
 const addSchema = z.object({ eventId: z.string(), percentOff: z.number().nullable().optional(), price: z.number().int().nullable().optional(), productIds: z.array(z.string()).max(2000).optional(), categoryId: z.string().optional(), query: z.string().max(80).optional() });
 export async function addItemsAction(input: z.input<typeof addSchema>) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   const p = addSchema.safeParse(input);
   if (!p.success) return { ok: false as const, error: "Check the products and the markdown." };
   return run("addItems", async () => {
@@ -41,22 +41,22 @@ export async function addItemsAction(input: z.input<typeof addSchema>) {
   });
 }
 export async function setItemPriceAction(eventId: string, productId: string, price: number) {
-  await requirePermission("catalog.edit");
+  await requirePermission("catalog.price");
   return run("setItemPrice", () => db.$transaction((tx) => setItemPrice(tx, String(eventId), String(productId), Number(price))));
 }
 export async function removeItemAction(eventId: string, productId: string) {
-  await requirePermission("catalog.edit");
+  await requirePermission("catalog.price");
   return run("removeItem", () => db.$transaction((tx) => removeItem(tx, String(eventId), String(productId))));
 }
 export async function scheduleEventAction(eventId: string, allowBelowMargin: boolean) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   return run("scheduleEvent", () => db.$transaction((tx) => scheduleEvent(tx, me, String(eventId), { allowBelowMargin: !!allowBelowMargin }), { timeout: 60_000 }));
 }
 export async function endEventAction(eventId: string) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   return run("endEvent", () => db.$transaction((tx) => endEvent(tx, String(eventId), me), { timeout: 60_000 }));
 }
 export async function cancelEventAction(eventId: string) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   return run("cancelEvent", () => db.$transaction((tx) => cancelEvent(tx, me, String(eventId))));
 }

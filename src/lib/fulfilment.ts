@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { binMap, byBin } from "./bins";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { requireStoreAccess } from "./scope";
 import { transitionOrder, TransitionError } from "./orders";
 import { formatOrderNumber } from "./utils";

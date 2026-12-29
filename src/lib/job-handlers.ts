@@ -14,6 +14,7 @@ import { postRecurring } from "./shop-pl";
 import { runPriceEvents } from "./markdowns";
 import { sendMetaPurchase } from "./marketing";
 import { syncCbms } from "./cbms";
+import { pruneRateLimits } from "./rate-limit";
 
 // What each background job does. Handlers must be safe to run twice (a worker can die after the
 // work but before marking it done), so each one is idempotent or guarded by conditional updates.
@@ -54,9 +55,9 @@ export const HANDLERS = {
   "ads.purchase": { label: "Report a purchase to Meta (shoppers who accepted ad cookies)", run: (p) => sendMetaPurchase(p as Parameters<typeof sendMetaPurchase>[0]), maxAttempts: 4 },
   "markdowns.run": { label: "Start and end scheduled sales (prices)", run: () => runPriceEvents(), maxAttempts: 3, timeoutMs: 5 * MIN },
   "jobs.prune": {
-    label: "Tidy finished jobs",
+    label: "Tidy finished jobs and expired attempt counters",
     // finished bookkeeping rows only; dead jobs and errors stay until a human deals with them
-    run: async () => ({ deleted: (await db.job.deleteMany({ where: { status: "DONE", finishedAt: { lt: new Date(Date.now() - 30 * DAY) } } })).count }),
+    run: async () => ({ deleted: (await db.job.deleteMany({ where: { status: "DONE", finishedAt: { lt: new Date(Date.now() - 30 * DAY) } } })).count, limits: await pruneRateLimits() }),
     maxAttempts: 2,
   },
 } satisfies Record<string, Handler>;

@@ -1,7 +1,7 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
-import { rateLimit } from "./rate-limit";
+import { withinLimit } from "./rate-limit";
 import { effectivePermissions, type Permission, type Role } from "./permissions";
 import { audit } from "./audit";
 
@@ -12,7 +12,7 @@ import { audit } from "./audit";
  */
 export async function findApproverByPin(requesterId: string, pin: string | undefined, need: Permission, roles: Role[] = ["MANAGER", "ADMIN"]) {
   if (!pin || !/^\d{4,6}$/.test(pin)) return { ok: false as const, error: "Enter a 4–6 digit approval PIN." };
-  if (!rateLimit(`pin:${requesterId}`, 5, 10 * 60_000)) return { ok: false as const, error: "Too many PIN attempts. Wait 10 minutes." };
+  if (!(await withinLimit(`pin:${requesterId}`, 5, 10 * 60_000))) return { ok: false as const, error: "Too many PIN attempts. Wait 10 minutes." };
   const found = await db.user.findMany({ where: { role: { in: roles }, approvalPinHash: { not: null } }, select: { id: true, name: true, role: true, approvalPinHash: true, job: true, permAdd: true, permRemove: true } });
   const approvers = found.filter((a) => effectivePermissions(a.role, a.job, a.permAdd, a.permRemove).includes(need));
   for (const a of approvers) {

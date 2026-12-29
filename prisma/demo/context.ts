@@ -23,6 +23,7 @@ export function makeContext(opts: { products: P[]; shops: Record<string, Shop>; 
     allocations: [] as Prisma.OrderAllocationCreateManyInput[],
     tenders: [] as Prisma.TenderCreateManyInput[],
     payments: [] as Prisma.PaymentCreateManyInput[],
+    refunds: [] as Prisma.RefundCreateManyInput[],
     shifts: [] as (Prisma.ShiftCreateManyInput & { id: string })[],
     cash: [] as Prisma.CashEntryCreateManyInput[],
     deposits: [] as (Prisma.BankDepositCreateManyInput & { id: string })[],

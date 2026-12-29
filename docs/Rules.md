@@ -81,7 +81,7 @@ Error copy rules: say what happened, whether money moved, and what to do next. N
 - **MUST** hash passwords with bcrypt (cost ≥ 12). Never log or return them.
 - **MUST** keep sessions in httpOnly, `secure` (in production), `sameSite=lax` cookies. Bump `tokenVersion` on a password change and whenever someone joins or leaves the team (`lib/team.ts` does): the cookie's role only keeps customers out of `/admin`. Job and permission changes need no bump: pages read the person's level, job and permissions from the database on every request (`getCurrentUser`), so they apply on the next click.
 - **MUST** gate staff and admin pages and actions with `requirePermission("<permission>")` **inside** the page or action. Change who can do what only in `lib/permissions.ts`.
-- **MUST** rate-limit auth, order placement, order tracking, search suggestions and payment start.
+- **MUST** rate-limit auth, order placement, order tracking, search suggestions and payment start. Use `await withinLimit(…)` (stored); `withinMemoryLimit` only for busy, harmless routes.
 - **MUST** sanitise redirects (`safeNext`: only same-site paths).
 - **MUST** escape user text in regexes. Never put personal data (phone, email, address) in URLs or logs.
 - **MUST** keep secrets in env vars only. `.env` is never committed; `.env.example` lists every key with no values.

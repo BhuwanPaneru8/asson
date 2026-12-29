@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { getCategoryTree, searchCompletions, searchProducts, SEARCH_VERSION } from "@/lib/catalog";
 import { trendingSearches } from "@/lib/search-stats";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinMemoryLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 
 const suggest = unstable_cache(
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   // one letter: just ways to finish the word, like a shop assistant who's heard it before
   if (q.length === 1) return NextResponse.json({ products: [], categories: [], completions: await searchCompletions(q, 6) }, { headers: { "Cache-Control": "public, max-age=300" } });
   const ip = clientIp(req.headers);
-  if (!rateLimit(`suggest:${ip}`, 120, 60_000)) return NextResponse.json({ products: [], categories: [] }, { status: 429 });
+  if (!withinMemoryLimit(`suggest:${ip}`, 120, 60_000)) return NextResponse.json({ products: [], categories: [] }, { status: 429 });
   const data = await suggest(q.toLowerCase());
   return NextResponse.json(data, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } });
 }

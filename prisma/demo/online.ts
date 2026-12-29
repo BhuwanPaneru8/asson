@@ -160,6 +160,15 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     if (online) c.rows.payments.push({ orderId: id, provider: online, status: "COMPLETED", amount: total, reference: `${online === "ESEWA" ? "es" : "kh"}-${id}`, providerRef: `${online === "ESEWA" ? "0" : "pidx"}${int(100000000, 999999999)}`, providerTxn: `T${int(10000000, 99999999)}`, createdAt: new Date(t.getTime() + 60_000), updatedAt: new Date(t.getTime() + 120_000) });
     if (pointsRedeemed && cust.id) c.point(cust.id, -pointsRedeemed, "REDEEM", t, id, `Used on ${c.ref(number)}`);
 
+    // sent back by wallet the next day, recorded by the operations manager (who may approve it). The newest are still
+    // to be sent. No dice here: the rest of the demo year must stay the same.
+    const refund = (amount: number, since: Date): "PAID" | "REFUNDED" => {
+      const sent = new Date(since.getTime() + DAY);
+      if (amount > 0 && sent > NOW) return "PAID";
+      if (amount > 0) c.rows.refunds.push({ orderId: id, amount, method: online === "KHALTI" ? "KHALTI_QR" : "ESEWA_QR", reference: `RF${number}`, recordedById: staff.desk.id, approvedById: staff.desk.id, createdAt: sent });
+      return "REFUNDED";
+    };
+
     const delivered = tOf("DELIVERED");
     let pointsEarned = 0, shiftId: string | null = null, cashierId: string | null = null;
     if (delivered) {
@@ -182,7 +191,7 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     const cancelled = tOf("CANCELLED");
     const damagedBack = outcome === "rto" && !!cancelled && chance(0.15);
     if (cancelled) {
-      if (paymentStatus === "PAID") paymentStatus = "REFUNDED";
+      if (paymentStatus === "PAID") paymentStatus = refund(total, cancelled);
       // back where the units came from, or at the pickup shop if they had been moved there; a parcel back
       // from the courier goes on sale where it arrived (the warehouse) unless it was damaged
       for (const a of alloc) {
@@ -209,7 +218,7 @@ export function onlineOrders(c: Ctx, o: { rates: Map<string, Rate>; coupons: Cou
     }
     const returned = tOf("RETURNED");
     if (returned) {
-      if (paymentStatus === "PAID") paymentStatus = "REFUNDED";
+      if (paymentStatus === "PAID") paymentStatus = refund(total - shippingFee, returned);
       for (const a of alloc) c.ledger.add(a.storeId, a.variantId, a.quantity, "RETURN_RESTOCK", returned, { orderId: id, actorId: staff.desk.id });
       // the credit note for what was paid for the goods (the delivery charge isn't refunded)
       const net = subtotal - discount - pointsDiscount;

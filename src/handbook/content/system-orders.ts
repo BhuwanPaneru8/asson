@@ -8,7 +8,7 @@ export const SYSTEM_ORDERS: HandbookPage[] = [
     summary: "The order lifecycle, what each status means, confirming COD orders, and changing or cancelling.",
     audience: ["warehouse", "care", "shop-manager", "ops-manager", "owner"],
     minutes: 7,
-    version: 1,
+    version: 2,
     open: [{ label: "Orders", href: "/admin/orders" }],
     related: ["sop-confirm-orders", "sys-fulfilment", "sop-online-changes", "sys-care"],
     body: `Every online order moves through fixed steps. The system only allows the next valid step, records who moved it, and sends the customer an SMS at each important one.
@@ -36,6 +36,17 @@ The system picks the location automatically: one location with the whole order f
 
 ## Changing an order
 Before packing, an order can be changed instead of cancelled: **size swap, fewer items, new address**. Stock and money follow exactly (a cheaper size reduces the COD amount). Customers can make these changes themselves on their order page; care staff can do it on the admin order page for phone customers. After delivery, a wrong size is an **exchange**: a free new order with the new size; the rider collects the old one.
+
+## Money to send back
+Cancelling an order that was already paid, or receiving a whole return, doesn't send any money by itself. The order shows **refund due** until someone sends it and records it.
+1. Find them in Orders → **Refund due**, or on Needs attention.
+2. Send the money by eSewa, Khalti or bank, or choose **store credit**.
+3. On the order page, record how it was sent and the **transaction number**. A manager approves, or types their approval PIN.
+
+The customer gets an SMS, and the record can't be changed afterwards. Cash refunds are only given at a till, so the drawer stays right.
+
+## Marking a payment received
+Only people who handle cash or finance can mark an online payment as received. They must give the method and the transaction number, and each number can be used once.
 
 ## The order page
 Shows everything about one order: items, customer, address, delivery (Standard or Express), payment (COD or Prepaid), discounts with reasons, points earned, SMS sent, the activity timeline and exchanges. Print the packing slip or label from here.

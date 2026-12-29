@@ -13,7 +13,8 @@ export type Permission =
   | "dashboard"
   | "orders"
   | "catalog.view"
-  | "catalog.edit"
+  | "catalog.edit" // words, photos, tags, lookbook
+  | "catalog.price" // prices, new products and sizes, publishing, markdowns
   | "inventory.adjust"
   | "customers"
   | "team.manage"
@@ -43,7 +44,7 @@ const MAP: Record<StaffRole, Permission[]> = {
   CASHIER: ["pos.sell", "catalog.view", "stock.count", "self.time"],
   STAFF: ["dashboard", "orders", "catalog.view", "reviews", "transfers", "stock.count", "self.time", "care"],
   MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care"],
-  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care"],
+  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "catalog.price", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care"],
 };
 
 export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Customer", CASHIER: "Cashier", STAFF: "Fulfilment staff", MANAGER: "Manager", ADMIN: "Owner" };
@@ -65,7 +66,8 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
   customers: { label: "Customer list and details", group: "Orders" },
   reviews: { label: "Moderate product reviews", group: "Orders" },
   "catalog.view": { label: "See products and stock levels", group: "Stock" },
-  "catalog.edit": { label: "Edit products, prices, photos, lookbook, markdowns", group: "Stock" },
+  "catalog.edit": { label: "Edit products' words, photos and tags, the lookbook", group: "Stock" },
+  "catalog.price": { label: "Set prices, add products and sizes, publish, markdowns", group: "Stock" },
   "inventory.adjust": { label: "Adjust stock, damaged stock", group: "Stock" },
   "stock.count": { label: "Count stock, bins", group: "Stock" },
   transfers: { label: "Transfers between shops, replenishment", group: "Stock" },
@@ -100,9 +102,9 @@ export const JOBS: Job[] = [
   { key: "cashier", label: "Cashier", description: "Sells at the till and counts stock. Nothing else.", role: "CASHIER", permissions: MAP.CASHIER },
   { key: "warehouse", label: "Warehouse & fulfilment", description: "Picks, packs and ships online orders, moves stock between locations, counts and receives.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "orders", "catalog.view", "transfers", "stock.count"] },
   { key: "care", label: "Customer care", description: "Answers customers: the care queue, orders, customer details and reviews.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "orders", "customers", "care", "reviews", "catalog.view"] },
-  { key: "buyer", label: "Buyer / merchandiser", description: "Decides what to stock: products and prices, purchasing, production, markdowns, the demand forecast.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "catalog.view", "catalog.edit", "purchasing", "production", "insights", "stock.count", "transfers"] },
+  { key: "buyer", label: "Buyer / merchandiser", description: "Decides what to stock: products and prices, purchasing, production, markdowns, the demand forecast.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "catalog.view", "catalog.edit", "catalog.price", "purchasing", "production", "insights", "stock.count", "transfers"] },
   { key: "accountant", label: "Accountant", description: "The books: finance, supplier bills and payments, VAT, bank, payroll and the activity log.", role: "MANAGER", permissions: [...EVERYONE, "dashboard", "finance", "purchasing", "payroll", "audit", "closing", "catalog.view"] },
-  { key: "marketing", label: "Marketing", description: "Products' words and photos, the lookbook, coupons, reviews and what shoppers search.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "catalog.view", "catalog.edit", "coupons", "reviews", "insights"] },
+  { key: "marketing", label: "Marketing", description: "Products' words and photos, the lookbook, coupons up to 15% off, reviews and what shoppers search.", role: "STAFF", permissions: [...EVERYONE, "dashboard", "catalog.view", "catalog.edit", "coupons", "reviews", "insights"] },
 ];
 export const jobOf = (key: string | null | undefined) => JOBS.find((j) => j.key === key);
 
@@ -143,6 +145,19 @@ export const isStaffRole = (role: Role | null | undefined): role is StaffRole =>
 export function discountLimitPercent(role: Role): number {
   return role === "ADMIN" ? 100 : role === "MANAGER" ? 15 : role === "CASHIER" ? 5 : 0;
 }
+
+/** Largest coupon (as % of the smallest order it works on) someone may create or switch on without the owner:
+ *  the same 15% a manager may approve at the till. */
+export const COUPON_LIMIT_PERCENT = 15;
+
+/** What a coupon can take off at most, as a % of the order. Free delivery takes nothing off the goods. */
+export function couponPercent(c: { type: "PERCENT" | "FIXED" | "FREE_SHIPPING"; value: number; minSubtotal: number }): number {
+  if (c.type === "FREE_SHIPPING") return 0;
+  if (c.type === "PERCENT") return c.value;
+  return c.minSubtotal > 0 ? (c.value / c.minSubtotal) * 100 : 100; // no minimum: it could be the whole order
+}
+
+export const couponWithinLimit = (role: Role, c: Parameters<typeof couponPercent>[0]) => role === "ADMIN" || couponPercent(c) <= COUPON_LIMIT_PERCENT;
 
 /** Where a staff member lands in the admin: the till for cashiers, else the dashboard, else Today. */
 export function homeFor(who: Subject) {

@@ -101,7 +101,10 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
     setAddr((a) => (a.phone === phone ? { ...a, phone: next } : a));
     setPhone(next);
   };
-  const set = (k: keyof typeof addr) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setAddr({ ...addr, [k]: e.target.value });
+  // always change the latest address, never a copy from an earlier render: typing while the page is still loading
+  // used to wipe the district remembered from the product page
+  const put = (part: Partial<typeof addr>) => setAddr((a) => ({ ...a, ...part }));
+  const set = (k: keyof typeof addr) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => put({ [k]: e.target.value });
 
   return (
     <div className="container-page py-8 md:py-12">
@@ -189,14 +192,14 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
             {addressId === "new" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t("co.fullName")} error={errors["address.fullName"]}><Input value={addr.fullName} onChange={set("fullName")} autoComplete="name" aria-invalid={!!errors["address.fullName"]} /></Field>
-                <Field label={t("co.phone")} error={errors["address.phone"]} hint={addr.phone && addr.phone === phone ? t("co.phoneSame") : undefined}><Input value={addr.phone} onChange={(e) => setAddr({ ...addr, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" autoComplete="tel-national" aria-invalid={!!errors["address.phone"]} /></Field>
+                <Field label={t("co.phone")} error={errors["address.phone"]} hint={addr.phone && addr.phone === phone ? t("co.phoneSame") : undefined}><Input value={addr.phone} onChange={(e) => put({ phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" autoComplete="tel-national" aria-invalid={!!errors["address.phone"]} /></Field>
                 <Field label={t("co.district")} error={errors["address.district"]} hint={addr.district && rate ? t("co.districtHint", { province: provinceOf(addr.district) ?? "", eta: etaText(t, rate) }) : undefined}>
                   <DistrictSelect value={addr.district} onChange={set("district")} placeholder={t("de.choose")} aria-invalid={!!errors["address.district"]} />
                 </Field>
                 <Field label={t("co.city")} error={errors["address.city"]}><Input value={addr.city} onChange={set("city")} autoComplete="address-level2" placeholder={t("co.cityPh")} aria-invalid={!!errors["address.city"]} /></Field>
                 <Field label={t("co.line1")} className="sm:col-span-2" error={errors["address.line1"]}><Input value={addr.line1} onChange={set("line1")} autoComplete="address-line1" placeholder={t("co.line1Ph")} aria-invalid={!!errors["address.line1"]} /></Field>
                 <Field label={t("co.landmark")} hint={t("co.landmarkHint")}><Input value={addr.line2} onChange={set("line2")} autoComplete="address-line2" placeholder={t("co.landmarkPh")} /></Field>
-                <Field label={t("co.postal")} error={errors["address.postalCode"]}><Input value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" autoComplete="postal-code" aria-invalid={!!errors["address.postalCode"]} /></Field>
+                <Field label={t("co.postal")} error={errors["address.postalCode"]}><Input value={addr.postalCode} onChange={(e) => put({ postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" autoComplete="postal-code" aria-invalid={!!errors["address.postalCode"]} /></Field>
                 {user && <label className="flex items-center gap-2 text-[14px] sm:col-span-2"><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} className="h-4 w-4 accent-ink" /> {t("co.saveAddr")}</label>}
               </div>
             )}

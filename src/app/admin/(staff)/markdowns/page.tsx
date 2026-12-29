@@ -9,7 +9,7 @@ export const metadata = { title: "Markdowns" };
 const TONE: Record<string, "success" | "warn" | "neutral" | "danger"> = { LIVE: "success", SCHEDULED: "warn", DRAFT: "neutral", ENDED: "neutral", CANCELLED: "neutral" };
 
 export default async function MarkdownsPage() {
-  await requirePermission("catalog.edit");
+  await requirePermission("catalog.price");
   const [events, slow] = await Promise.all([eventsList(), suggestions()]);
   const draft = events.find((e) => e.status === "DRAFT");
   return (

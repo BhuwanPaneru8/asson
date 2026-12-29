@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { can, type Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { CATEGORY_LABEL, issueRef, issueStats, listIssues, STATUS_LABEL, type IssueFilter } from "@/lib/issues";
 import { scopeFor, storeFilter } from "@/lib/scope";
 import { cn, formatDateTime, formatPrice, now } from "@/lib/utils";

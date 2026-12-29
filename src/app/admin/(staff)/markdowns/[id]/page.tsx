@@ -13,7 +13,7 @@ import { AddProducts, EventActions, ItemPrice } from "@/components/admin/markdow
 export const metadata = { title: "Sale" };
 
 export default async function MarkdownPage({ params }: { params: Promise<{ id: string }> }) {
-  const me = await requirePermission("catalog.edit");
+  const me = await requirePermission("catalog.price");
   const id = (await params).id;
   const [p, results, categories] = await Promise.all([preview(id), eventResults(id), db.category.findMany({ select: { id: true, name: true, parent: { select: { name: true } } } }).then((cs) => cs.map((c) => ({ id: c.id, name: c.parent ? `${c.parent.name} › ${c.name}` : c.name })).sort((a, b) => a.name.localeCompare(b.name)))]);
   if (!p) notFound();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, effectivePermissions, homeFor, JOBS, jobOf, OWNER_ONLY, PERMISSION_INFO, PERMISSIONS } from "@/lib/permissions";
+import { can, couponPercent, couponWithinLimit, effectivePermissions, homeFor, JOBS, jobOf, OWNER_ONLY, PERMISSION_INFO, PERMISSIONS } from "@/lib/permissions";
 
 describe("jobs and access", () => {
   it("every permission is described for the team screen, and every job uses only real permissions", () => {
@@ -23,6 +23,17 @@ describe("jobs and access", () => {
     expect(effectivePermissions("STAFF", "warehouse", [], ["self.time"])).toContain("self.time"); // everyone keeps Today and their own time
     expect(effectivePermissions("STAFF", "warehouse", ["made.up"])).not.toContain("made.up");
     expect(effectivePermissions("CUSTOMER", "owner")).toEqual([]);
+  });
+
+  it("the buyer sets prices; marketing edits words and makes coupons, without prices", () => {
+    const [buyer, mkt] = [jobOf("buyer")!.permissions, jobOf("marketing")!.permissions];
+    expect(buyer).toEqual(expect.arrayContaining(["catalog.edit", "catalog.price"]));
+    expect(mkt).toEqual(expect.arrayContaining(["catalog.edit", "coupons"]));
+    expect(mkt).not.toContain("catalog.price");
+    expect(couponPercent({ type: "FIXED", value: 300, minSubtotal: 2000 })).toBe(15);
+    expect(couponPercent({ type: "FIXED", value: 300, minSubtotal: 0 })).toBe(100); // could be a whole order
+    expect(couponWithinLimit("STAFF", { type: "PERCENT", value: 16, minSubtotal: 0 })).toBe(false);
+    expect(couponWithinLimit("ADMIN", { type: "PERCENT", value: 90, minSubtotal: 0 })).toBe(true);
   });
 
   it("people without a job keep the classic set for their role (nobody loses access on upgrade)", () => {

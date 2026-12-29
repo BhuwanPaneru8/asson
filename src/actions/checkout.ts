@@ -15,7 +15,7 @@ import { getDeliveryRates } from "@/lib/delivery";
 import { rateFor, etaLabel } from "@/lib/delivery-shared";
 import { addressSchema, fieldErrors, phoneSchema, type AddressInput } from "@/lib/validators";
 import { onlinePaymentsEnabled } from "@/lib/payments";
-import { rateLimit } from "@/lib/rate-limit";
+import { limitReached, withinLimit } from "@/lib/rate-limit";
 import { after } from "next/server";
 import { dispatchNotifications, queueOrderNotice } from "@/lib/notifications";
 import { formatPrice } from "@/lib/utils";
@@ -45,6 +45,9 @@ async function pointsFor(userId: string | undefined, bagAfterCoupon: number, wan
   return { balance, usable, used: want ? usable : 0 };
 }
 
+/** Unknown coupon or store-credit codes one network may try in 15 minutes. */
+const CODE_TRIES = 15;
+
 /** Live price quote for the checkout summary. Always recomputed on the server. */
 async function quoteCheckoutImpl(input: { couponCode?: string; shippingMethod: string; district?: string; usePoints?: boolean; pickup?: boolean }): Promise<Quote> {
   const [cart, user] = await Promise.all([getCart(), getCurrentUser()]);
@@ -57,13 +60,19 @@ async function quoteCheckoutImpl(input: { couponCode?: string; shippingMethod: s
     : { known: false, serviceable: true, codAvailable: true, expressAvailable: false, eta: null };
   const code = input.couponCode?.trim().toUpperCase();
   const lines = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity }));
-  const coupon = code ? await db.coupon.findUnique({ where: { code } }) : null;
+  // store-credit codes are money: stop anyone trying codes until one works. Only unknown codes count, so shoppers
+  // who type a real coupon (even one their bag is too small for) never run out of tries.
+  const guess = code ? `code:${clientIp(await headers())}` : "";
+  const blocked = !!code && (await limitReached(guess, CODE_TRIES));
+  const coupon = code && !blocked ? await db.coupon.findUnique({ where: { code } }) : null;
   // not a coupon? it may be a friend's referral code (first orders only; re-checked with phone and email at order time)
-  const referral = code && !coupon ? await resolveReferral(db, code, { userId: user?.id, email: user?.email }, cart.subtotal) : null;
+  const referral = code && !blocked && !coupon ? await resolveReferral(db, code, { userId: user?.id, email: user?.email }, cart.subtotal) : null;
+  if (code && !blocked && !coupon && !referral) await withinLimit(guess, CODE_TRIES, 15 * 60_000);
   const check = referral ? referral.check : code ? evaluateCoupon(coupon, cart.subtotal) : null;
   const couponDiscount = check?.ok ? check.discount : 0;
   const points = await pointsFor(user?.id, cart.subtotal - couponDiscount, !!input.usePoints);
   const totals = computeTotals(lines, { method, rate, coupon: check, pointsDiscount: pointsValue(points.used) });
+  if (blocked) return { ok: false, error: "Too many attempts. Please try again in a few minutes.", totals, delivery, points };
   if (check && !check.ok) return { ok: false, error: check.reason, totals, delivery, points };
   return { ok: true, totals, delivery, points, ...(check?.ok ? { coupon: { code: check.coupon.code, description: check.coupon.description } } : {}) };
 }
@@ -99,7 +108,8 @@ async function placeOrderImpl(input: z.input<typeof orderSchema>): Promise<Place
 
   const h = await headers();
   const ip = clientIp(h);
-  if (!rateLimit(`order:${ip}`, 20, 60 * 60_000)) return { error: "Too many orders from this network. Please try again later." };
+  if (data.couponCode && (await limitReached(`code:${ip}`, CODE_TRIES))) return { error: "Too many attempts. Please try again in a few minutes." };
+  if (!(await withinLimit(`order:${ip}`, 20, 60 * 60_000))) return { error: "Too many orders from this network. Please try again later." };
 
   const cart = await getCart();
   if (!cart.id || cart.lines.length === 0) return { error: "Your bag is empty." };

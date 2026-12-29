@@ -2,11 +2,12 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { store as storeCfg } from "./config";
-import { type Permission, type Role, type Subject, can } from "./permissions";
+import { type Permission, type Subject, can } from "./permissions";
 import { ktmDate } from "./pos";
 import type { Scope } from "./scope";
 import { addDays, rosterOverview, weekStartOf } from "./rosters";
 import { pulse } from "./pulse";
+import { REFUND_DUE } from "./refunds";
 import { swapsToApprove } from "./shift-swaps";
 import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
@@ -110,6 +111,11 @@ export async function attention(user: { id: string; role: string; permissions?: 
         ${ids ? Prisma.sql`WHERE e."storeId" = ANY(${ids})` : Prisma.empty}
         GROUP BY 1, 2 HAVING SUM(e."quantity") > 0 AND MIN(e."createdAt") FILTER (WHERE e."kind" = 'IN') < (${new Date(now.getTime() - 30 * DAY)}::timestamptz AT TIME ZONE 'UTC')) x`;
     add("damaged", "warn", r?.n ?? 0, (n) => `${s(n, "damaged size")} held over 30 days: repair, write off or send back`, "/admin/damaged");
+  })());
+
+  if (can(role, "orders") && can(role, "approve.return")) jobs.push((async () => {
+    const due = await db.order.count({ where: { ...REFUND_DUE, ...(ids ? { allocations: { some: { storeId: { in: ids } } } } : {}) } });
+    add("refunds-due", "danger", due, (n) => `${s(n, "refund")} to send for cancelled or returned orders`, "/admin/orders?pay=REFUND_DUE");
   })());
 
   if (can(role, "finance")) jobs.push((async () => {

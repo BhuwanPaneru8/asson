@@ -10,6 +10,7 @@ import { reverseReferral, rewardReferrer } from "./referrals";
 import { formatOrderNumber, formatPrice } from "./utils";
 import { cancelExchangeFor } from "./exchanges";
 import { creditRemainder, issueInvoice } from "./invoices";
+import { refundOwed, returnedAtTill } from "./refunds";
 
 export { STATUS_LABEL, TRANSITIONS, CUSTOMER_CANCELLABLE } from "./order-status";
 import { statusLabel, transitionsFor } from "./order-status";
@@ -52,7 +53,9 @@ export async function transitionOrder(opts: {
       data.trackingNumber = opts.shipping.trackingNumber || order.trackingNumber;
     }
     if (to === "DELIVERED" && order.paymentMethod === "COD") data.paymentStatus = "PAID";
-    if ((to === "CANCELLED" || to === "RETURNED") && order.paymentStatus === "PAID") data.paymentStatus = "REFUNDED";
+    // no money has moved yet: a paid order stays PAID ("refund due") until the refund is recorded (lib/refunds.ts).
+    // Only when nothing is owed (free exchange orders, or a till already gave it all back) is it settled here.
+    if ((to === "CANCELLED" || to === "RETURNED") && order.paymentStatus === "PAID" && refundOwed({ ...order, status: to }, await returnedAtTill(tx, orderId)).amount === 0) data.paymentStatus = "REFUNDED";
 
     // optimistic concurrency: only succeeds if nobody else moved the order meanwhile
     const res = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data });

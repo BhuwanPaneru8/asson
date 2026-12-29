@@ -6,7 +6,7 @@ import { audit, type AuditActor } from "./audit";
 import { store as storeCfg } from "./config";
 import { deadStock } from "./insights";
 import { queuePriceDrops } from "./stock-alerts";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { formatPrice } from "./utils";
 
 // Markdowns and price events. HQ plans a sale (Dashain, end of season, clearance): which products, at what

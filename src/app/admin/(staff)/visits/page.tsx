@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { can, type Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { scopeFor } from "@/lib/scope";
 import { cn, formatDate } from "@/lib/utils";
 import { STATUS_LABEL, visitOverview, visitRef, type TemplateSection } from "@/lib/visits";

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
-import { can, type Role } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { store as storeCfg } from "@/lib/config";
 import { ktmDate } from "@/lib/pos";
 import { scopeFor } from "@/lib/scope";

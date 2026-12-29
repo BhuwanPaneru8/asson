@@ -167,6 +167,8 @@ async function main() {
   await db.$executeRawUnsafe(`TRUNCATE "StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
   // issued invoices and credit notes can't be deleted (triggers): TRUNCATE them and their prints/CBMS outbox, and restart numbering
   await db.$executeRawUnsafe(`TRUNCATE "CbmsSync", "InvoicePrint", "CreditNote", "TaxInvoice", "InvoiceSeries"`);
+  // refunds can't be deleted either; attempt counters from an earlier run mustn't lock the demo accounts out
+  await db.$executeRawUnsafe(`TRUNCATE "Refund", "RateLimit"`);
   // closed months and filed VAT returns lock expenses, bills and payments (triggers): clear them before wiping
   await db.monthClose.deleteMany();
   await db.vatReturn.deleteMany();

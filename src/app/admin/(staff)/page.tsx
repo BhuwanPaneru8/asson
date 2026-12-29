@@ -120,7 +120,7 @@ export default async function Dashboard() {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card title="Daily revenue · last 30 days" className="xl:col-span-2">
           <RevenueChart data={daily.map((d) => ({ day: new Date(d.day).toISOString(), revenue: Number(d.revenue), orders: Number(d.orders) }))} />
         </Card>
@@ -141,7 +141,7 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card title="Recent orders" className="xl:col-span-2" action={<Link href="/admin/orders" className="text-[13px] underline">View all</Link>}>
           <div className="overflow-x-auto">
             <table className="w-full text-[14px]">

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+import { ktmDate } from "@/lib/pos";
 import { addDays, publishWeek, rosterVsActual, saveWeek } from "@/lib/rosters";
 import { absenceList, decideAbsence, findNoShows, reopenAbsence } from "@/lib/absences";
 import { decideLeave, requestLeave } from "@/lib/people";
@@ -88,6 +89,17 @@ describe("missed shifts (absences)", () => {
     await tx((x) => decideLeave(x, sita, lr.id, true));
     expect(await db.absence.findFirstOrThrow({ where: { date: day(2) } })).toMatchObject({ status: "LEAVE", leaveRequestId: lr.id });
     expect(await db.absence.count({ where: { status: "OPEN" } })).toBe(3); // the other days are still to decide
+  });
+
+  it("a shift from long ago still shows under decisions once it's decided, so it can be taken back", async () => {
+    await findNoShows(t(day(6), "20:00"));
+    const old = await db.absence.findFirstOrThrow({ where: { date: day(0) } });
+    await db.absence.update({ where: { id: old.id }, data: { date: addDays(ktmDate(), -60) } });
+    await tx((x) => decideAbsence(x, sita, old.id, { decision: "UNPAID" }));
+    const mine = { all: false, storeIds: [ktm.id] };
+    expect((await absenceList(mine)).decided.map((a) => a.id)).toEqual([old.id]);
+    await db.absence.update({ where: { id: old.id }, data: { decidedAt: new Date(Date.now() - 60 * 86_400_000) } });
+    expect((await absenceList(mine)).decided).toHaveLength(0); // decided long ago too: off the list
   });
 
   it("payroll counts unpaid absences, waits for every one to be decided, and locks them once approved", async () => {

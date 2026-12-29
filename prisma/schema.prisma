@@ -531,6 +531,7 @@ model Order {
   exchangeFor      Exchange?         @relation("ExchangeReplacement")
   invoice          TaxInvoice?
   posExceptions    PosException[]
+  refund           Refund?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -2854,7 +2855,7 @@ model HandbookRead {
   userId    String
   slug      String
   version   Int
-  readAt    DateTime @default(now())
+  readAt    DateTime  @default(now())
   /// best percentage on the page's questions (null: page has none, or not tried)
   quizScore Int?
   quizAt    DateTime?
@@ -2975,6 +2976,38 @@ model TaxInvoice {
 }
 
 /// A credit note (sales return) against one invoice. Same rules: numbered per year and series, never changed.
+/// Money sent back for an online order that was cancelled after payment, or returned whole. Till returns keep their
+/// refund on `Return`. An order stays PAID ("refund due") until this row exists. Append-only (trigger).
+model Refund {
+  id             String       @id @default(cuid())
+  /// one refund per order, always for everything still owed
+  orderId        String       @unique
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount         Int // paisa, delivery charge included when deliveryAmount > 0
+  /// how much of `amount` is the delivery charge
+  deliveryAmount Int          @default(0)
+  method         RefundMethod
+  /// transaction or transfer number (never empty, except store credit, which has a code)
+  reference      String?
+  voucherCode    String?
+  note           String?
+  recordedById   String
+  approvedById   String
+  createdAt      DateTime     @default(now())
+
+  @@index([createdAt])
+}
+
+/// Counters for sign-in, code and PIN attempts, shared by every app process and kept across deploys.
+/// `key` is a hash: no phone, email or IP is stored.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
 model CreditNote {
   id         String         @id @default(cuid())
   /// e.g. CN-FLAGSHIP-8384-000004

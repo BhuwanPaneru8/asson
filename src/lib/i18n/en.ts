@@ -508,6 +508,7 @@ export const en = {
   "paystatus.PAID": "paid",
   "paystatus.FAILED": "failed",
   "paystatus.REFUNDED": "refunded",
+  "paystatus.REFUND_DUE": "refund on its way",
   "track.body": "Enter your order number and the mobile number or email you ordered with.",
   "track.number": "Order number",
   "track.contact": "Mobile number or email",

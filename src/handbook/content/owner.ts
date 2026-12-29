@@ -262,7 +262,7 @@ Fix the price (or end the markdown). Orders already placed at a clearly wrong pr
     summary: "How the owner keeps access tight: accounts, two-step sign-in, permissions, PINs, the activity log and outside accounts.",
     audience: ["owner"],
     minutes: 6,
-    version: 2,
+    version: 3,
     restricted: "team.manage",
     related: ["sys-team-access", "sys-activity", "hiring-leaving"],
     body: `## Monthly access review (15 minutes)
@@ -274,6 +274,7 @@ Fix the price (or end the markdown). Orders already placed at a clearly wrong pr
 ## Built-in protections
 - Passwords are stored scrambled (never readable); sign-in attempts are rate-limited, so guessing locks out.
 - **Two-step sign-in**: owners and managers always need a code from an authenticator app after their password; you can require it for anyone else in [Team & access](/admin/team). Codes are rate-limited too, and every failure is recorded.
+- **Idle sign-out**: staff are signed out after 12 hours without use, and must sign in again at least every 30 days.
 - Every session can be ended at once by removing access.
 - Approval PINs are personal and recorded on every approval.
 - Staff can only act at their own locations.

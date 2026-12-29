@@ -56,7 +56,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         ].map(([l, v, s]) => <Card key={l} className="p-5"><p className="text-[13px] text-muted">{l}</p><p className="mt-1 text-[18px] font-semibold tabular-nums sm:whitespace-nowrap sm:text-[22px]">{v}</p><p className="text-[12.5px] text-muted">{s}</p></Card>)}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card title={`Profit & loss · ${label}`}>
           <div className="py-2 text-[14px]">
             {row("Gross sales", pl.gross)}
@@ -72,27 +72,27 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </div>
         </Card>
         <Card title="Most profitable products">
-          <table className="w-full text-[13.5px]">
+          <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead><tr className="text-left text-[11.5px] uppercase tracking-wider text-muted"><th className="px-5 py-2">Product</th><th className="text-right">Units</th><th className="text-right">Revenue</th><th className="text-right">Profit</th><th className="px-5 text-right">Margin</th></tr></thead>
             <tbody className="divide-y divide-line">
               {pl.products.slice(0, 12).map((p) => (
                 <tr key={p.id}><td className="px-5 py-2"><Link href={`/admin/products/${p.id}`} className="hover:underline">{p.name}</Link></td><td className="text-right tabular-nums">{p.units}</td><td className="text-right tabular-nums">{formatPrice(p.revenue)}</td><td className="text-right font-medium tabular-nums">{formatPrice(p.profit)}</td><td className={`px-5 text-right tabular-nums ${p.margin < 30 ? "text-warn" : ""}`}>{p.margin}%</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {!pl.products.length && <p className="p-5 text-muted">No sales this month.</p>}
         </Card>
       </div>
 
       <Card title="Expenses" className="mt-4">
         <ExpenseForm defaultDate={month === thisMonth ? ktmDate() : `${month}-01`} locations={locations} />
-        <table className="w-full text-[13.5px]">
+        <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
           <tbody className="divide-y divide-line">
             {expenses.map((e) => (
               <tr key={e.id}><td className="px-5 py-2 text-muted">{formatDate(`${e.date}T12:00:00+05:45`)}</td><td>{EXPENSE_LABEL[e.category]}</td><td>{e.description}{e.paidVia ? <span className="text-muted"> · {e.paidVia}</span> : null}</td><td className="text-[12.5px] text-muted">{e.store?.name ?? "HQ"}</td><td className={`px-5 text-right tabular-nums ${e.amount < 0 ? "text-success" : ""}`}>{formatPrice(e.amount)}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {!expenses.length && <p className="px-5 pb-5 text-muted">No expenses recorded for this month.</p>}
       </Card>
 

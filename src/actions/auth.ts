@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword, getCurrentUser } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/cart";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { phoneSchema } from "@/lib/validators";
 import { homeFor, isStaffRole, twoFactorStep } from "@/lib/permissions";
 import { beginSignIn } from "@/lib/two-factor";
@@ -40,7 +40,7 @@ async function loginImpl(_: AuthState, form: FormData): Promise<AuthState> {
   if (!parsed.success) return { error: "Enter a valid email and password." };
   const { email, password } = parsed.data;
 
-  if (!rateLimit(await clientKey("login", email), 8, 15 * 60_000)) {
+  if (!(await withinLimit(await clientKey("login", email), 8, 15 * 60_000))) {
     const target = await db.user.findUnique({ where: { email }, select: { id: true, name: true, role: true } });
     if (target && isStaffRole(target.role)) await audit(db, null, { action: "auth.login_blocked", entity: ["User", target.id], summary: `Too many sign-in attempts for staff account ${email} — blocked for 15 minutes` });
     return { error: "Too many attempts. Please wait a few minutes and try again." };
@@ -71,7 +71,7 @@ async function registerImpl(_: AuthState, form: FormData): Promise<AuthState> {
     return { fieldErrors };
   }
   const { name, email, phone, password } = parsed.data;
-  if (!rateLimit(await clientKey("register", "x"), 10, 60 * 60_000)) return { error: "Too many sign-ups from this network. Try again later." };
+  if (!(await withinLimit(await clientKey("register", "x"), 10, 60 * 60_000))) return { error: "Too many sign-ups from this network. Try again later." };
 
   const exists = await db.user.findUnique({ where: { email }, select: { id: true } });
   if (exists) return { fieldErrors: { email: "An account with this email already exists. Sign in instead?" } };
@@ -120,7 +120,7 @@ const remembered = (v: unknown) => v !== false;
 
 /** Step 1: who is this? Says whether there's an account and what they can sign in with. */
 async function identifyImpl(raw: string): Promise<{ ok: true; kind: "phone" | "email"; exists: boolean; firstName: string | null; codes: boolean; staff: boolean; reset: Partial<Record<ResetVia, string>> } | { ok: false; error: string }> {
-  if (!rateLimit(await clientKey("identify", "x"), 40, 10 * 60_000)) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+  if (!(await withinLimit(await clientKey("identify", "x"), 40, 10 * 60_000))) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
   const id = parseIdentifier(raw);
   if (!id) return { ok: false, error: "Enter a mobile number (98XXXXXXXX) or an email address." };
   const { user, ambiguous } = await findAccount(id);
@@ -148,7 +148,7 @@ async function signInWithPasswordImpl(input: { identifier: string; password: str
   const area = input.area === "staff" ? "staff" : "shop";
   const id = parseIdentifier(input.identifier ?? "");
   if (!id || !input.password) return { ok: false, error: "Enter your password." };
-  if (!rateLimit(await clientKey("login", id.value), 8, 15 * 60_000)) {
+  if (!(await withinLimit(await clientKey("login", id.value), 8, 15 * 60_000))) {
     const { user } = await findAccount(id);
     if (user && isStaffRole(user.role)) await audit(db, null, { action: "auth.login_blocked", entity: ["User", user.id], summary: `Too many sign-in attempts for staff account ${user.email} — blocked for 15 minutes` });
     return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
@@ -168,7 +168,7 @@ async function signInWithPasswordImpl(input: { identifier: string; password: str
 async function sendCodeImpl(input: { identifier: string; purpose: "LOGIN" | "RESET" }): Promise<{ ok: true; testCode?: string } | { ok: false; error: string }> {
   const id = parseIdentifier(input.identifier ?? "");
   if (!id || id.kind !== "phone") return { ok: false, error: "Codes go to mobile numbers. Enter yours (98XXXXXXXX)." };
-  if (!rateLimit(await clientKey("code", id.value), 6, 15 * 60_000)) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+  if (!(await withinLimit(await clientKey("code", id.value), 6, 15 * 60_000))) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
   const { user } = await findAccount(id);
   if (input.purpose === "RESET" && !user) return { ok: false, error: "There's no account with that number." };
   if (user && isStaffRole(user.role)) return { ok: false, error: "Staff sign in with their password. Ask the owner for a new sign-in link if you've forgotten it." };
@@ -224,7 +224,7 @@ async function createAccountImpl(input: { identifier: string; name: string; emai
     for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
     return { ok: false, fieldErrors };
   }
-  if (!rateLimit(await clientKey("register", "x"), 10, 60 * 60_000)) return { ok: false, error: "Too many sign-ups from this network. Try again later." };
+  if (!(await withinLimit(await clientKey("register", "x"), 10, 60 * 60_000))) return { ok: false, error: "Too many sign-ups from this network. Try again later." };
   const d = parsed.data;
   if (await db.user.findUnique({ where: { email: d.email }, select: { id: true } })) return { ok: false, fieldErrors: { email: "An account with this email already exists. Sign in instead?" } };
   if (d.phone && (await db.user.count({ where: { phone: d.phone } }))) return { ok: false, fieldErrors: { phone: "An account with this number already exists. Sign in instead?" } };
@@ -254,7 +254,7 @@ async function sendResetImpl(input: { identifier: string; via: ResetVia }, limit
   const id = parseIdentifier(input.identifier ?? "");
   if (!id) return { ok: false, error: "Enter a mobile number (98XXXXXXXX) or an email address." };
   if (!["sms", "whatsapp", "email"].includes(input.via)) return { ok: false, error: "Choose how to get your code." };
-  if (limit && !rateLimit(await clientKey("reset-code", id.value), 6, 15 * 60_000)) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+  if (limit && !(await withinLimit(await clientKey("reset-code", id.value), 6, 15 * 60_000))) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
   const { user } = await findAccount(id);
   if (!user) return { ok: false, error: "There's no account with that number or email." };
   if (isStaffRole(user.role)) return { ok: false, error: "Staff sign in with their password. Ask the owner for a new sign-in link if you've forgotten it." };
@@ -272,7 +272,7 @@ async function sendResetImpl(input: { identifier: string; via: ResetVia }, limit
 async function askResetHelpImpl(input: { identifier: string }): Promise<{ ok: true; caseNumber: number; already: boolean } | { ok: false; error: string }> {
   const id = parseIdentifier(input.identifier ?? "");
   if (!id) return { ok: false, error: "Enter a mobile number (98XXXXXXXX) or an email address." };
-  if (!rateLimit(await clientKey("reset-help", id.value), 3, 60 * 60_000)) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+  if (!(await withinLimit(await clientKey("reset-help", id.value), 3, 60 * 60_000))) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
   const { user } = await findAccount(id);
   if (!user) return { ok: false, error: "There's no account with that number or email." };
   if (isStaffRole(user.role)) return { ok: false, error: "Staff sign in with their password. Ask the owner for a new sign-in link if you've forgotten it." };

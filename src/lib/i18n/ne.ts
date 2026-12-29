@@ -499,6 +499,7 @@ export const ne: Record<keyof typeof en, string> = {
   "paystatus.PAID": "तिरिएको",
   "paystatus.FAILED": "असफल",
   "paystatus.REFUNDED": "फिर्ता गरिएको",
+  "paystatus.REFUND_DUE": "रकम फिर्ता हुँदैछ",
   "track.body": "आफ्नो अर्डर नम्बर र अर्डर गर्दा दिएको मोबाइल नम्बर वा इमेल लेख्नुहोस्।",
   "track.number": "अर्डर नम्बर",
   "track.contact": "मोबाइल नम्बर वा इमेल",

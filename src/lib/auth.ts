@@ -45,7 +45,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
  * Staff sign-ins go through beginSignIn (lib/two-factor.ts), which decides whether a second step comes first.
  */
 export async function createSession(user: { id: string; role: CurrentUser["role"]; tokenVersion: number }, opts: { remember?: boolean; twoFactor?: boolean } = {}) {
-  const token = await signSession({ sub: user.id, role: user.role, v: user.tokenVersion, ...(opts.twoFactor ? { m: 1 as const } : {}) });
+  const token = await signSession({ sub: user.id, role: user.role, v: user.tokenVersion, ...(opts.twoFactor ? { m: 1 as const } : {}), ...(opts.remember === false ? { p: 0 as const } : {}) });
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,

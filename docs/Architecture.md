@@ -64,13 +64,13 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Commerce | Catalogue, search, cart, checkout | `lib/catalog.ts`, `lib/cart.ts`, `actions/cart.ts`, `actions/checkout.ts`, `app/(shop)` | ✅ |
 | Payments | eSewa, Khalti, COD, reconciliation | `lib/payments/*`, `app/api/payments/*`, `app/api/cron/payments` | 🟡 |
 | Orders and fulfilment | State machine, events, packing slip; waves, scan packing, courier manifests (hand-over ships every parcel in one transaction), failed deliveries and returns to origin, online size exchanges | `lib/orders.ts`, `lib/order-status.ts`, `lib/fulfilment.ts`, `lib/manifests.ts`, `lib/deliveries.ts`, `lib/exchanges.ts`, `actions/admin/orders.ts` | ✅ |
-| Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (no costing yet) |
+| Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (weighted-average cost, see Procurement) |
 | Customers | Accounts, addresses, wishlist, reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
-| POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ core; returns ⬜ |
+| POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
-| Returns | Store returns and exchanges, store credit | `actions/returns.ts`, `components/pos/return-panel.tsx` | ✅ |
+| Returns and refunds | Store returns and exchanges, store credit; the money sent back for cancelled or returned online orders | `actions/returns.ts`, `components/pos/return-panel.tsx`; `lib/refunds.ts`, `components/admin/order-money.tsx` | ✅ |
 | Shipping | NCM integration | — | ⬜ Phase 6 |
 | Reporting | Dashboard, daily closing | `app/admin/page.tsx` | 🟡 |
 
@@ -168,6 +168,8 @@ erDiagram
 
 | `Variant.costPrice` / `OrderItem.unitCost` | Weighted-average cost (owner-only) and the cost snapshotted on each sale line, so profit never changes retroactively |
 | `Return` / `ReturnItem` | Store return against any delivered order: lines with condition (RESELLABLE restocks, DAMAGED quarantined), refund method, approver, voucher code, idempotency `clientRef` |
+| `Refund` | Money sent back for an online order cancelled after payment or returned whole: amount, method, reference, who recorded and who approved. One per order, append-only (trigger). Until it exists the order stays PAID, shown as "refund due" |
+| `RateLimit` | Counters behind `withinLimit` (sign-in, codes, PINs, orders, coupon guessing): shared by all processes, kept across deploys, keys hashed |
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
@@ -272,9 +274,12 @@ Transitions are defined once in `lib/order-status.ts` and applied by `transition
 ### 8.2 Auth and authorisation
 
 - Session is a signed JWT in the httpOnly cookie `tl_session` (30 days), containing `{sub, role, v, m?}`; `m: 1` means the sign-in passed two-step verification.
+- **Staff idle limit:** a staff session ends 12 hours after it was last used (`STAFF_IDLE_SECONDS`). `proxy.ts` re-issues the token every 15 minutes of use, keeping the original 30-day expiry. Shoppers keep the plain 30 days.
 - `getCurrentUser()` checks the token against the DB **and** `tokenVersion`. Bumping the version signs the user out everywhere (password change, role change, two-step reset). For staff who use or must use two-step sign-in it also needs `m`, so a session from before it was required stops working on the next click.
 - **Two-step sign-in for staff** (`lib/two-factor.ts`, pure parts in `lib/two-factor-core.ts`): required for MANAGER and ADMIN (`TWO_FACTOR_ROLES` / `twoFactorStep` in `lib/permissions.ts`), and for anyone the owner ticks in Team & access (`User.twoFactorRequired`); optional for others from My account & security (`/admin/me`). After the password (`beginSignIn`, also used by invite links) a 10-minute `tl_2fa` token, signed with a separate key and audience so it can never pass as a session, sends them to `/login/two-factor`: set up an authenticator app (QR code, confirm with a code, 10 backup codes shown once) or type a code. Methods: TOTP (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step, each step accepted once via `totpLastStep`), SMS through the outbox (`LoginCode` purpose `MFA`, only when `codeMode()` isn't `off`), or a backup code (HMAC-SHA256 hash, single use). Secrets are AES-256-GCM encrypted with `TWO_FACTOR_KEY` (fallback: a key derived from `AUTH_SECRET`; each value records its key). "Trust this device for 30 days" sets `tl_trust_<hash of user id>`, a JWT tied to `tokenVersion`. Tries: 8 per network and 20 per person per 15 minutes. Audit actions: `auth.2fa_enabled`, `auth.2fa_disabled`, `auth.2fa_failed`, `auth.2fa_blocked`, `auth.2fa_backup_used`, `auth.2fa_backup_codes`, `team.2fa_reset`, `team.2fa_required`, and `auth.login` says how the second step was passed. Customers never see it.
 - Authorisation is **permission-based**: `lib/permissions.ts` maps CASHIER, STAFF, MANAGER and ADMIN to permissions (`pos.sell`, `orders`, `closing`, `approve.discount`, `catalog.edit`, `delivery`, …). Pages and actions call `requirePermission(p)`; the admin menu filters with `can(role, p)`. Approvers authorise till discounts with a bcrypt-hashed PIN (rate-limited).
+- **Prices are separate from words:** `catalog.price` (owner, buyer) covers prices, new products and sizes, publishing, markdowns and import; `catalog.edit` (also marketing) covers words, photos, tags and the lookbook. Costs need `finance`; opening stock needs `inventory.adjust`.
+- **Content Security Policy** (`next.config.ts`) on every page: scripts, frames and form targets only from us, the ad pixels and the payment and sign-in providers. Inline scripts are still allowed, because Next's own need a per-request nonce, which would stop pages being cached.
 - `proxy.ts` gives a fast redirect for `/account` and `/admin`. **This is not the security boundary.** Every page and server action re-checks with `requireUser`, `requireStaff` or `requireAdmin`.
 - Guest orders are reachable by unguessable cuid. Account orders are visible only to their owner and staff (`lib/order-access.ts`).
 

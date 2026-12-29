@@ -91,14 +91,14 @@ export default async function SystemPage({ searchParams }: { searchParams: Promi
         {tile("Open errors", openErrors, openErrors ? "grouped below" : "all clear", openErrors > 0)}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card title="Scheduled work">
-          <table className="w-full text-[13.5px]">
+          <table className="w-full table-fixed text-[13.5px]">
             <tbody className="divide-y divide-line">
               {RECURRING.map((r, i) => (
                 <tr key={r.type}>
                   <td className="px-5 py-2.5"><p className="font-medium">{HANDLERS[r.type as JobType].label}</p><p className="font-mono text-[11.5px] text-muted">{r.type} · {EVERY_LABEL(r.everyMs)}</p></td>
-                  <td className="px-3 text-right text-[12.5px] text-muted">{lastDone[i]?.finishedAt ? <>last ran {formatDateTime(lastDone[i]!.finishedAt!)}<br /><span className="font-mono">{short(lastDone[i]!.result)}</span></> : "not run yet"}</td>
+                  <td className="px-3 py-2.5 text-right text-[12.5px] text-muted [overflow-wrap:anywhere]">{lastDone[i]?.finishedAt ? <>last ran {formatDateTime(lastDone[i]!.finishedAt!)}<br /><span className="font-mono">{short(lastDone[i]!.result)}</span></> : "not run yet"}</td>
                 </tr>
               ))}
             </tbody>

@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth";
 import type { OrderStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { STATUS_LABEL } from "@/lib/orders";
+import { REFUND_DUE } from "@/lib/refunds";
 import { parseOrderNumber } from "@/lib/utils";
 import { PageHeader, Card } from "@/components/admin/ui";
 import { OrdersTable } from "@/components/admin/orders-table";
@@ -25,6 +26,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const toCall = { status: "PENDING" as const, paymentMethod: "COD" as const, channel: "ONLINE" as const, callOutcome: { not: "CONFIRMED" as const } };
   if (sp.call === "1") Object.assign(where, toCall);
   if (sp.pay === "COD" || sp.pay === "ONLINE" || sp.pay === "IN_STORE") where.paymentMethod = sp.pay;
+  if (sp.pay === "REFUND_DUE") where.AND = [REFUND_DUE];
   if (q) {
     const n = parseOrderNumber(q);
     where.OR = [
@@ -68,7 +70,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <form className="mb-4 flex flex-wrap gap-2" action="/admin/orders">
         {status && <input type="hidden" name="status" value={status} />}
         <input name="q" aria-label="Search orders" defaultValue={q} placeholder="Search order #, email, phone or AWB" className="h-10 w-full max-w-sm rounded-md border border-line bg-white px-3 text-[14px] outline-none focus:border-ink" />
-        <select name="pay" aria-label="Payment" defaultValue={sp.pay ?? ""} className="h-10 rounded-md border border-line bg-white px-3 text-[14px]"><option value="">All payments</option><option value="COD">COD</option><option value="ONLINE">Prepaid</option><option value="IN_STORE">Store sales</option></select>
+        <select name="pay" aria-label="Payment" defaultValue={sp.pay ?? ""} className="h-10 rounded-md border border-line bg-white px-3 text-[14px]"><option value="">All payments</option><option value="COD">COD</option><option value="ONLINE">Prepaid</option><option value="IN_STORE">Store sales</option><option value="REFUND_DUE">Refund due</option></select>
         <button className="h-10 rounded-md bg-ink px-4 text-[14px] text-white">Search</button>
         {(q || sp.pay) && <Link href={qs({ q: undefined, pay: undefined })} className="flex h-10 items-center px-2 text-[14px] underline">Clear</Link>}
       </form>

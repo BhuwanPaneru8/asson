@@ -7,7 +7,7 @@ import { createSession } from "@/lib/auth";
 import { beginSignIn } from "@/lib/two-factor";
 import { homeFor } from "@/lib/permissions";
 import { acceptInvite, TeamError, redeemResetLink } from "@/lib/team";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 import { clientIp } from "@/lib/client-ip";
 
@@ -19,7 +19,7 @@ const schema = z.object({
 
 /** A new team member sets their password from the owner's invite link, then lands in the staff area. */
 export async function setPasswordFromInvite(input: z.input<typeof schema>): Promise<{ ok: false; error: string }> {
-  if (!rateLimit(`invite:${clientIp(await headers())}`, 10, 15 * 60_000)) return { ok: false, error: "Too many tries. Wait a few minutes." };
+  if (!(await withinLimit(`invite:${clientIp(await headers())}`, 10, 15 * 60_000))) return { ok: false, error: "Too many tries. Wait a few minutes." };
   const p = schema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check your password." };
   let user: Awaited<ReturnType<typeof acceptInvite>>;
@@ -42,7 +42,7 @@ const resetSchema = z.object({
 
 /** A customer sets a new password from customer care's one-time link, then is signed in. */
 export async function setPasswordFromReset(input: z.input<typeof resetSchema>): Promise<{ ok: false; error: string }> {
-  if (!rateLimit(`reset:${clientIp(await headers())}`, 10, 15 * 60_000)) return { ok: false, error: "Too many tries. Wait a few minutes." };
+  if (!(await withinLimit(`reset:${clientIp(await headers())}`, 10, 15 * 60_000))) return { ok: false, error: "Too many tries. Wait a few minutes." };
   const p = resetSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check your password." };
   let user: Awaited<ReturnType<typeof redeemResetLink>>;

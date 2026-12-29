@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,6 +8,13 @@ import { providers } from "@/lib/notifications";
 import { runChecks, watchdog } from "@/lib/health";
 import { GET as deepHealth } from "@/app/api/health/deep/route";
 import { resetDb } from "../support/db";
+
+// the disk the checks see: the share free is set by the test, never read from the machine running it
+const disk = vi.hoisted(() => ({ free: 0.5 }));
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs/promises")>()),
+  statfs: async () => ({ bsize: 4096, blocks: 1_000_000, bavail: disk.free * 1_000_000 }),
+}));
 
 const HOUR = 3_600_000;
 const sent: { to: string; body: string }[] = [];
@@ -20,6 +27,7 @@ describe("health checks, watchdog and alerts", () => {
   beforeEach(async () => {
     await resetDb();
     sent.length = 0;
+    disk.free = 0.5;
     dir = mkdtempSync(path.join(tmpdir(), "asson-backups-"));
     env("BACKUP_STATUS_DIR", dir);
     writeFileSync(path.join(dir, ".last-offsite-ok"), new Date(Date.now() - 3 * HOUR).toISOString());
@@ -40,6 +48,16 @@ describe("health checks, watchdog and alerts", () => {
     expect(await check("queue")).toMatchObject({ ok: false, critical: false }); // late: a warning
     await db.job.updateMany({ data: { runAt: new Date(Date.now() - 45 * 60_000) } });
     expect(await check("queue")).toMatchObject({ ok: false, critical: true }); // very late: text the owner
+  });
+
+  it("warns when the disk is under 10% free and is critical under 5%", async () => {
+    expect(await check("disk")).toMatchObject({ ok: true, detail: "50% free (2 GB)" });
+    disk.free = 0.1;
+    expect(await check("disk")).toMatchObject({ ok: true });
+    disk.free = 0.08;
+    expect(await check("disk")).toMatchObject({ ok: false, critical: false });
+    disk.free = 0.03;
+    expect(await check("disk")).toMatchObject({ ok: false, critical: true });
   });
 
   it("opens one incident, texts the owner once, and again when it recovers", async () => {

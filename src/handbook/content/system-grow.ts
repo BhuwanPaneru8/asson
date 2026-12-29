@@ -76,14 +76,18 @@ Customers lists everyone who has an account or ordered: orders, lifetime spend, 
     summary: "Discount codes with limits, planned sales that start and end by themselves, and margin floors.",
     audience: ["marketing", "buyer", "owner"],
     minutes: 5,
-    version: 1,
+    version: 2,
     open: [{ label: "Coupons", href: "/admin/coupons" }, { label: "Markdowns", href: "/admin/markdowns" }],
     related: ["sys-insights", "sys-products", "owner-festival"],
     body: `## Coupons
 A coupon is a code customers type at checkout: percent or amount off, minimum order, start and end dates, total uses and uses per customer. Limits are enforced on the server at the moment of checkout, so a code can't be used more times than allowed, even with many people at once.
 
+**Limits:** marketing can create coupons worth up to **15% off**. An amount off needs a minimum order that keeps it within 15% (Rs. 300 off needs an order of at least Rs. 2,000). Anything bigger needs the owner. Anyone with coupon access can switch a coupon off.
+
+Someone who tries many codes that don't exist is stopped for a few minutes.
+
 ## Markdowns (planned sales)
-Plan a sale (Dashain, end of season, clearance): products, sale prices, start and end dates.
+The buyer or the owner plans a sale (Dashain, end of season, clearance): products, sale prices, start and end dates.
 - **Margin floor**: a sale price below the minimum margin needs the owner's approval.
 - **Starts and ends by itself**: prices change everywhere (website and every till) at the start and go back at the end, safely, even if someone changed a price meanwhile.
 - **Price tags**: print sale tags for the shops; the opening checklist reminds staff to put them on.

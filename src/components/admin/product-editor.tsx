@@ -26,7 +26,7 @@ const SIZE_PRESETS: Record<string, string[]> = {
 const input = "h-10 w-full rounded-md border border-line bg-white px-3 text-[14px] outline-none focus:border-ink disabled:bg-cloud";
 const label = "mb-1.5 block text-[13px] font-medium text-ink-soft";
 
-export function ProductEditor({ initial, categories, collections, readOnly, showCost }: { initial?: Initial; categories: { id: string; label: string }[]; collections: { id: string; name: string }[]; readOnly?: boolean; showCost?: boolean }) {
+export function ProductEditor({ initial, categories, collections, readOnly, showCost, canPrice = true, canStock }: { initial?: Initial; categories: { id: string; label: string }[]; collections: { id: string; name: string }[]; readOnly?: boolean; showCost?: boolean; /** prices, status, category, colours and sizes */ canPrice?: boolean; /** opening stock of new sizes */ canStock?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState({
@@ -39,7 +39,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
   const [variants, setVariants] = useState<V[]>(initial?.variants ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newImg, setNewImg] = useState("");
-  const [gen, setGen] = useState({ colors: "Black:#1C1C1C, White:#F5F5F2", preset: "Tops (XS–XXL)", stock: "20" });
+  const [gen, setGen] = useState({ colors: "Black:#1C1C1C, White:#F5F5F2", preset: "Tops (XS–XXL)", stock: canStock ? "20" : "0" });
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const colors = useMemo(() => [...new Set(variants.map((v) => v.color))], [variants]);
@@ -87,14 +87,16 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
         </div>
       </div>
       {readOnly && <p className="mb-4 rounded-md bg-[#fbf1df] px-4 py-3 text-[13.5px] text-warn">You have view-only access. Ask an admin to edit products; stock can be adjusted from Inventory.</p>}
+      {!readOnly && !canPrice && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[13.5px] text-ink-soft">You can change the words, photos, tags and collections. Prices, status, category, colours and sizes are set by the buyer or the owner.</p>}
+      {!readOnly && canPrice && !canStock && <p className="mb-4 rounded-md bg-cloud px-4 py-3 text-[13.5px] text-ink-soft">New sizes start with no stock. It arrives through Purchasing.</p>}
 
       <fieldset disabled={readOnly || pending} className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Card title="Details">
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <div className="sm:col-span-2"><label className={label}>Name<input className={input} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>{err("name")}</div>
-              <div><label className={label}>Brand<input className={input} value={f.brand} onChange={(e) => set("brand", e.target.value)} /></label>{err("brand")}</div>
-              <div><label className={label}>URL slug<input className={input} value={f.slug} placeholder={slugify(f.name)} onChange={(e) => set("slug", e.target.value)} /></label>{err("slug")}</div>
+              <div><label className={label}>Brand<input disabled={!canPrice} className={input} value={f.brand} onChange={(e) => set("brand", e.target.value)} /></label>{err("brand")}</div>
+              <div><label className={label}>URL slug<input disabled={!canPrice} className={input} value={f.slug} placeholder={slugify(f.name)} onChange={(e) => set("slug", e.target.value)} /></label>{err("slug")}</div>
               <div className="sm:col-span-2"><label className={label}>Description<textarea className={`${input} h-28 py-2`} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>{err("description")}</div>
               <div className="sm:col-span-2 rounded-md border border-dashed border-line p-3">
                 <p className="mb-2 text-[12.5px] text-muted">नेपाली — shown to shoppers reading Nepali. Leave blank to show the English.</p>
@@ -143,12 +145,13 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
           </Card>
 
           <Card title={`Variants (${variants.length}) · ${totalStock} units`}>
+            <fieldset disabled={!canPrice} className="min-w-0">
             <div className="border-b border-line bg-cloud/40 p-5">
               <p className="mb-3 flex items-center gap-2 text-[13.5px] font-medium"><Wand2 className="h-4 w-4" /> Generate colour × size matrix</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_180px_90px_auto]">
                 <input className={input} value={gen.colors} onChange={(e) => setGen({ ...gen, colors: e.target.value })} aria-label="Colours" placeholder="Name:#hex, Name:#hex" />
                 <select className={input} value={gen.preset} onChange={(e) => setGen({ ...gen, preset: e.target.value })} aria-label="Size run">{Object.keys(SIZE_PRESETS).map((k) => <option key={k}>{k}</option>)}</select>
-                <input className={input} value={gen.stock} onChange={(e) => setGen({ ...gen, stock: e.target.value.replace(/\D/g, "") })} aria-label="Starting stock" placeholder="Stock" />
+                <input disabled={!canStock} className={input} value={gen.stock} onChange={(e) => setGen({ ...gen, stock: e.target.value.replace(/\D/g, "") })} aria-label="Starting stock" placeholder="Stock" />
                 <button type="button" onClick={generate} className="h-10 rounded-md bg-ink px-4 text-[14px] text-white">Generate</button>
               </div>
             </div>
@@ -165,7 +168,7 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
                         {v.id
                           // saved sizes: stock changes per location in Inventory, so every unit has a place and a reason
                           ? <Link href={`/admin/inventory?q=${encodeURIComponent(v.sku)}`} title="Adjust in Inventory" className={`inline-block w-20 px-2 tabular-nums underline decoration-dotted ${v.stock === 0 ? "text-danger" : ""}`}>{v.stock}</Link>
-                          : <input value={v.stock} onChange={(e) => updV(i, { stock: Number(e.target.value.replace(/\D/g, "")) || 0 })} inputMode="numeric" className="h-8 w-20 rounded border border-line px-2 tabular-nums" aria-label="Opening stock" title="Opening stock, received into the main warehouse" />}
+                          : <input disabled={!canStock} value={v.stock} onChange={(e) => updV(i, { stock: Number(e.target.value.replace(/\D/g, "")) || 0 })} inputMode="numeric" className="h-8 w-20 rounded border border-line px-2 tabular-nums" aria-label="Opening stock" title="Opening stock, received into the main warehouse" />}
                       </td>
                       {showCost && <td className="px-2 py-1.5"><input value={v.costPrice == null ? "" : v.costPrice / 100} onChange={(e) => updV(i, { costPrice: e.target.value === "" ? null : Math.round(Number(e.target.value.replace(/[^\d.]/g, "")) * 100) })} inputMode="decimal" placeholder="—" className="h-8 w-20 rounded border border-line px-2 tabular-nums" aria-label="Cost" /></td>}
                       <td className="px-2"><button type="button" onClick={() => setVariants((x) => x.filter((_, j) => j !== i))} className="p-1.5 text-muted hover:text-danger" aria-label="Remove variant"><Trash2 className="h-4 w-4" /></button></td>
@@ -176,28 +179,29 @@ export function ProductEditor({ initial, categories, collections, readOnly, show
               {variants.length === 0 && <p className="p-6 text-center text-[13.5px] text-muted">No variants yet — use the generator above.</p>}
             </div>
             <div className="border-t border-line p-3"><button type="button" onClick={() => setVariants((x) => [...x, { sku: "", color: x.at(-1)?.color ?? "", colorHex: x.at(-1)?.colorHex ?? "#999999", size: "", stock: 0 }])} className="inline-flex items-center gap-1.5 text-[13.5px] underline"><Plus className="h-3.5 w-3.5" /> Add single variant</button></div>
+            </fieldset>
           </Card>
         </div>
 
         <div className="space-y-4">
           <Card title="Status">
             <div className="space-y-3 p-5">
-              <select className={input} value={f.status} onChange={(e) => set("status", e.target.value as typeof f.status)} aria-label="Status"><option value="DRAFT">Draft — hidden</option><option value="ACTIVE">Active — live in store</option><option value="ARCHIVED">Archived</option></select>
+              <select disabled={!canPrice} className={input} value={f.status} onChange={(e) => set("status", e.target.value as typeof f.status)} aria-label="Status"><option value="DRAFT">Draft — hidden</option><option value="ACTIVE">Active — live in store</option><option value="ARCHIVED">Archived</option></select>
               <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={f.featured} onChange={(e) => set("featured", e.target.checked)} className="h-4 w-4 accent-ink" /> Featured (boosted in listings)</label>
             </div>
           </Card>
           <Card title="Pricing">
             <div className="grid grid-cols-2 gap-3 p-5">
-              <div><label className={label}>Selling price (Rs)<input className={input} inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></label>{err("price")}</div>
-              <div><label className={label}>MRP (Rs, optional)<input className={input} inputMode="decimal" value={f.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} /></label>{err("compareAtPrice")}</div>
+              <div><label className={label}>Selling price (Rs)<input disabled={!canPrice} className={input} inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></label>{err("price")}</div>
+              <div><label className={label}>MRP (Rs, optional)<input disabled={!canPrice} className={input} inputMode="decimal" value={f.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} /></label>{err("compareAtPrice")}</div>
               {Number(f.compareAtPrice) > Number(f.price) && Number(f.price) > 0 && <p className="col-span-2 text-[12.5px] text-success">Shows as {Math.round((1 - Number(f.price) / Number(f.compareAtPrice)) * 100)}% off</p>}
               {showCost && (() => { const costs = variants.map((v) => v.costPrice).filter((c): c is number => c != null); if (!costs.length || !Number(f.price)) return null; const avg = costs.reduce((a, b) => a + b, 0) / costs.length; const m = Math.round((1 - avg / (Number(f.price) * 100)) * 1000) / 10; return <p className={`col-span-2 text-[12.5px] ${m < 35 ? "text-warn" : "text-muted"}`}>Avg cost {formatPrice(Math.round(avg))} · gross margin {m}%</p>; })()}
             </div>
           </Card>
           <Card title="Organisation">
             <div className="space-y-3 p-5">
-              <div><label className={label}>Category<select className={input} value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}><option value="">Select…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>{err("categoryId")}</div>
-              <label className={label}>Audience<select className={input} value={f.gender} onChange={(e) => set("gender", e.target.value as typeof f.gender)}><option value="MEN">Men</option><option value="WOMEN">Women</option><option value="KIDS">Kids</option><option value="UNISEX">Unisex</option></select></label>
+              <div><label className={label}>Category<select disabled={!canPrice} className={input} value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}><option value="">Select…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>{err("categoryId")}</div>
+              <label className={label}>Audience<select disabled={!canPrice} className={input} value={f.gender} onChange={(e) => set("gender", e.target.value as typeof f.gender)}><option value="MEN">Men</option><option value="WOMEN">Women</option><option value="KIDS">Kids</option><option value="UNISEX">Unisex</option></select></label>
               <label className={label}>Search tags (comma separated)<input className={input} value={f.tags} onChange={(e) => set("tags", e.target.value)} placeholder="tshirt, cotton, summer" /></label>
               <div>
                 <p className={label}>Collections</p>

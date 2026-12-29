@@ -4,7 +4,7 @@ import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { store as storeCfg } from "./config";
 import { isMediaUrl } from "./media-url";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { canActAt, requireStoreAccess, scopeFor, type Scope } from "./scope";
 
 // Store visit audits. An area manager (ops.manage over the shop) or HQ walks a shop with a template:

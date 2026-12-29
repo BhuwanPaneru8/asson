@@ -3,7 +3,7 @@ import type { Prisma, VmStatus } from "@prisma/client";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { isMediaUrl } from "./media-url";
-import { can, type Role } from "./permissions";
+import { can } from "./permissions";
 import { canActAt, requireStoreAccess, scopeFor, type Scope } from "./scope";
 
 // Visual merchandising: HQ sends a brief (reference photos, the shots each shop must send, scoring criteria,

@@ -10,7 +10,8 @@ import { dispatchNotifications } from "@/lib/notifications";
 import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireAdmin, requirePermission } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { can, COUPON_LIMIT_PERCENT, couponWithinLimit } from "@/lib/permissions";
 import { fieldErrors } from "@/lib/validators";
 import { slugify } from "@/lib/utils";
 import { isMediaUrl } from "@/lib/media-url";
@@ -55,11 +56,21 @@ const productSchema = z.object({
 
 export type ProductInput = z.input<typeof productSchema>;
 
+class ProductError extends Error {}
+
+/**
+ * Create or edit a product. `catalog.edit` covers its words, photos, tags and collections; everything a shopper is
+ * charged for or offered (price, category, status, colours and sizes) needs `catalog.price` and is left untouched
+ * without it. Costs need `finance`; opening stock and removing a size that has stock need `inventory.adjust`.
+ */
 export async function saveProduct(input: ProductInput, id?: string): Promise<R> {
-  const staff = await requireAdmin();
+  const staff = await requirePermission(id ? "catalog.edit" : "catalog.price");
+  const canPrice = can(staff, "catalog.price"), canCost = can(staff, "finance"), canStock = can(staff, "inventory.adjust");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   const d = parsed.data;
+  if (!canCost) for (const v of d.variants) delete v.costPrice;
+  if (canPrice && !canStock && d.variants.some((v) => !v.id && v.stock > 0)) return { ok: false, error: "New sizes start at 0. Stock arrives through Purchasing, or ask a manager to adjust it in Inventory." };
   if (d.compareAtPrice != null && d.compareAtPrice <= d.price) return { ok: false, fieldErrors: { compareAtPrice: "MRP must be higher than the selling price" } };
 
   const combos = new Set<string>();
@@ -74,27 +85,34 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<R> 
   const skuClash = await db.variant.findFirst({ where: { sku: { in: d.variants.map((v) => v.sku) }, ...(id ? { NOT: { productId: id } } : {}) }, select: { sku: true } });
   if (skuClash) return { ok: false, error: `SKU ${skuClash.sku} is already used by another product.` };
 
-  const base = {
+  const all = {
     name: d.name, nameNe: d.nameNe || null, slug, brand: d.brand, description: d.description, descriptionNe: d.descriptionNe || null, details: d.details.filter(Boolean),
     gender: d.gender, status: d.status, categoryId: d.categoryId, price: d.price, compareAtPrice: d.compareAtPrice ?? null,
     material: d.material || null, fit: d.fit || null, care: d.care || null, tags: [...new Set(d.tags.filter(Boolean))], featured: d.featured,
   };
 
+  // words and photos only: the fields below stay exactly as they are in the database
+  const locked = { slug: true, brand: true, gender: true, status: true, categoryId: true, price: true, compareAtPrice: true } as const;
+
   try {
-    const productId = await db.$transaction(async (tx) => {
+    const saved = await db.$transaction(async (tx) => {
+      const kept = canPrice ? {} : await tx.product.findUniqueOrThrow({ where: { id }, select: locked });
+      const base = { ...all, ...kept };
+      const words = canPrice ? all : Object.fromEntries(Object.entries(all).filter(([k]) => !(k in locked)));
       const before = id ? await tx.product.findUnique({ where: { id }, select: { name: true, nameNe: true, slug: true, brand: true, description: true, descriptionNe: true, details: true, gender: true, status: true, categoryId: true, price: true, compareAtPrice: true, material: true, fit: true, care: true, tags: true, featured: true } }) : null;
       const vCount = { added: 0, removed: 0, cost: [] as [string, number | null, number | null][] };
       const p = id
-        ? await tx.product.update({ where: { id }, data: { ...base, collections: { set: d.collectionIds.map((cid) => ({ id: cid })) } } })
-        : await tx.product.create({ data: { ...base, collections: { connect: d.collectionIds.map((cid) => ({ id: cid })) } } });
+        ? await tx.product.update({ where: { id }, data: { ...words, collections: { set: d.collectionIds.map((cid) => ({ id: cid })) } } })
+        : await tx.product.create({ data: { ...all, collections: { connect: d.collectionIds.map((cid) => ({ id: cid })) } } });
 
       await tx.productImage.deleteMany({ where: { productId: p.id } });
       if (d.images.length) await tx.productImage.createMany({ data: d.images.map((im, i) => ({ productId: p.id, url: im.url, alt: im.alt, color: im.color || null, position: i })) });
 
       // Variants: update in place (keeps cart/order references), add new, delete removed (unless ever ordered)
-      const existing = await tx.variant.findMany({ where: { productId: p.id }, select: { id: true, _count: { select: { orderItems: true } } } });
+      const existing = canPrice ? await tx.variant.findMany({ where: { productId: p.id }, select: { id: true, sku: true, stock: true, _count: { select: { orderItems: true } } } }) : [];
       const keep = new Set(d.variants.filter((v) => v.id).map((v) => v.id!));
       for (const ex of existing.filter((e) => !keep.has(e.id))) {
+        if (ex.stock > 0 && !canStock) throw new ProductError(`${ex.sku} still has ${ex.stock} in stock. Ask a manager to move or adjust it before removing the size.`);
         // a size with order history is kept (for the records) but emptied at every location
         if (ex._count.orderItems > 0) await zeroVariant(tx, ex.id, staff.id, "Size removed in product editor");
         else {
@@ -104,7 +122,7 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<R> 
         vCount.removed++;
       }
       let receiveAt: string | undefined;
-      for (const [i, v] of d.variants.entries()) {
+      for (const [i, v] of (canPrice ? d.variants : []).entries()) {
         // stock of existing sizes changes only through Inventory (per location), never by typing a total here
         const data = { sku: v.sku, color: v.color, colorHex: v.colorHex, size: v.size, position: i, ...(v.costPrice !== undefined ? { costPrice: v.costPrice } : {}) };
         const prev = v.id ? existing.find((e) => e.id === v.id) : undefined;
@@ -146,19 +164,20 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<R> 
       }
       // a lower price: text the people who asked to hear about a price drop
       if (before && base.price < before.price) await queuePriceDrops(tx, [p.id]);
-      return p.id;
+      return { id: p.id, slug: p.slug };
     }, { timeout: 30_000 });
     revalidateTag("products", { expire: 0 });
-    revalidatePath(`/p/${slug}`);
-    return { ok: true, id: productId };
+    revalidatePath(`/p/${saved.slug}`);
+    return { ok: true, id: saved.id };
   } catch (e) {
+    if (e instanceof ProductError) return { ok: false, error: e.message };
     void reportError("saveProduct", e);
     return { ok: false, error: "Couldn't save the product. Check for duplicate colour/size combinations or SKUs." };
   }
 }
 
 export async function setProductStatus(id: string, status: "DRAFT" | "ACTIVE" | "ARCHIVED"): Promise<R> {
-  const staff = await requireAdmin();
+  const staff = await requirePermission("catalog.price");
   await db.$transaction(async (tx) => {
     const before = await tx.product.findUniqueOrThrow({ where: { id }, select: { name: true, status: true } });
     await tx.product.update({ where: { id }, data: { status } });
@@ -210,12 +229,16 @@ const couponSchema = z.object({
   endsAt: z.string().optional(),
 });
 
+const OVER_LIMIT = `Only the owner can offer more than ${COUPON_LIMIT_PERCENT}% off.`;
+
 export async function createCoupon(input: unknown): Promise<R> {
-  const staff = await requireAdmin();
+  const staff = await requirePermission("coupons");
   const p = couponSchema.safeParse(input);
   if (!p.success) return { ok: false, fieldErrors: fieldErrors(p.error) };
   const d = p.data;
   if (d.type === "PERCENT" && (d.value <= 0 || d.value > 90)) return { ok: false, fieldErrors: { value: "Percent must be between 1 and 90" } };
+  if (d.type === "FIXED" && d.value <= 0) return { ok: false, fieldErrors: { value: "Enter the amount off" } };
+  if (!couponWithinLimit(staff.role, d)) return { ok: false, fieldErrors: { value: d.type === "FIXED" ? `${OVER_LIMIT} Set a minimum order of at least Rs ${Math.ceil((d.value * 100) / COUPON_LIMIT_PERCENT).toLocaleString("en-IN")} for this amount.` : OVER_LIMIT } };
   if (await db.coupon.findUnique({ where: { code: d.code } })) return { ok: false, fieldErrors: { code: "This code already exists" } };
   const c = await db.coupon.create({
     data: {
@@ -233,9 +256,11 @@ export async function createCoupon(input: unknown): Promise<R> {
 }
 
 export async function toggleCoupon(id: string): Promise<R> {
-  const staff = await requireAdmin();
+  const staff = await requirePermission("coupons");
   const c = await db.coupon.findUnique({ where: { id } });
-  if (!c) return { ok: false, error: "Not found" };
+  // store credit is a customer's money: only the owner can stop or restart it
+  if (!c || (c.isCredit && staff.role !== "ADMIN")) return { ok: false, error: "Not found" };
+  if (!c.active && !couponWithinLimit(staff.role, c)) return { ok: false, error: OVER_LIMIT };
   await db.$transaction(async (tx) => {
     await tx.coupon.update({ where: { id }, data: { active: !c.active } });
     await audit(tx, staff, { action: "coupon.toggle", entity: ["Coupon", id], summary: `Coupon ${c.code} ${c.active ? "turned off" : "turned on"}`, changes: { active: [c.active, !c.active] } });
@@ -246,7 +271,7 @@ export async function toggleCoupon(id: string): Promise<R> {
 
 /** Feature a coupon in the home-page offer banner (only one at a time), or take it off. */
 export async function setCouponOnHome(id: string, on: boolean): Promise<R> {
-  const staff = await requireAdmin();
+  const staff = await requirePermission("coupons");
   const c = await db.coupon.findUnique({ where: { id } });
   if (!c || c.isCredit) return { ok: false, error: "Not found" };
   await db.$transaction([

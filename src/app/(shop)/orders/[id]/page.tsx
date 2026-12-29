@@ -73,7 +73,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "success" : "neutral"}>{t(pickup && order.status === "PACKED" ? "status.readyForPickup" : pickup && order.status === "DELIVERED" ? "status.collected" : `status.${order.status}`)}</Badge>
-          <Badge tone={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{order.paymentMethod === "COD" ? (pickup ? t("co.payAtShop") : t("pay.cod")) : t("ord.prepaid")}{order.status === "CANCELLED" && order.paymentStatus === "PENDING" ? "" : ` · ${t(`paystatus.${order.paymentStatus}`)}`}</Badge>
+          <Badge tone={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "REFUNDED" ? "warn" : "neutral"}>{order.paymentMethod === "COD" ? (pickup ? t("co.payAtShop") : t("pay.cod")) : t("ord.prepaid")}{order.status === "CANCELLED" && order.paymentStatus === "PENDING" ? "" : ` · ${t(order.paymentStatus === "PAID" && (order.status === "CANCELLED" || order.status === "RETURNED") ? "paystatus.REFUND_DUE" : `paystatus.${order.paymentStatus}`)}`}</Badge>
         </div>
       </div>
 

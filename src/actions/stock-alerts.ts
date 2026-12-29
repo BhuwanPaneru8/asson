@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { rateLimit } from "@/lib/rate-limit";
+import { withinLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { localiseResult } from "@/lib/i18n/server";
 
@@ -15,7 +15,7 @@ async function subscribeStockAlertImpl(input: { variantId: string; phone: string
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the number." };
   const { variantId, phone } = parsed.data;
   const ip = clientIp(await headers());
-  if (!rateLimit(`alert:${ip}`, 20, 60 * 60_000)) return { ok: false, error: "Too many requests. Please try again later." };
+  if (!(await withinLimit(`alert:${ip}`, 20, 60 * 60_000))) return { ok: false, error: "Too many requests. Please try again later." };
   const v = await db.variant.findUnique({ where: { id: variantId }, select: { stock: true, product: { select: { status: true } } } });
   if (!v || v.product.status !== "ACTIVE") return { ok: false, error: "This item isn't available." };
   if (v.stock > 0) return { ok: false, error: "Good news — it's in stock right now. Add it to your bag." };
@@ -38,7 +38,7 @@ async function subscribePriceAlertImpl(input: { productId: string; phone: string
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the number." };
   const { productId, phone } = parsed.data;
   const ip = clientIp(await headers());
-  if (!rateLimit(`alert:${ip}`, 20, 60 * 60_000)) return { ok: false, error: "Too many requests. Please try again later." };
+  if (!(await withinLimit(`alert:${ip}`, 20, 60 * 60_000))) return { ok: false, error: "Too many requests. Please try again later." };
   const p = await db.product.findUnique({ where: { id: productId }, select: { status: true, price: true } });
   if (!p || p.status !== "ACTIVE") return { ok: false, error: "This item isn't available." };
   const user = await getCurrentUser();
