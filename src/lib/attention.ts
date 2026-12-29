@@ -10,6 +10,7 @@ import { pulseToday } from "./pulse";
 import { swapsToApprove } from "./shift-swaps";
 import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
+import { receivablesTotals } from "./dealers";
 import { formatPrice } from "./utils";
 
 // "Needs your attention": the exceptions across the business in one list, each with a count and a link to the page
@@ -127,6 +128,15 @@ export async function attention(user: { id: string; role: string; permissions?: 
     const closed = !!close?.closedAt && (!close.reopenedAt || close.reopenedAt < close.closedAt);
     add("close", "warn", !closed && Number(today.slice(8)) > 10 ? 1 : 0, () => `${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${lastMonth}-15T00:00:00Z`))}'s books aren't closed yet`, "/admin/finance/close");
     add("credits", "warn", credits, (n) => `${s(n, "supplier credit")} for damaged goods owed over 30 days`, "/admin/payables");
+  })());
+
+  if (can(role, "dealers.credit")) jobs.push((async () => {
+    const n = await db.wholesaleOrder.count({ where: { status: "PENDING_APPROVAL" } });
+    add("wholesale", "danger", n, (n) => `${s(n, "wholesale order")} over the dealer's credit limit, waiting for you`, "/admin/dealers");
+  })());
+  if (can(role, "finance") || can(role, "dealers")) jobs.push((async () => {
+    const r = await receivablesTotals(now);
+    add("receivables", "warn", r.overdueCount, (n) => `${s(n, "dealer invoice")} past due (${formatPrice(r.overdue)})`, "/admin/dealers");
   })());
 
   await Promise.all(jobs);

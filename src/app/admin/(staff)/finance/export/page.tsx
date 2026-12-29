@@ -44,6 +44,7 @@ export default async function AccountingExportPage({ searchParams }: { searchPar
         <Card title="Totals">
           <dl className="px-5 py-3 text-[14px]">
             {line("Sales incl. VAT", s.sales.total)}
+            {s.wholesale.count > 0 && line(`of which wholesale to dealers (${s.wholesale.count})`, s.wholesale.total)}
             {line("Returns incl. VAT", -s.returns.total)}
             {line("Net sales incl. VAT", s.sales.total - s.returns.total, true)}
             {line("Supplier bills", s.purchases.total)}

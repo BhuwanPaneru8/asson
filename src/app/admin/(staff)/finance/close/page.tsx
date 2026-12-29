@@ -36,6 +36,10 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
               <p className="flex justify-between"><span>Gross profit</span><span className="tabular-nums">{formatPrice(c.pl.grossProfit)}</span></p>
               <p className="flex justify-between"><span>Expenses</span><span className="tabular-nums">−{formatPrice(c.pl.totalExpenses)}</span></p>
               <p className="flex justify-between border-t border-line pt-1 font-semibold"><span>Net profit</span><span className="tabular-nums">{formatPrice(c.pl.netProfit)}</span></p>
+              {c.pl.wholesale.orders > 0 && <>
+                <p className="flex justify-between text-muted"><span>Wholesale gross profit</span><span className="tabular-nums">{formatPrice(c.pl.wholesale.grossProfit)}</span></p>
+                <p className="flex justify-between font-semibold"><span>With wholesale</span><span className="tabular-nums">{formatPrice(c.pl.totalProfit)}</span></p>
+              </>}
               {pick.closed && snap?.pl && snap.pl.netProfit !== c.pl.netProfit && <p className="text-[12.5px] text-danger">At closing it was {formatPrice(snap.pl.netProfit)}: sales or returns dated in the month have changed since.</p>}
             </div>
           </Card>

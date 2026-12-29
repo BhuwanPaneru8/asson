@@ -59,7 +59,7 @@ export async function closeChecklist(month: string) {
     { key: "days", label: "Shop days with sales not closed and locked", count: Math.max(0, (salesDays[0]?.n ?? 0) - (closedDays[0]?.n ?? 0)), blocking: false, href: "/admin/closing" },
     { key: "payroll", label: payroll ? `Payroll is ${payroll.status.toLowerCase()}, not paid` : "No payroll run for the month", count: payroll?.status === "PAID" ? 0 : 1, blocking: false, href: "/admin/payroll" },
     { key: "statementEnd", label: `No bank statement up to the month's last day (${lastDay})`, count: !latestStatement._max.date || latestStatement._max.date < lastDay ? 1 : 0, blocking: false, href: "/admin/finance/bank" },
-    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost, blocking: false, href: "/admin/finance" },
+    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost + pl.wholesale.unitsWithoutCost, blocking: false, href: "/admin/finance" },
   ];
   return { month, items, blocking: items.filter((i) => i.blocking && i.count > 0).length, warnings: items.filter((i) => !i.blocking && i.count > 0).length, pl };
 }
@@ -75,10 +75,10 @@ export async function closeMonth(tx: Tx, owner: Actor, month: string, opts: { ac
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`month-close:${month}`}))`;
   const existing = await tx.monthClose.findUnique({ where: { month } });
   if (isClosedRow(existing)) throw new CloseError(`${month} is already closed.`);
-  const snapshot = { checklist: c.items.map(({ key, label, count }) => ({ key, label, count })), pl: { netSales: c.pl.netSales, cogs: c.pl.cogs, grossProfit: c.pl.grossProfit, expenses: c.pl.totalExpenses, netProfit: c.pl.netProfit, orders: c.pl.orders } } as Prisma.InputJsonValue;
+  const snapshot = { checklist: c.items.map(({ key, label, count }) => ({ key, label, count })), pl: { netSales: c.pl.netSales, cogs: c.pl.cogs, grossProfit: c.pl.grossProfit, expenses: c.pl.totalExpenses, netProfit: c.pl.netProfit, orders: c.pl.orders, wholesale: { sales: c.pl.wholesale.sales, cogs: c.pl.wholesale.cogs, grossProfit: c.pl.wholesale.grossProfit }, totalProfit: c.pl.totalProfit } } as Prisma.InputJsonValue;
   if (existing) await tx.monthClose.update({ where: { month }, data: { closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot, closes: { increment: 1 } } });
   else await tx.monthClose.create({ data: { month, closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot } });
-  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
+  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.pl.wholesale.sales ? `, wholesale ${formatPrice(c.pl.wholesale.sales)} (gross profit ${formatPrice(c.pl.wholesale.grossProfit)})` : ""}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
 }
 
 export async function reopenMonth(tx: Tx, owner: Actor, month: string, reason: string, now = new Date()) {

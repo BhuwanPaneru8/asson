@@ -205,4 +205,46 @@ The bank import in Finance also matches courier remittances automatically when t
 
 > **Why:** COD money sits with couriers for days. Without tracking each order, short payments go unnoticed. Chase anything short or older than the courier's agreed payment days.`,
   },
+  {
+    slug: "sys-dealers",
+    section: "system",
+    title: "Dealers and wholesale",
+    summary: "Shops that buy from us at dealer prices and pay later: credit limits, orders, sending goods, payments and statements.",
+    audience: ["ops-manager", "accountant", "owner"],
+    minutes: 6,
+    version: 1,
+    open: [{ label: "Dealers", href: "/admin/dealers" }],
+    related: ["sys-finance", "sys-vat-year", "sys-inventory", "sys-payables"],
+    body: `A **dealer** is a shop in another town that buys our clothes to resell. They pay less than the shop price and usually pay later. That is credit, so the system limits how much each dealer may owe.
+
+## Who does what
+| Person | Can |
+|---|---|
+| Operations manager | Add dealers, enter orders, send goods, cancel orders that haven't been sent |
+| Owner | Set the **credit limit**, **payment terms**, **price list** and **hold**; approve orders over the limit |
+| Accountant | Record and void payments, print statements |
+
+## Set up a dealer
+1. Under Dealers, fill in **Add a dealer**: the registered business name, the 9-digit PAN, district, address and contact. The name and PAN are printed on their tax invoices.
+2. The owner opens the dealer and sets **Credit and prices**. A new dealer has no credit, so until then every order waits for the owner.
+3. **Dealer prices** (owner) holds the price lists: a percentage off the shop price, with a fixed price for any product that needs one. Prices include VAT.
+
+## An order, step by step
+1. **New order** on the dealer's page. Find products and type how many of each size. The page shows what the dealer will owe against the limit.
+2. Within the limit the order is **Ready to send**. Over it, the order is **Waiting for the owner** and shows on the owner's Needs attention.
+3. **Send and issue invoice**: pick the location the goods leave from. It must have the whole order; if it doesn't, transfer the missing pieces there first. Stock goes down, a tax invoice is issued (numbers start with DLR) and the payment terms start.
+
+What counts against the limit: unpaid invoices, plus orders ready to send, less any money the dealer has paid ahead. Orders don't reserve stock: a shop can still sell those pieces until the order is sent.
+
+## Payments and the statement
+- **Record a payment** settles the invoices that are due first. Anything extra stays as credit and is used on the next invoice.
+- **Void** a payment when a cheque bounces: the invoices it paid are owed again.
+- The **Statement of account** lists every invoice and payment with a running balance, and sorts what's open by how late it is. **Print** prints only the statement, ready to send to the dealer.
+- **On hold** stops new orders and sending. Payments can still be recorded.
+
+## In the books
+Finance shows wholesale apart from the shops and online, so shop profit and margins mean the same as before. Dealers' tax invoices are in the sales register and the VAT return with every other invoice.
+
+> **Rule:** check the count before you send. A sent order can't be cancelled, and returns from dealers aren't in the system yet: call the owner before taking goods back.`,
+  },
 ];

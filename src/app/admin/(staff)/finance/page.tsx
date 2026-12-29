@@ -69,6 +69,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {row("Delivery charged to customers", pl.deliveryIncome, { muted: true })}
             {pl.expenses.map((e) => <div key={e.category}>{row(e.label, e.amount, { neg: true, muted: true })}</div>)}
             {row("Net profit", pl.netProfit, { bold: true })}
+            {pl.wholesale.orders > 0 && <>
+              <p className="mt-2 border-t border-line px-5 pb-1 pt-3 text-[12px] text-muted">Wholesale to dealers, by dispatch date. The figures above are the shops and online only. <Link href="/admin/dealers" className="underline">Dealers</Link></p>
+              {row(`Wholesale sales (${pl.wholesale.orders})`, pl.wholesale.sales)}
+              {row("Cost of wholesale goods", pl.wholesale.cogs, { neg: true, muted: true })}
+              {row("Wholesale gross profit", pl.wholesale.grossProfit, { muted: true })}
+              {row("Profit with wholesale", pl.totalProfit, { bold: true })}
+              {pl.wholesale.unitsWithoutCost > 0 && <p className="px-5 text-[12px] text-warn">{pl.wholesale.unitsWithoutCost} wholesale units had no purchase cost, so this profit is overstated.</p>}
+            </>}
           </div>
         </Card>
         <Card title="Most profitable products">

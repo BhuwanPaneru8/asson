@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen } from "lucide-react";
+import { UserCog, LayoutDashboard, Package, Shirt, Boxes, Users, TicketPercent, MessageSquare, Store, Menu, X, Truck, ScanBarcode, Lock, KeyRound, LogOut, ClipboardList, Wallet, Banknote, MessageCircle, History, PackageCheck, ArrowLeftRight, MapPin, Activity, Lightbulb, ClipboardCheck, Receipt, Sparkles, RefreshCw, Network, Languages, Factory, Clock, UsersRound, HandCoins, ListChecks, Megaphone, Wrench, Headset, Frame, Gauge, Vault, Grid3x3, PackageOpen, CalendarDays, BadgePercent, PackageX, GraduationCap, BookOpen, Handshake } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { can, type Permission, type Subject } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 type Group = "Learn" | "Sell" | "Orders" | "Stock" | "Shops & team" | "Money" | "Grow" | "Settings";
-const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Permission; badgeKey?: "orders" | "stock"; group?: Group }[] = [
+const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Permission; /** also shown to people with this one */ or?: Permission; badgeKey?: "orders" | "stock"; group?: Group }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard" },
   { href: "/admin/today", label: "Today", icon: ListChecks, perm: "self.time" },
   { href: "/admin/handbook", label: "Handbook", icon: BookOpen, perm: "self.time", group: "Learn" },
@@ -18,6 +18,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; perm: Pe
   { href: "/admin/closing", label: "Daily closing", icon: Lock, perm: "closing", group: "Sell" },
   { href: "/admin/cash", label: "Cash", icon: Vault, perm: "closing", group: "Sell" },
   { href: "/admin/cod", label: "COD remittance", icon: Banknote, perm: "closing", group: "Sell" },
+  { href: "/admin/dealers", label: "Dealers", icon: Handshake, perm: "dealers", or: "finance", group: "Sell" },
   { href: "/admin/orders", label: "Orders", icon: Package, perm: "orders", badgeKey: "orders", group: "Orders" },
   { href: "/admin/fulfilment", label: "Fulfilment", icon: PackageOpen, perm: "orders", group: "Orders" },
   { href: "/admin/picking", label: "Pick lists", icon: PackageCheck, perm: "orders", group: "Orders" },
@@ -63,7 +64,7 @@ export function AdminNav({ badges, who }: { badges: { orders: number; stock: num
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const role = who;
-  const mine = NAV.filter((n) => can(who, n.perm));
+  const mine = NAV.filter((n) => can(who, n.perm) || (!!n.or && can(who, n.or)));
   const links = (
     <nav className="flex flex-col gap-0.5 p-3" aria-label="Staff menu">
       {mine.map(({ href, label, icon: Icon, badgeKey, group }, i) => {

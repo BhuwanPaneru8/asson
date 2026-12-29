@@ -12,7 +12,7 @@ const schema = z.object({ kind: z.enum(["invoice", "credit"]), id: z.string().mi
 /** Count a print before the browser prints it: returns the copy number to show (0 = the original). */
 export async function printDocument(input: z.input<typeof schema>): Promise<{ ok: true; copy: number } | { ok: false; error: string }> {
   const me = await requireStaff();
-  if (!(["pos.sell", "orders", "finance"] as const).some((p) => can(me, p))) return { ok: false, error: "You can't print invoices." };
+  if (!(["pos.sell", "orders", "finance", "dealers"] as const).some((p) => can(me, p))) return { ok: false, error: "You can't print invoices." };
   const p = schema.safeParse(input);
   if (!p.success) return { ok: false, error: "Document not found." };
   try {
