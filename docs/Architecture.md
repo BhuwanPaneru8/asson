@@ -69,6 +69,7 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ core; returns ⬜ |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
+| Buying plan | Season and category budgets with open-to-buy, over-budget warning on purchase orders, store grades, size curves, first allocation of new products | `lib/open-to-buy.ts`, `lib/allocation.ts` (pure rules in `lib/otb-core.ts`, `lib/allocation-core.ts`), `actions/admin/buying.ts`, `app/admin/buying` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
 | Returns | Store returns and exchanges, store credit | `actions/returns.ts`, `components/pos/return-panel.tsx` | ✅ |
 | Shipping | NCM integration | — | ⬜ Phase 6 |
@@ -170,6 +171,7 @@ erDiagram
 | `Return` / `ReturnItem` | Store return against any delivered order: lines with condition (RESELLABLE restocks, DAMAGED quarantined), refund method, approver, voucher code, idempotency `clientRef` |
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
+| `BuyingSeason` / `BuyingBudget` | A season is a date range (no overlaps: advisory lock and check); one budget per season and category in paisa (BigInt). Committed and received are always computed from purchase orders and receipts, never stored |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
 
 | `Store` / `StoreStock` | Locations (shops with tills, warehouses) and units per location. `Variant.stock` = Σ `StoreStock.quantity`, maintained by trigger `store_stock_sync`; `variant_stock_guard` rejects direct writes; `quantity >= 0` check. All changes go through `lib/stock.ts` (conditional decrement + `InventoryLog` row with `storeId`) |
