@@ -13,6 +13,7 @@
  *
  * What's in it and how it's built: prisma/demo/*.ts (history.ts runs the year; shared.ts explains the rules kept).
  */
+import { writeHiring } from "./demo/hiring";
 import { DAY, IS_E2E, NOW, TODAY, U, addDays, db, int, pick, rand, slugify } from "./demo/shared";
 import bcrypt from "bcryptjs";
 import type { Gender } from "@prisma/client";
@@ -184,7 +185,7 @@ async function main() {
     db.statutoryDeposit.deleteMany(), db.payslip.deleteMany(), db.payrollRun.deleteMany(), db.employment.deleteMany(), db.payrollTaxYear.deleteMany(),
     db.commissionRule.deleteMany(),
     db.checklistRun.deleteMany(), db.checklistTemplate.deleteMany(), db.announcement.deleteMany(),
-    db.issueEvent.deleteMany(), db.issue.deleteMany(), db.careMessage.deleteMany(), db.careCase.deleteMany(), db.vmEvent.deleteMany(), db.vmSubmission.deleteMany(), db.vmBrief.deleteMany(), db.visitAction.deleteMany(), db.storeVisit.deleteMany(), db.visitTemplate.deleteMany(), db.shopBudget.deleteMany(), db.recurringCost.deleteMany(), db.binAssignment.deleteMany(), db.bin.deleteMany(), db.priceAlert.deleteMany(), db.priceEventItem.deleteMany(), db.priceEvent.deleteMany(), db.exchangeItem.deleteMany(), db.exchange.deleteMany(), db.deliveryAttempt.deleteMany(), db.returnToOrigin.deleteMany(), db.sopSignoff.deleteMany(), db.sop.deleteMany(), db.shiftSwap.deleteMany(), db.rosterShift.deleteMany(), db.rosterWeek.deleteMany(), db.manifestOrder.deleteMany(), db.manifest.deleteMany(), db.packCheck.deleteMany(), db.waveOrder.deleteMany(), db.pickWave.deleteMany(),
+    db.issueEvent.deleteMany(), db.issue.deleteMany(), db.careMessage.deleteMany(), db.careCase.deleteMany(), db.vmEvent.deleteMany(), db.vmSubmission.deleteMany(), db.vmBrief.deleteMany(), db.visitAction.deleteMany(), db.storeVisit.deleteMany(), db.visitTemplate.deleteMany(), db.shopBudget.deleteMany(), db.buyingBudget.deleteMany(), db.buyingSeason.deleteMany(), db.recurringCost.deleteMany(), db.binAssignment.deleteMany(), db.bin.deleteMany(), db.priceAlert.deleteMany(), db.priceEventItem.deleteMany(), db.priceEvent.deleteMany(), db.exchangeItem.deleteMany(), db.exchange.deleteMany(), db.deliveryAttempt.deleteMany(), db.returnToOrigin.deleteMany(), db.sopSignoff.deleteMany(), db.sop.deleteMany(), db.shiftSwap.deleteMany(), db.rosterShift.deleteMany(), db.rosterWeek.deleteMany(), db.manifestOrder.deleteMany(), db.manifest.deleteMany(), db.packCheck.deleteMany(), db.waveOrder.deleteMany(), db.pickWave.deleteMany(),
     db.stockCountLine.deleteMany(), db.stockCount.deleteMany(), db.productLink.deleteMany(), db.holiday.deleteMany(), db.handbookRead.deleteMany(),
     db.searchStat.deleteMany(), db.funnelStat.deleteMany(), db.notification.deleteMany(),
     db.stockAlert.deleteMany(), db.pointsEntry.deleteMany(),
@@ -192,6 +193,8 @@ async function main() {
     db.purchaseOrderItem.deleteMany(), db.purchaseOrder.deleteMany(), db.supplier.deleteMany(), db.expense.deleteMany(),
     db.posException.deleteMany(), db.posDevice.deleteMany(),
     db.orderEvent.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
+    db.application.deleteMany(), db.vacancy.deleteMany(),
+    db.campaign.deleteMany(), db.consentEvent.deleteMany(), db.marketingConsent.deleteMany(),
     db.staffLocation.deleteMany(), db.look.deleteMany(), db.dayClose.deleteMany(), db.shift.deleteMany(), db.stockTransfer.deleteMany(),
     db.inventoryLog.deleteMany(), db.cartItem.deleteMany(), db.cart.deleteMany(),
     db.wishlistItem.deleteMany(), db.review.deleteMany(), db.productImage.deleteMany(),
@@ -389,6 +392,7 @@ async function main() {
   const { away } = planAbsences(people);
   const rota = planRota(people, shops, `${addDays(TODAY, -130).slice(0, 8)}01`, leaveDayMap(leave), away);
   await writePeople(db, people, shops, rota, leave);
+  await writeHiring(db, people, shops);
 
   console.log("A year of trading (online orders, tills, purchasing, transfers)…");
   const protect = ["oxford-button-down-shirt", "two-piece-wool-suit"];

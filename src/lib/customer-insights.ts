@@ -31,6 +31,11 @@ export function segmentOf(orders: number, daysSinceLast: number): Segment {
   return "one_time";
 }
 
+/** The same rules in SQL, for picking campaign audiences in the database (a test keeps the two in step). */
+export const segmentSql = (orders: Prisma.Sql, days: Prisma.Sql) => Prisma.sql`CASE
+  WHEN ${days} > 365 THEN 'lost' WHEN ${orders} >= 3 AND ${days} <= 60 THEN 'champion' WHEN ${orders} >= 2 AND ${days} <= 120 THEN 'loyal'
+  WHEN ${orders} >= 2 THEN 'at_risk' WHEN ${days} <= 60 THEN 'new' ELSE 'one_time' END`;
+
 const maskPhone = (p: string) => (p.length >= 10 ? `${p.slice(0, 2)}••••${p.slice(-4)}` : "");
 
 /** One row per customer (account, or phone for guests and till sales), built in the database. */

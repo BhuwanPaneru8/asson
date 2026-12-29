@@ -12,7 +12,7 @@ const btn = "h-10 rounded-md bg-ink px-4 text-[14px] font-medium text-white disa
 const GROUPS = ["Selling", "Orders", "Stock", "Team", "Money", "Insights", "Settings"] as const;
 
 /** The one-time link, ready to copy or send on WhatsApp. */
-function InviteLink({ name, link, phone, reset = false }: { name: string; link: string; phone?: string | null; reset?: boolean }) {
+export function InviteLink({ name, link, phone, reset = false }: { name: string; link: string; phone?: string | null; reset?: boolean }) {
   const [copied, setCopied] = useState(false);
   const text = reset ? `Hi ${name.split(" ")[0]}, here's your link to set a new password for your Asson account (it works once, for 24 hours): ${link}` : `Hi ${name.split(" ")[0]}, here's your link to set up your Asson staff login (it works once, for 7 days): ${link}`;
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { toast.error("Couldn't copy: select the link instead."); } };

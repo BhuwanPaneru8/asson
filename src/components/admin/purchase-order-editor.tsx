@@ -39,15 +39,22 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
     setItems((x) => [...x, { variantId: h.variantId, sku: h.sku, name: h.name, color: h.color, size: h.size, quantityOrdered: 1, quantityReceived: 0, quantityDamaged: 0, unitCost: h.cost ?? 0 }]);
   };
   const upd = (variantId: string, patch: Partial<Item>) => setItems((x) => x.map((i) => (i.variantId === variantId ? { ...i, ...patch } : i)));
+  const draftInput = () => ({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) });
+  /** Run it; if it goes over a buying budget nothing was saved yet, so ask, then run it again accepting that. */
+  const askIfOver = async (run: (acceptOverBudget: boolean) => ReturnType<typeof savePurchaseOrder>, question: string) => {
+    const r = await run(false);
+    if (r.ok || !r.overBudget) return r;
+    return confirm(`${r.error}\n\n${question}`) ? run(true) : null;
+  };
   const save = () => start(async () => {
-    const r = await savePurchaseOrder({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) });
-    if (r.ok) toast.success("Saved"); else toast.error(r.error);
+    const r = await askIfOver((acceptOverBudget) => savePurchaseOrder({ ...draftInput(), acceptOverBudget }), "Save it anyway?");
+    if (r?.ok) toast.success("Saved"); else if (r) toast.error(r.error);
   });
   const status = (to: "ORDERED" | "CANCELLED") => start(async () => {
     if (to === "CANCELLED" && !confirm("Cancel this purchase order?")) return;
-    if (to === "ORDERED") { const s = await savePurchaseOrder({ poId: po.id, notes, expectedAt, landedCost: toPaisa(landed), items: items.map(({ variantId, quantityOrdered, unitCost }) => ({ variantId, quantityOrdered, unitCost })) }); if (!s.ok) { toast.error(s.error); return; } }
-    const r = await setPurchaseOrderStatus(po.id, to);
-    if (r.ok) toast.success(to === "ORDERED" ? "Order placed with supplier" : "Cancelled"); else toast.error(r.error);
+    if (to === "ORDERED") { const s = await savePurchaseOrder(draftInput()); if (!s.ok) { toast.error(s.error); return; } }
+    const r = await askIfOver((acceptOverBudget) => setPurchaseOrderStatus(po.id, to, { acceptOverBudget }), "Place the order anyway? This is recorded in the activity log.");
+    if (r?.ok) toast.success(to === "ORDERED" ? "Order placed with supplier" : "Cancelled"); else if (r) toast.error(r.error);
   });
   const receive = () => start(async () => {
     const lines = items.filter((i) => i.id).map((i) => ({ poItemId: i.id!, quantity: Number(counts[i.variantId]?.good || 0), damaged: Number(counts[i.variantId]?.damaged || 0) }));

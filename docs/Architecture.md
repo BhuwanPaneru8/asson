@@ -69,6 +69,7 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
+| Buying plan | Season and category budgets with open-to-buy, over-budget warning on purchase orders, store grades, size curves, first allocation of new products | `lib/open-to-buy.ts`, `lib/allocation.ts` (pure rules in `lib/otb-core.ts`, `lib/allocation-core.ts`), `actions/admin/buying.ts`, `app/admin/buying` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
 | Gift cards | Sell, spend, return, void, new code, liability | `lib/gift-cards.ts`, `lib/gift-card-shared.ts`, `actions/gift-cards.ts`, `components/pos/gift-card-panel.tsx`, `/admin/gift-cards`, `/gift-card` | ✅ |
 | Returns and refunds | Store returns and exchanges, store credit; the money sent back for cancelled or returned online orders | `actions/returns.ts`, `components/pos/return-panel.tsx`; `lib/refunds.ts`, `components/admin/order-money.tsx` | ✅ |
@@ -174,6 +175,7 @@ erDiagram
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
 | `GiftCard` / `GiftCardEntry` | A sold gift card (code stored only as a SHA-256 hash plus its last 4 characters, `balance`, status) and its append-only ledger: SOLD, SPENT, RETURNED, VOIDED. Database rules: entries can't be changed or deleted, balance ≥ 0 and always Σ entries (deferred trigger). `Order.giftCardAmount` = what cards pay of an order now, so **what's left to collect is `payable(o)`, never `o.total`**; `Return.giftCardAmount` = the part of a refund put back on a card |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
+| `BuyingSeason` / `BuyingBudget` | A season is a date range (no overlaps: advisory lock and check); one budget per season and category in paisa (BigInt). Committed and received are always computed from purchase orders and receipts, never stored |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
 
 | `Store` / `StoreStock` | Locations (shops with tills, warehouses) and units per location. `Variant.stock` = Σ `StoreStock.quantity`, maintained by trigger `store_stock_sync`; `variant_stock_guard` rejects direct writes; `quantity >= 0` check. All changes go through `lib/stock.ts` (conditional decrement + `InventoryLog` row with `storeId`) |
@@ -341,6 +343,8 @@ Business settings (free-delivery threshold, express fee, default zone rates, COD
 ### 8.7 Notifications (outbox)
 
 Customer SMS rows are written in the same transaction as the order event (`queueOrderNotice`), then `dispatchNotifications()` sends them after the response (`after()`) and from `/api/cron/notifications`. Claims use a conditional update so concurrent dispatchers never double-send. Provider is set by `NOTIFY_SMS_PROVIDER`; in production with none set, messages wait in the queue.
+
+**Campaigns** use the same outbox with `bulk = true`: the dispatcher sends those after everything else and only between `store.campaigns.fromHour` and `toHour`. `campaigns.run` works out the audience in one SQL statement under an advisory lock (so two campaigns can't pick the same person), then hands over at most 400 messages at a time; stopping a campaign or withdrawing consent therefore takes effect at once. Always change consent through `setConsent()` (`lib/consent.ts`), which also drops messages still waiting.
 
 ### 8.8 Errors and observability
 

@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, BadgePercent, Banknote, BookImage, BookOpen, Boxes, CalendarDays, ChartLine, ClipboardCheck, ClipboardList, Clock,
   Building2, Factory, Footprints, Frame, Gauge, Gift, GraduationCap, HandCoins, Handshake, Headset, History, KeyRound, Languages, LayoutDashboard, LayoutGrid,
   ListChecks, Lock, MapPin, Megaphone, MessageSquareText, Network, Package, PackageCheck, PackageOpen, PackageX, Receipt, RefreshCw,
-  ScanBarcode, ServerCog, Settings, Shirt, Star, Store, TicketPercent, Truck, UserCog, Users, UsersRound, Vault, Wallet, Wrench, type LucideIcon,
+  ScanBarcode, Send, ServerCog, Settings, Shirt, Star, Store, Target, TicketPercent, Truck, UserCog, UserPlus, Users, UsersRound, Vault, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
 import { can, type Permission, type Subject } from "@/lib/permissions";
 
@@ -44,6 +44,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/bins", label: "Bins", icon: LayoutGrid, perm: "stock.count", group: "Stock", words: "shelf put away" },
   { href: "/admin/damaged", label: "Damaged stock", icon: PackageX, perm: "inventory.adjust", group: "Stock", words: "write off" },
   { href: "/admin/purchasing", label: "Purchasing", icon: ClipboardList, perm: "purchasing", group: "Buying", words: "purchase order po receive reorder" },
+  { href: "/admin/buying", label: "Buying plan", icon: Target, perm: "purchasing", group: "Buying", words: "open to buy budget season allocation" },
   { href: "/admin/suppliers", label: "Suppliers", icon: Handshake, perm: "purchasing", group: "Buying", words: "vendor" },
   { href: "/admin/production", label: "Production", icon: Factory, perm: "production", group: "Buying", words: "workshop fabric make" },
   { href: "/admin/network", label: "Network", icon: Network, perm: "insights", group: "Shops", words: "all shops compare" },
@@ -53,6 +54,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/vm", label: "Visual merchandising", icon: Frame, perm: "self.time", group: "Shops", words: "display window brief" },
   { href: "/admin/issues", label: "Issues", icon: Wrench, perm: "self.time", group: "Shops", words: "broken repair report" },
   { href: "/admin/people", label: "People", icon: UsersRound, perm: "people", group: "Team", words: "attendance leave staff" },
+  { href: "/admin/hiring", label: "Hiring", icon: UserPlus, perm: "people", group: "Team", words: "recruitment job candidate interview apply" },
   { href: "/admin/rosters", label: "Rosters", icon: CalendarDays, perm: "people", group: "Team", words: "shift schedule" },
   { href: "/admin/payroll", label: "Payroll", icon: HandCoins, perm: "payroll", group: "Team", words: "salary payslip" },
   { href: "/admin/finance", label: "Finance", icon: Wallet, perm: "finance", group: "Money", words: "profit loss expense" },
@@ -60,6 +62,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/insights", label: "Insights", icon: ChartLine, perm: "insights", group: "Grow", words: "report forecast kpi search demand" },
   { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers", group: "Grow", words: "accounts" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, perm: "coupons", group: "Grow", words: "promo code" },
+  { href: "/admin/campaigns", label: "Campaigns", icon: Send, perm: "coupons", group: "Grow", words: "sms marketing message offers" },
   { href: "/admin/team", label: "Team & access", icon: UserCog, perm: "team.manage", group: "Settings", words: "permission role invite" },
   { href: "/admin/locations", label: "Locations", icon: MapPin, perm: "locations", group: "Settings", words: "shop warehouse open" },
   { href: "/admin/delivery", label: "Delivery rates", icon: Truck, perm: "delivery", group: "Settings", words: "district shipping fee" },
@@ -101,6 +104,10 @@ export const TABS: Tab[][] = [
   [
     { href: "/admin/people", label: "Attendance and leave", perm: "people" },
     { href: "/admin/people/absences", label: "Missed shifts", perm: "people" },
+  ],
+  [
+    { href: "/admin/buying", label: "Open-to-buy", perm: "purchasing" },
+    { href: "/admin/buying/allocation", label: "Allocation", perm: "purchasing" },
   ],
   [
     { href: "/admin/production", label: "Production orders", perm: "production" },

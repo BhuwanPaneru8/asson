@@ -51,6 +51,43 @@ If you were on the published roster but didn't clock in, it shows as a missed sh
 > **Why:** pay mistakes destroy trust fast. A correct record each day means payroll is right the first time, and people trust it.`,
   },
   {
+    slug: "sys-hiring",
+    section: "system",
+    title: "Hiring: from asking for a person to their first sign-in",
+    summary: "Ask for a role, get it approved, and take each candidate through the same fair steps.",
+    audience: ["shop-manager", "ops-manager", "owner"],
+    minutes: 5,
+    version: 1,
+    open: [{ label: "Hiring", href: "/admin/hiring" }],
+    related: ["hiring-process", "hiring-interviews", "hiring-new-joiner-setup", "roles-and-access"],
+    body: `Hiring keeps every job and candidate in one place. You see the locations you run; the owner sees all.
+
+## Getting a job advertised
+1. **Ask for a new person**: the role, where, how many, the pay range, what they'll do, the must-haves and why it's needed.
+2. The **owner approves or declines** it. Approved jobs go straight onto the public Careers page, with an online form.
+3. Someone walked in or was referred? Open the job and use **Add someone who walked in or was referred**.
+
+## Taking a candidate forward
+Open a candidate and do the **Next step**. The system only lets them move on when the step is really done:
+- **Shortlist**: they have the must-haves.
+- **Interview**: a time and place. They get an SMS.
+- **Scorecards**: at least two interviewers each score honesty, customer focus, accuracy, skills and attitude from 1 to 4. You see the other scores only after giving yours. To pass: an average of 3, honesty of at least 3, and no 1s.
+- **Practical trial**, then **references and ID**.
+- **Offer**: inside the approved pay range. The owner approves it before anyone promises anything.
+- **Hired**: the owner adds them to the team in one press. Their job and location are set from the vacancy, and you get their one-time sign-in link.
+
+Then follow the new joiner setup, and add their pay terms in Payroll before their first month ends.
+
+## Replies and privacy
+- Turning someone down sends a polite SMS. When a job is filled, **Tell the others it's filled** replies to everyone still waiting.
+- Applications waiting more than 3 days show in Needs attention.
+- Jobs close by themselves after their last day, or when every opening is filled.
+- Unsuccessful candidates' details are erased after 6 months.
+- **Knows someone here** means a relative or friend of the team: someone else must interview them.
+
+> **Why:** the same steps and scores for everyone make hiring fair, and make sure nobody joins on one person's opinion.`,
+  },
+  {
     slug: "sys-rosters",
     section: "system",
     title: "Rosters and shift swaps",

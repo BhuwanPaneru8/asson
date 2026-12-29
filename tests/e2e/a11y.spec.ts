@@ -28,11 +28,11 @@ async function audit(page: Page) {
   });
 }
 
-const SHOP = ["/", "/c/women", "/p/oxford-button-down-shirt", "/shop?q=shirt", "/p/no-such-product", "/cart", "/checkout", "/login", "/admin/login", "/register", "/help", "/size-guide", "/lookbook", "/stores", "/about", "/shop?q=zzqqxx", "/policies", "/policies/terms", "/policies/privacy", "/policies/returns", "/pos-offline"];
-const STAFF = ["/admin", "/admin/activity", "/admin/bins", "/admin/care", "/admin/cash", "/admin/closing", "/admin/cod", "/admin/counts", "/admin/coupons", "/admin/customers", "/admin/damaged", "/admin/dealers", "/admin/dealers/prices", "/admin/delivery",
+const SHOP = ["/", "/c/women", "/p/oxford-button-down-shirt", "/shop?q=shirt", "/p/no-such-product", "/cart", "/checkout", "/login", "/admin/login", "/register", "/help", "/size-guide", "/lookbook", "/stores", "/careers", "/about", "/shop?q=zzqqxx", "/policies", "/policies/terms", "/policies/privacy", "/policies/returns", "/pos-offline"];
+const STAFF = ["/admin", "/admin/activity", "/admin/bins", "/admin/campaigns", "/admin/care", "/admin/cash", "/admin/closing", "/admin/cod", "/admin/counts", "/admin/coupons", "/admin/customers", "/admin/damaged", "/admin/dealers", "/admin/dealers/prices", "/admin/delivery",
   "/admin/finance", "/admin/finance/bank", "/admin/finance/budgets", "/admin/finance/close", "/admin/finance/invoices", "/admin/finance/shops", "/admin/finance/vat", "/admin/finance/year", "/admin/fulfilment", "/admin/fulfilment/deliveries", "/admin/fulfilment/exchanges",
-  "/admin/insights", "/admin/insights?tab=demand", "/admin/inventory", "/admin/issues", "/admin/locations", "/admin/markdowns", "/admin/network", "/admin/notifications", "/admin/ops", "/admin/orders", "/admin/payables", "/admin/payroll", "/admin/people", "/admin/people/absences",
-  "/admin/picking", "/admin/production", "/admin/products", "/admin/products/new", "/admin/purchasing", "/admin/replenishment", "/admin/reviews", "/admin/rosters", "/admin/scorecard", "/admin/suppliers", "/admin/team", "/admin/today", "/admin/handbook", "/admin/handbook/onboarding", "/admin/handbook/sys-pos", "/admin/handbook/worldclass-review", "/admin/training", "/admin/training/new", "/admin/transfers", "/admin/visits", "/admin/vm"];
+  "/admin/insights", "/admin/insights?tab=demand", "/admin/inventory", "/admin/hiring", "/admin/issues", "/admin/locations", "/admin/markdowns", "/admin/network", "/admin/notifications", "/admin/ops", "/admin/orders", "/admin/payables", "/admin/payroll", "/admin/people", "/admin/people/absences",
+  "/admin/picking", "/admin/production", "/admin/products", "/admin/products/new", "/admin/purchasing", "/admin/buying", "/admin/buying/allocation", "/admin/replenishment", "/admin/reviews", "/admin/rosters", "/admin/scorecard", "/admin/suppliers", "/admin/team", "/admin/today", "/admin/handbook", "/admin/handbook/onboarding", "/admin/handbook/sys-pos", "/admin/handbook/worldclass-review", "/admin/handbook/strat-compliance", "/admin/handbook/product-inspection", "/admin/training", "/admin/training/new", "/admin/transfers", "/admin/visits", "/admin/vm"];
 
 test("shop pages meet the accessibility basics", async ({ page }) => {
   const found: Record<string, string[]> = {};
@@ -56,4 +56,18 @@ test("staff pages meet the accessibility basics", async ({ page }) => {
     if (issues.length) found[path] = issues;
   }
   expect(found).toEqual({});
+});
+
+test("a job, its form and a candidate's page meet the accessibility basics", async ({ page }) => {
+  await page.goto("/careers");
+  await page.getByRole("link", { name: /^See the job/ }).first().click();
+  await expect(page.getByRole("button", { name: "Send application" })).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+  await signIn(page, "owner", "/admin/hiring");
+  await page.getByRole("link", { name: "Sales associate", exact: true }).first().click();
+  await expect(page.getByRole("navigation", { name: "Stages" })).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+  await page.getByRole("link", { name: "Nirmala Shrestha" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Nirmala Shrestha" })).toBeVisible();
+  expect(await audit(page)).toEqual([]);
 });

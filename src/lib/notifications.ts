@@ -4,6 +4,7 @@ import { db } from "./db";
 import { store } from "./config";
 import { formatOrderNumber, formatPrice } from "./utils";
 import { makeT, type Locale } from "./i18n";
+import { inSendWindow } from "./campaigns-shared";
 
 /**
  * Customer notifications use an OUTBOX: the message is written in the same transaction as the event
@@ -100,14 +101,15 @@ const MAX_ATTEMPTS = 5;
 const CLAIM_TIMEOUT_MS = 10 * 60_000;
 
 /** Send queued messages (and retry failures with backoff). Safe to call often and concurrently. */
-export async function dispatchNotifications(limit = 50) {
+export async function dispatchNotifications(limit = 50, at = new Date()) {
   const provider = smsProvider();
   if (!provider) return { sent: 0, failed: 0, waiting: await db.notification.count({ where: { status: "QUEUED" } }) };
-  const now = Date.now();
+  const now = at.getTime();
   const staleClaim = new Date(now - CLAIM_TIMEOUT_MS);
   const due = await db.notification.findMany({
     where: {
       channel: "SMS" satisfies NotificationChannel,
+      ...(inSendWindow(new Date(now)) ? {} : { bulk: false }), // offers wait for the daytime
       OR: [
         { status: "QUEUED" },
         { status: "FAILED", attempts: { lt: MAX_ATTEMPTS } },
@@ -115,7 +117,7 @@ export async function dispatchNotifications(limit = 50) {
         { status: "SENDING", claimedAt: { lt: staleClaim }, attempts: { lt: MAX_ATTEMPTS } },
       ],
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ bulk: "asc" }, { createdAt: "asc" }], // a big campaign never delays an order text or a sign-in code
     take: limit,
   });
   let sent = 0, failed = 0;

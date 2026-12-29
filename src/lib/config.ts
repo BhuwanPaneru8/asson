@@ -99,6 +99,12 @@ export const store = {
     referrerPoints: 200, // = Rs 200 in points, once the friend's order is delivered
     monthlyCap: 10, // referral rewards per customer per 30 days
   },
+  /** SMS campaigns (Admin → Campaigns). Owner to confirm the numbers. */
+  campaigns: {
+    fromHour: 10, toHour: 19, // Nepal time: never text offers outside these hours
+    everyDays: 7, // at most one campaign message per person in this many days
+    resultDays: 7, // orders this many days after the message count towards it
+  },
   /** Birthday treat (owner to confirm): points added on the day, once a year, for customers with a delivered order. */
   birthday: { points: 200 },
   /**
@@ -138,6 +144,11 @@ export const store = {
     depositEveryDays: 3, // flag a shop that hasn't banked cash for longer
     pettyMax: 5_000_00, // one petty-cash spend; bigger costs go through Finance → Expenses
   },
+  /** Hiring (Admin → Hiring). */
+  hiring: {
+    replyDays: 3, // an application not looked at for longer shows on Needs attention
+    keepDays: 180, // unsuccessful candidates' details are erased after this (Handbook → Hiring)
+  },
   /** Store visit audits (Admin → Store visits). */
   visits: {
     everyDays: 30, // a shop not visited for longer is flagged
@@ -164,6 +175,18 @@ export const store = {
     warehouseReserveDays: 7, // a warehouse keeps this many days of its own online sales back
     rebalanceAfterDays: 60, // stock unsold this long at a shop can be moved to a shop that sells it
     autoDraft: false, // true: a nightly job drafts the suggested transfers by itself
+  },
+  /** First allocation of a new product to the shops (Admin → Buying plan → Allocation). Owner to confirm. */
+  allocation: {
+    historyDays: 180, // store grades and size curves come from this many days of sales
+    gradeA: 1.25, // a shop selling this many times the average shop is an A …
+    gradeC: 0.75, // … under this many times is a C; in between is a B
+    weights: { A: 3, B: 2, C: 1 }, // units an A, B and C shop get relative to each other
+    newShopDays: 28, // a shop selling for less than this has no grade yet: treated as an average (B) shop
+    minGradeUnits: 100, // fewer shop sales than this in the department: grade on everything the shops sell
+    minCurveUnits: 30, // fewer sales than this in the category: use the department's size curve, then an even one
+    shopSharePercent: 60, // of what the warehouse holds goes to shops; the rest stays for online and restocking
+    minPerSize: 1, // every shop gets at least this many of each size and colour, best shops first
   },
   /** Planning numbers for reorder and dead-stock insights (Admin → Insights). */
   insights: {

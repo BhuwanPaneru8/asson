@@ -8,6 +8,7 @@ import { autoDraftReplenishment } from "./replenishment";
 import { watchdog } from "./health";
 import { autoCloseForgotten } from "./people";
 import { findNoShows } from "./absences";
+import { tidyRecruitment } from "./recruitment";
 import { buildRecommendations } from "./recommend";
 import { escalateOverdue } from "./issues";
 import { postRecurring } from "./shop-pl";
@@ -15,6 +16,7 @@ import { runPriceEvents } from "./markdowns";
 import { sendMetaPurchase } from "./marketing";
 import { syncCbms } from "./cbms";
 import { pruneRateLimits } from "./rate-limit";
+import { runCampaigns } from "./campaigns";
 
 // What each background job does. Handlers must be safe to run twice (a worker can die after the
 // work but before marking it done), so each one is idempotent or guarded by conditional updates.
@@ -45,6 +47,7 @@ export const HANDLERS = {
   "costs.recurring": { label: "Post this month's recurring costs (rent, internet…) to Expenses", run: () => postRecurring(), maxAttempts: 3 },
   "issues.escalate": { label: "Flag shop issues past their due time to HQ", run: () => escalateOverdue(), maxAttempts: 2 },
   "people.autoclose": { label: "Close forgotten clock-outs (for a manager to fix)", run: () => autoCloseForgotten(), maxAttempts: 2 },
+  "recruitment.tidy": { label: "Close finished vacancies and erase old candidates' details", run: () => tidyRecruitment(), maxAttempts: 3, timeoutMs: 5 * MIN },
   "recommend.build": { label: "Rebuild recommendations (bought together, similar)", run: () => buildRecommendations(), maxAttempts: 2 },
   "people.absences": { label: "Record missed shifts as absences (for a manager to decide)", run: () => findNoShows(), maxAttempts: 3 },
   "payments.expire": { label: "Release unpaid online orders", run: () => expireUnpaidOrders(), maxAttempts: 3 },
@@ -52,6 +55,7 @@ export const HANDLERS = {
   "stock.audit": { label: "Nightly stock audit", run: stockAudit, maxAttempts: 1, timeoutMs: 5 * MIN },
   "replenishment.drafts": { label: "Draft shop restock transfers (if switched on)", run: () => autoDraftReplenishment(), maxAttempts: 2, timeoutMs: 5 * MIN },
   "loyalty.birthdays": { label: "Birthday points and greetings", run: () => birthdayRun(), maxAttempts: 3 },
+  "campaigns.run": { label: "Send campaign messages (daytime only)", run: () => runCampaigns(), maxAttempts: 2, timeoutMs: 5 * MIN },
   "ads.purchase": { label: "Report a purchase to Meta (shoppers who accepted ad cookies)", run: (p) => sendMetaPurchase(p as Parameters<typeof sendMetaPurchase>[0]), maxAttempts: 4 },
   "markdowns.run": { label: "Start and end scheduled sales (prices)", run: () => runPriceEvents(), maxAttempts: 3, timeoutMs: 5 * MIN },
   "jobs.prune": {
@@ -72,9 +76,11 @@ export const RECURRING: { type: JobType; everyMs: number }[] = [
   { type: "people.autoclose", everyMs: 60 * MIN },
   { type: "people.absences", everyMs: 60 * MIN },
   { type: "recommend.build", everyMs: DAY },
+  { type: "recruitment.tidy", everyMs: DAY },
   { type: "issues.escalate", everyMs: 15 * MIN },
   { type: "costs.recurring", everyMs: DAY },
   { type: "payments.expire", everyMs: 10 * MIN },
+  { type: "campaigns.run", everyMs: 1 * MIN },
   { type: "markdowns.run", everyMs: 5 * MIN },
   { type: "stock.audit", everyMs: DAY },
   { type: "jobs.prune", everyMs: DAY },

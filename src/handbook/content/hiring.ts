@@ -11,15 +11,16 @@ export const HIRING: HandbookPage[] = [
     summary: "From a vacancy to a signed offer: the same fair process for every role and every location.",
     audience: ["owner", "ops-manager", "shop-manager"],
     minutes: 6,
-    version: 1,
-    related: ["hiring-job-descriptions", "hiring-interviews", "hiring-new-joiner-setup"],
+    version: 2,
+    open: [{ label: "Hiring", href: "/admin/hiring" }],
+    related: ["sys-hiring", "hiring-job-descriptions", "hiring-interviews", "hiring-new-joiner-setup"],
     body: `A national company hires hundreds of people. The same process everywhere means good people, fair treatment, and no hiring by who-knows-whom.
 
 ## The steps
 | Step | Who | What |
 |---|---|---|
 | 1. Need | Shop or ops manager | Why the role is needed: roster gaps, a new shop, growth. Check the budget. |
-| 2. Approval | Owner (or ops manager for shop roles within budget) | Yes or no, the pay range, start date. |
+| 2. Approval | Owner, in Hiring | Yes or no, the pay range, start date. |
 | 3. Job ad | Hiring manager | From the job description page; pay range; how to apply; closing date. |
 | 4. Advertise | Hiring manager | Shop window, our social media, job sites, referrals from the team. |
 | 5. Shortlist | Hiring manager | Against the must-haves only. Reply to everyone. |
@@ -34,7 +35,7 @@ export const HIRING: HandbookPage[] = [
 - Decide on the scorecard, not on liking someone.
 - No discrimination by caste, ethnicity, religion, gender, marital status, disability or region.
 - Family and friends of staff can apply, but they're interviewed by someone else and can't report to their relative.
-- Keep applications private; delete unsuccessful candidates' details after 6 months.
+- Keep applications private; the system erases unsuccessful candidates' details after 6 months, so don't keep copies on phones or paper.
 
 > **Why:** the best predictor of a great company is great people, chosen consistently. A bad hire costs months; a careful process costs days.`,
   },

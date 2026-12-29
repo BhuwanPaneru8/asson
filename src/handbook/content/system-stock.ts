@@ -80,7 +80,7 @@ Accurate stock is the base of everything: the website only sells what exists, re
     minutes: 6,
     version: 1,
     open: [{ label: "Transfers", href: "/admin/transfers" }, { label: "Replenishment", href: "/admin/replenishment" }],
-    related: ["sop-transfers", "sys-inventory", "sys-insights"],
+    related: ["sop-transfers", "sys-inventory", "sys-insights", "sys-buying"],
     body: `## Transfers
 A transfer moves stock from one location to another.
 1. **New transfer**: pick the route (from and to), scan what goes in the box.
@@ -95,6 +95,8 @@ Each shop's target stock for every size is calculated from **that shop's own sal
 - **Rebalance**: move unsold stock from a shop where it isn't selling to one where it is.
 
 One click turns suggestions into transfer drafts. It can also draft them every night by itself; a person still checks and sends them.
+
+A **new product** has no sales speed yet, so its first share-out is planned in [Buying plan → First allocation](/admin/buying/allocation). Replenishment takes over once it sells.
 
 ## Selling across the network
 A shop can **order for a customer** from another location's stock (see Point of sale). Online orders are filled from the best location automatically. So a size sitting in Butwal can sell to a customer in Pokhara the same day.`,
@@ -151,11 +153,13 @@ A shop can **order for a customer** from another location's stock (see Point of 
     minutes: 7,
     version: 1,
     open: [{ label: "Purchasing", href: "/admin/purchasing" }, { label: "Suppliers", href: "/admin/suppliers" }],
-    related: ["sop-receiving", "sys-payables", "sys-insights", "sys-production"],
+    related: ["sop-receiving", "sys-payables", "sys-insights", "sys-production", "sys-buying"],
     body: `## Purchase orders
 1. **Draft** a purchase order (PO) for a supplier: products, sizes, quantities, prices. Reorder suggestions fill it from sales speed (enough for about 45 days, minus what's already on order). "Customers waiting" shows demand from back-in-stock requests.
 2. **Ordered**: sent to the supplier.
 3. **Receive**: count what arrived. Record shortfalls and damaged pieces (quality check). Stock goes up by what was **counted**. A PO can be received in parts (Partial) until complete, or cancelled.
+
+**Budgets:** if placing an order goes over the season's buying budget, the system says by how much and asks before going on. Going over is allowed, and it's recorded with your name. See [Buying plan](/admin/buying).
 
 ## Landed cost and average cost
 - **Landed cost** spreads freight, customs and other charges over the items, so cost includes getting them here.
@@ -169,6 +173,51 @@ Each supplier has a scorecard: what we've spent, how much arrived damaged or sho
 The supplier's bill is recorded against what was received and goes to Payables. A PAN on the bill lets us claim the input VAT.
 
 > **Rule:** never sign a supplier's delivery paper before counting. Shortages recorded after signing are hard to claim.`,
+  },
+  {
+    slug: "sys-buying",
+    section: "system",
+    title: "Buying plan: budgets and first allocation",
+    summary: "How much we may still spend on stock this season, and how a new product is shared out to the shops.",
+    audience: ["buyer", "ops-manager", "accountant", "owner"],
+    minutes: 6,
+    version: 1,
+    open: [{ label: "Buying plan", href: "/admin/buying" }, { label: "First allocation", href: "/admin/buying/allocation" }],
+    related: ["sys-purchasing", "sys-transfers", "sys-insights", "job-buyer"],
+    body: `## Open-to-buy: what's left to spend
+A **season** is a range of dates when goods are due, such as Dashain or Winter. Seasons can't overlap. Each season has a buying budget per category, at landed cost (the price plus freight and other charges).
+
+| Column | What it means |
+|---|---|
+| Budget | What we planned to spend |
+| Committed | Placed purchase orders that haven't arrived yet |
+| Received | Goods that arrived and passed the quality check |
+| Open-to-buy | Budget minus committed minus received: what's left |
+
+- An order belongs to the season its **expected delivery** falls in. No date? The day it was placed counts.
+- An order line uses the budget of its own category, or of the nearest category above it that has one.
+- Drafts are shown but use no budget. Rejected pieces and cancelled orders use none either.
+- Only purchase orders count. Our own production doesn't.
+
+**Going over:** when placing an order, or adding to a placed one, would go over, the system says by how much and asks. You can go on; the activity log keeps who did and the amount.
+
+## Store grades and size curves
+**First allocation** reads our sales history:
+- **Grade**: A shops sell clearly more units a day than the average shop, C shops clearly fewer, B is in between. A shop open less than four weeks counts as B.
+- **Size curve**: the share of each size sold in that kind of product. A shop with enough sales of its own leans towards its own curve.
+
+## Sharing out a new product
+1. Receive the product into the warehouse.
+2. Open [First allocation](/admin/buying/allocation) and choose the product.
+3. The plan gives A shops the most and C shops the least, split by size. Part stays in the warehouse for online orders and refills.
+4. Change any number you know better.
+5. **Draft transfers**: one draft per shop. Nothing moves until the warehouse checks and sends them.
+
+> **Why:** too much in the wrong shop ends in a markdown, and too little in the right one loses sales. Holding some back lets the first weeks' sales decide where the rest goes.`,
+    quiz: [
+      { q: "An order would go Rs 10,000 over the season's budget. What happens?", options: ["It can't be placed", "The system asks; you can go on, and it's recorded", "The budget grows by itself"], answer: 1, why: "Going over is a decision, not an error: it's allowed, with your name and the amount in the activity log." },
+      { q: "Which goods use up the open-to-buy?", options: ["Placed orders and goods received", "Drafts", "Rejected pieces"], answer: 0, why: "Drafts are only ideas, and rejected pieces aren't ours to pay for." },
+    ],
   },
   {
     slug: "sys-production",
