@@ -116,4 +116,4 @@ async function compute(today: string) {
 
 /** The pulse, recomputed at most every 15 minutes. */
 export const pulse = unstable_cache(async (today: string) => compute(today), ["kpi-pulse"], { revalidate: 900, tags: ["pulse"] });
-export const pulseToday = () => pulse(ktmDate());
+export const pulseToday = (now = new Date()) => pulse(ktmDate(now));

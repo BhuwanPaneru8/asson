@@ -605,6 +605,7 @@ model Store {
   rosterWeeks      RosterWeek[]
   absences         Absence[]
   damage           DamageEntry[]
+  vacancies        Vacancy[]
   /// fewest people the roster should have on each open day
   minStaff         Int               @default(2)
 
@@ -2854,7 +2855,7 @@ model HandbookRead {
   userId    String
   slug      String
   version   Int
-  readAt    DateTime @default(now())
+  readAt    DateTime  @default(now())
   /// best percentage on the page's questions (null: page has none, or not tried)
   quizScore Int?
   quizAt    DateTime?
@@ -3064,4 +3065,131 @@ model TwoFactorBackupCode {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ---------- recruitment (lib/recruitment.ts) ----------
+
+enum VacancyStatus {
+  REQUESTED // a manager asked; waiting for the owner
+  OPEN // approved and on the careers page
+  DECLINED
+  CLOSED // no new applications; people already in it can still be hired
+}
+
+enum ApplicationStage {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW
+  TRIAL
+  REFERENCES
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+model Vacancy {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement())
+  title         String
+  /// lib/permissions.ts JOBS: the access the person gets when hired
+  job           String
+  /// null = head office
+  storeId       String?
+  store         Store?        @relation(fields: [storeId], references: [id])
+  openings      Int           @default(1)
+  hours         String        @default("FULL_TIME") // FULL_TIME | PART_TIME | TRAINEE
+  /// monthly pay range, paisa (shown in the ad)
+  payMin        Int
+  payMax        Int
+  description   String
+  mustHaves     String
+  /// why the role is needed (staff only)
+  reason        String
+  /// last day to apply, YYYY-MM-DD (Nepal)
+  closesOn      String
+  status        VacancyStatus @default(REQUESTED)
+  createdById   String
+  createdByName String
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  closedAt      DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  applications  Application[]
+
+  @@index([status, closesOn])
+  @@index([storeId, status])
+}
+
+/// Someone applying for a job. Personal details are erased 6 months after an unsuccessful application (erasedAt).
+model Application {
+  id             String             @id @default(cuid())
+  number         Int                @unique @default(autoincrement())
+  vacancyId      String
+  vacancy        Vacancy            @relation(fields: [vacancyId], references: [id])
+  name           String
+  phone          String
+  email          String?
+  district       String?
+  experience     String
+  why            String
+  /// family or friends working at Asson: someone else must interview them
+  knowsStaff     String?
+  source         String             @default("WEBSITE") // WEBSITE | WALK_IN | REFERRAL | SOCIAL | JOB_SITE
+  stage          ApplicationStage   @default(APPLIED)
+  stageAt        DateTime           @default(now())
+  interviewAt    DateTime?
+  interviewPlace String?
+  trialNotes     String?
+  referenceNotes String?
+  idChecked      Boolean            @default(false)
+  /// monthly pay offered, paisa
+  offerPay       Int?
+  offerStartOn   String?
+  offerById      String?
+  offerOkById    String?
+  offerOkAt      DateTime?
+  closeReason    String?
+  hiredUserId    String?
+  erasedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  scores         InterviewScore[]
+  events         ApplicationEvent[]
+
+  @@unique([vacancyId, phone])
+  @@index([vacancyId, stage, createdAt])
+  @@index([stage, stageAt])
+}
+
+/// One interviewer's scorecard (each area 1–4). One per person per candidate.
+model InterviewScore {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  byId          String
+  byName        String
+  honesty       Int
+  customer      Int
+  accuracy      Int
+  skills        Int
+  attitude      Int
+  notes         String
+  createdAt     DateTime    @default(now())
+
+  @@unique([applicationId, byId])
+}
+
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  byName        String
+  stage         ApplicationStage?
+  message       String
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt])
 }

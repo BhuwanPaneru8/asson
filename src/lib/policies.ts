@@ -120,6 +120,7 @@ export const POLICIES: Policy[] = [
           "Orders: what you bought, prices, delivery and payment method, returns, exchanges and the messages about them.",
           "Account activity: your wishlist, reviews, size and price-drop alerts, loyalty points and referrals.",
           "Customer care: what you write to us, and notes of phone or WhatsApp conversations about your order.",
+          "Job applications: the contact details, experience and answers you send us, and our interview notes, used only to consider you for that job.",
           "Technical details: your IP address and device information, used to keep the site secure (for example, to stop repeated failed sign-ins).",
           "Search terms typed on the site, counted without linking them to you, to improve what we stock.",
         ] },
@@ -147,7 +148,7 @@ export const POLICIES: Policy[] = [
         ] },
       ] },
       { id: "keep", title: "5. How long we keep it", blocks: [
-        "Order and accounting records are kept for as long as tax and accounting law requires (at least 6 years). Account details are kept while your account is open. Marketing consent is kept until you withdraw it. Security logs are kept for a limited time and then deleted.",
+        "Order and accounting records are kept for as long as tax and accounting law requires (at least 6 years). Account details are kept while your account is open. Marketing consent is kept until you withdraw it. Security logs are kept for a limited time and then deleted. Unsuccessful job applications are erased after " + Math.round(store.hiring.keepDays / 30) + " months.",
       ] },
       { id: "security", title: "6. Keeping it safe", blocks: [
         "The site uses encrypted connections (HTTPS). Passwords are stored as one-way hashes, never in plain text. Staff see only the information their job needs, and every change staff make to orders, prices and stock is recorded in a permanent audit trail. Backups are encrypted in transit and kept in restricted storage.",

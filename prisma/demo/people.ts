@@ -154,7 +154,8 @@ const firstWeekday = (d: string) => { while (weekday(d) === 6) d = addDays(d, 1)
 
 /** Ram's missed shift last month (the absences test decides it) and decided no-shows of others in earlier weeks. */
 export function planAbsences(people: Record<string, Person>) {
-  const missed = firstWeekday(`${monthsBack(1)}-10`);
+  // late in the month: the page lists decisions for 45 days, and the 10th falls off that list from about the 25th
+  const missed = firstWeekday(`${monthsBack(1)}-25`);
   const decided = [
     { key: "kiran", back: 52, status: "WORKED" as const, note: "Was here: the tablet was off, clocked in on paper" },
     { key: "sunita", back: 37, status: "UNPAID" as const, note: "No call, no show" },
