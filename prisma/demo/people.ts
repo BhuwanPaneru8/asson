@@ -10,7 +10,7 @@
  */
 import bcrypt from "bcryptjs";
 import type { PrismaClient } from "@prisma/client";
-import { type Actor, IS_E2E, NOW, TODAY, addDays, at, chance, inChunks, int, monthsBack, newId, pick, weekStartOf, weekday } from "./shared";
+import { type Actor, IS_E2E, NOW, TODAY, addDays, at, chance, inChunks, int, monthOf, monthsBack, newId, pick, weekStartOf, weekday } from "./shared";
 
 export type Shop = { id: string; code: string; name: string; kind: "SHOP" | "WAREHOUSE"; opened: string; closedOn: number[]; hours: [number, number] };
 export type Person = Actor & { email: string; key: string; job: string | null; storeIds: string[]; till: boolean; basic: number; joinedOn: string };
@@ -152,9 +152,16 @@ export const leaveDayMap = (leave: Leave[]) => {
 
 const firstWeekday = (d: string) => { while (weekday(d) === 6) d = addDays(d, 1); return d; };
 
+/**
+ * The day of Ram's missed shift: the 20th of last month, or the Sunday after when that's a Saturday (the shop is
+ * shut). Always last month, which payroll can't approve until it's decided, and at most 42 days ago (seeded on the
+ * 31st), so it stays on the Missed shifts page once decided: that lists the last 45 days (`absenceList`).
+ */
+export const missedShiftDay = (today = TODAY) => firstWeekday(`${monthOf(addDays(`${monthOf(today)}-01`, -1))}-20`);
+
 /** Ram's missed shift last month (the absences test decides it) and decided no-shows of others in earlier weeks. */
 export function planAbsences(people: Record<string, Person>) {
-  const missed = firstWeekday(`${monthsBack(1)}-10`);
+  const missed = missedShiftDay();
   const decided = [
     { key: "kiran", back: 52, status: "WORKED" as const, note: "Was here: the tablet was off, clocked in on paper" },
     { key: "sunita", back: 37, status: "UNPAID" as const, note: "No call, no show" },
