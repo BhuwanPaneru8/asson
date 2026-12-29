@@ -6,7 +6,7 @@ import { type Permission, type Role, type Subject, can } from "./permissions";
 import { ktmDate } from "./pos";
 import type { Scope } from "./scope";
 import { addDays, rosterOverview, weekStartOf } from "./rosters";
-import { pulseToday } from "./pulse";
+import { pulse } from "./pulse";
 import { swapsToApprove } from "./shift-swaps";
 import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
@@ -94,7 +94,7 @@ export async function attention(user: { id: string; role: string; permissions?: 
 
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday
   if (can(role, "insights")) jobs.push((async () => {
-    const { kpis } = await pulseToday();
+    const { kpis } = await pulse(today);
     for (const k of kpis) {
       if (k.ownerOnly && !can(role, "finance")) continue;
       const bad = k.verdict.strength === "unusual" && (k.verdict.level === "low") === (k.goodWhen === "high");
