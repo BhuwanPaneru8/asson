@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { pulse } from "@/lib/pulse";
 import { attention } from "@/lib/attention";
@@ -25,6 +25,8 @@ describe("KPI pulse", () => {
     for (let d = 2; d <= 57; d++) for (let i = 0; i < 4; i++) await sale(p, daysBefore(d), 1, i < 2 ? "9800000000" : `98${String(d * 10 + i).padStart(8, "0")}`);
   });
 
+  afterEach(() => { vi.useRealTimers(); });
+
   it("an ordinary day is ordinary: nothing flagged, margin worked out from line costs", async () => {
     for (let i = 0; i < 4; i++) await sale(p, daysBefore(1), 1);
     const { kpis } = await pulse(TODAY);
@@ -44,6 +46,18 @@ describe("KPI pulse", () => {
     const owner = await makeUser("ADMIN");
     const items = await attention(owner, await scopeFor(owner), new Date(`${TODAY}T10:00:00+05:45`));
     expect(items.find((i) => i.key === "kpi-revenue")).toMatchObject({ tone: "danger", href: "/admin/insights?tab=pulse", text: expect.stringContaining("Orders taken unusually low yesterday") });
+  });
+
+  it("Needs attention reads the pulse for the Nepal day of the time it's given, whatever today's date is", async () => {
+    const owner = await makeUser("ADMIN");
+    const scope = await scopeFor(owner);
+    const flagged = async (at: string) => (await attention(owner, scope, new Date(at))).some((i) => i.key === "kpi-revenue");
+    for (const clock of [`${TODAY}T06:00:00Z`, "2027-06-01T06:00:00Z"]) {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(clock) });
+      // nothing sold on the 12th: flagged from midnight in Nepal on the 13th (still the 12th in UTC), not a minute before
+      expect(await flagged(`${TODAY}T00:01:00+05:45`)).toBe(true);
+      expect(await flagged(`${daysBefore(1)}T23:59:00+05:45`)).toBe(false);
+    }
   });
 
   it("forecasts the month end from the days left, each at its weekday's usual level", async () => {

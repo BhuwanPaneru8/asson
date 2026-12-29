@@ -151,7 +151,8 @@ export async function cashPosition(scope: Scope, now = new Date()): Promise<Cash
       (SELECT COUNT(*) FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'DISPUTED')::int AS "disputed",
       (SELECT SUM(sh."openingFloat"
           + COALESCE((SELECT SUM(t."amount") FROM "Tender" t JOIN "Order" o ON o."id" = t."orderId" WHERE o."shiftId" = sh."id" AND t."method" = 'CASH'), 0)
-          - COALESCE((SELECT SUM(r."refundAmount") FROM "Return" r WHERE r."shiftId" = sh."id" AND r."refundMethod" = 'CASH'), 0))
+          + COALESCE((SELECT SUM(g."initialValue") FROM "GiftCard" g WHERE g."shiftId" = sh."id" AND g."paidBy" = 'CASH' AND g."voidedAt" IS NULL), 0)
+          - COALESCE((SELECT SUM(r."refundAmount" - r."giftCardAmount") FROM "Return" r WHERE r."shiftId" = sh."id" AND r."refundMethod" = 'CASH'), 0))
         FROM "Shift" sh WHERE sh."storeId" = s."id" AND sh."status" = 'OPEN')::int AS "inTills"
     FROM "Store" s
     LEFT JOIN LATERAL (SELECT e."createdAt", CASE WHEN e."kind" = 'OPENING' THEN 0 ELSE e."amount" END AS "amount" FROM "CashEntry" e WHERE e."storeId" = s."id" AND e."kind" IN ('COUNT', 'OPENING') ORDER BY e."createdAt" DESC LIMIT 1) c ON TRUE
@@ -186,15 +187,37 @@ export async function cashBook(user: { id: string; role: string }, storeId: stri
 
 export const depositsToCheck = (take = 100) => db.bankDeposit.findMany({ where: { status: "RECORDED" }, orderBy: { createdAt: "asc" }, take, include: { store: { select: { name: true } } } });
 
+/**
+ * COD cash a courier has collected and not paid us. Every order that reached the customer counts, also when the
+ * goods came back later (the refund is ours to pay; the courier still holds the cash). Orders collected at a shop
+ * were paid at its till, so no courier owes them.
+ */
+export const COURIER_OWES = { channel: "ONLINE", paymentMethod: "COD", status: { in: ["DELIVERED", "RETURN_REQUESTED", "RETURNED"] }, pickupStoreId: null, codRemittanceId: null } satisfies Prisma.OrderWhereInput;
+
+/** The orders behind what couriers owe, oldest order first, dated by the delivery (later edits don't reset their age). */
+export async function codOwed(take = 1000) {
+  const rows = await db.order.findMany({
+    where: COURIER_OWES, orderBy: { createdAt: "asc" }, take,
+    select: { id: true, number: true, total: true, giftCardAmount: true, status: true, carrier: true, trackingNumber: true, updatedAt: true, shippingAddress: true, events: { where: { status: "DELIVERED" }, orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true } } },
+  });
+  return rows.map(({ events, updatedAt, ...o }) => ({ ...o, deliveredAt: events[0]?.createdAt ?? updatedAt }));
+}
+
 /** Cash collected by couriers on delivery: still owed to us, and remitted but not yet seen on a bank statement. */
 export async function codPosition() {
-  const [owed, unseen] = await Promise.all([
-    db.order.groupBy({ by: ["carrier"], where: { channel: "ONLINE", paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, _sum: { total: true }, _count: { _all: true }, _min: { updatedAt: true } }),
+  const [groups, unseen] = await Promise.all([
+    db.order.groupBy({ by: ["carrier"], where: COURIER_OWES, _sum: { total: true, giftCardAmount: true }, _count: { _all: true }, _min: { updatedAt: true } }),
     db.codRemittance.aggregate({ where: { statementLine: null }, _sum: { received: true }, _count: { _all: true } }),
   ]);
+  const owed = await Promise.all(groups.map(async (g) => {
+    const first = await db.orderEvent.findFirst({ where: { status: "DELIVERED", order: { ...COURIER_OWES, carrier: g.carrier } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+    return { ...g, oldest: first?.createdAt ?? g._min.updatedAt };
+  }));
+  // the courier collects what gift cards didn't cover
+  const due = (o: (typeof owed)[number]) => (o._sum.total ?? 0) - (o._sum.giftCardAmount ?? 0);
   return {
-    owed: owed.map((o) => ({ carrier: o.carrier ?? "Unassigned", amount: o._sum.total ?? 0, orders: o._count._all, oldest: o._min.updatedAt })).sort((a, b) => b.amount - a.amount),
-    owedTotal: owed.reduce((a, o) => a + (o._sum.total ?? 0), 0),
+    owed: owed.map((o) => ({ carrier: o.carrier ?? "Unassigned", amount: due(o), orders: o._count._all, oldest: o.oldest })).sort((a, b) => b.amount - a.amount),
+    owedTotal: owed.reduce((a, o) => a + due(o), 0),
     unseen: { amount: unseen._sum.received ?? 0, count: unseen._count._all },
   };
 }

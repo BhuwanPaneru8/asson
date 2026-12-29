@@ -70,6 +70,7 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
 | Finance | P&L, profit by product, stock valuation, expenses | `lib/finance.ts`, `actions/admin/finance.ts`, `app/admin/finance` | ✅ |
+| Gift cards | Sell, spend, return, void, new code, liability | `lib/gift-cards.ts`, `lib/gift-card-shared.ts`, `actions/gift-cards.ts`, `components/pos/gift-card-panel.tsx`, `/admin/gift-cards`, `/gift-card` | ✅ |
 | Returns and refunds | Store returns and exchanges, store credit; the money sent back for cancelled or returned online orders | `actions/returns.ts`, `components/pos/return-panel.tsx`; `lib/refunds.ts`, `components/admin/order-money.tsx` | ✅ |
 | Shipping | NCM integration | — | ⬜ Phase 6 |
 | Reporting | Dashboard, daily closing | `app/admin/page.tsx` | 🟡 |
@@ -171,6 +172,7 @@ erDiagram
 | `Refund` | Money sent back for an online order cancelled after payment or returned whole: amount, method, reference, who recorded and who approved. One per order, append-only (trigger). Until it exists the order stays PAID, shown as "refund due" |
 | `RateLimit` | Counters behind `withinLimit` (sign-in, codes, PINs, orders, coupon guessing): shared by all processes, kept across deploys, keys hashed |
 | `Coupon.isCredit` | Store credit: `value` is a balance drawn down at the till (VOUCHER tender) or online checkout; deactivated at 0 |
+| `GiftCard` / `GiftCardEntry` | A sold gift card (code stored only as a SHA-256 hash plus its last 4 characters, `balance`, status) and its append-only ledger: SOLD, SPENT, RETURNED, VOIDED. Database rules: entries can't be changed or deleted, balance ≥ 0 and always Σ entries (deferred trigger). `Order.giftCardAmount` = what cards pay of an order now, so **what's left to collect is `payable(o)`, never `o.total`**; `Return.giftCardAmount` = the part of a refund put back on a card |
 | `Supplier` / `PurchaseOrder` / `PurchaseOrderItem` / `GoodsReceipt` / `GoodsReceiptItem` | Procurement: ordered vs received vs damaged per line; landed unit cost recorded per receipt |
 | `Expense` | Dated, categorised, append-only (corrections are negative entries) |
 
@@ -185,6 +187,8 @@ erDiagram
 | `StockCount` / `StockCountLine` | Count at one location (whole or one category): COUNTING → SUBMITTED → APPROVED/CANCELLED. Lines hold `counted` and `systemAt` (location stock when counted); approval moves stock by the difference (reason `COUNT`) |
 
 | `SupplierBill` / `SupplierPayment` / `PaymentAllocation` | Accounts payable. Bills (amount incl. VAT, `paid`, OPEN/PAID/VOID) and payments (`unallocated` = supplier credit) joined by allocations; all money moves in `lib/payables.ts` under row locks and conditional updates, with DB CHECKs on the bounds. Voids, never deletes |
+
+| `Dealer` / `DealerPriceList` / `DealerPrice` / `WholesaleOrder` / `WholesaleItem` / `DealerPayment` / `DealerPaymentAllocation` | Wholesale on credit, apart from retail `Order`s. Every change to what a dealer owes takes the dealer's row lock first (`lockDealer`), so concurrent orders can't share the last of a credit limit. Dispatch moves stock (reason `WHOLESALE`), snapshots cost, issues the `DLR` invoice and applies credit in one transaction. `lib/dealers.ts` (accounts, prices, reports), `lib/wholesale.ts` (orders, payments), `lib/dealer-shared.ts` (pure sums) |
 
 **Planned tables:** `Shipment` (NCM).
 

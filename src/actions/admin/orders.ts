@@ -7,6 +7,7 @@ import type { OrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { COURIER_OWES } from "@/lib/cash";
 import { formatOrderNumber, formatPrice } from "@/lib/utils";
 import { TransitionError, transitionOrder } from "@/lib/orders";
 import { after } from "next/server";
@@ -16,6 +17,7 @@ import { findApproverByPin } from "@/lib/approvals";
 import { RefundError, recordRefund } from "@/lib/refunds";
 import { PAID_WAYS, REFUND_WAYS, type RefundWay } from "@/lib/refunds-shared";
 import { changeAddress, EditError, reduceItem, swapSize } from "@/lib/order-edits";
+import { payable } from "@/lib/gift-card-shared";
 
 const sendSoon = () => after(() => dispatchNotifications().catch(reportErrorSoon("dispatchNotifications")));
 
@@ -75,7 +77,7 @@ export async function markPaid(input: { orderId: string; method: string; referen
   const { orderId, method, reference } = p.data;
   const way = PAID_WAYS.find((w) => w.id === method)!.label;
   const error = await db.$transaction(async (tx) => {
-    const o = await tx.order.findUnique({ where: { id: orderId }, select: { number: true, total: true, paymentMethod: true } });
+    const o = await tx.order.findUnique({ where: { id: orderId }, select: { number: true, total: true, giftCardAmount: true, paymentMethod: true } });
     if (!o) return "Order not found.";
     // cash on delivery is settled by delivery, pickup at the till: only online payments are confirmed by hand
     if (o.paymentMethod !== "ONLINE") return "Only online payments are marked paid here.";
@@ -84,7 +86,7 @@ export async function markPaid(input: { orderId: string; method: string; referen
     const res = await tx.order.updateMany({ where: { id: orderId, paymentStatus: "PENDING", status: { notIn: ["CANCELLED", "RETURNED"] } }, data: { paymentStatus: "PAID", paymentRef: reference, paymentDueAt: null } });
     if (!res.count) return "Payment is not pending.";
     await tx.orderEvent.create({ data: { orderId, message: `Payment received by ${way} (${reference})`, actor: staff.email } });
-    await audit(tx, staff, { action: "order.paid", entity: ["Order", orderId], summary: `${formatOrderNumber(o.number)}: marked paid ${formatPrice(o.total)} by ${way}, ref ${reference}`, changes: { paymentStatus: ["PENDING", "PAID"], method, reference } });
+    await audit(tx, staff, { action: "order.paid", entity: ["Order", orderId], summary: `${formatOrderNumber(o.number)}: marked paid ${formatPrice(payable(o))} by ${way}, ref ${reference}`, changes: { paymentStatus: ["PENDING", "PAID"], method, reference } });
     return null;
   });
   if (error) return { ok: false, error };
@@ -162,9 +164,9 @@ export async function recordCodRemittance(input: z.input<typeof remitSchema>): P
   const d = p.data;
   try {
     await db.$transaction(async (tx) => {
-      const orders = await tx.order.findMany({ where: { id: { in: d.orderIds }, paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, select: { id: true, total: true } });
-      if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders are not delivered COD orders awaiting remittance (or were already remitted). Refresh and try again.");
-      const expected = orders.reduce((s, o) => s + o.total, 0);
+      const orders = await tx.order.findMany({ where: { ...COURIER_OWES, id: { in: d.orderIds } }, select: { id: true, total: true, giftCardAmount: true } });
+      if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders aren't COD cash a courier owes us (not delivered, collected at a shop, or already remitted). Refresh and try again.");
+      const expected = orders.reduce((s, o) => s + payable(o), 0);
       const short = Math.max(0, expected - d.received);
       if (d.alreadyCounted > short) throw new TransitionError(short ? `They paid ${formatPrice(short)} short, so no more than that can already be recorded.` : "They didn't pay short, so leave the fees already recorded empty.");
       const rem = await tx.codRemittance.create({ data: { carrier: d.carrier, reference: d.reference, expected, received: d.received, alreadyCounted: d.alreadyCounted, note: d.note || null, createdById: staff.id } });

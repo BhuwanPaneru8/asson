@@ -5,7 +5,7 @@ import { refresh, revalidateTag } from "next/cache";
 import { earnForOrder } from "@/lib/loyalty";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import type { Prisma } from "@prisma/client";
+import type { GiftCard, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission, verifyPassword, getCurrentUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
@@ -21,6 +21,8 @@ import { store as storeConfig } from "@/lib/config";
 import { flagOfflineSale, offlineSaleTime, priceIsGenuine, unsyncedOffline } from "@/lib/pos-offline";
 import { createShopOrder, ShopOrderError, stockElsewhere } from "@/lib/shop-orders";
 import { issueInvoice } from "@/lib/invoices";
+import { GiftCardError, lookupCode, spendGiftCard } from "@/lib/gift-cards";
+import { amountDue, giftCardNo, maskedCard } from "@/lib/gift-card-shared";
 import { syncSoon } from "@/lib/cbms";
 import { dispatchNotifications } from "@/lib/notifications";
 import { after } from "next/server";
@@ -98,7 +100,7 @@ const saleSchema = z.object({
   discount: z.object({ type: z.enum(["PERCENT", "AMOUNT"]), value: z.number().min(0), reason: z.string().trim().max(120) }).nullable(),
   approverPin: z.string().regex(/^\d{4,6}$/).optional(),
   tenders: z.array(z.object({
-    method: z.enum(["CASH", "ESEWA_QR", "KHALTI_QR", "FONEPAY_QR", "CARD", "BANK", "VOUCHER"]),
+    method: z.enum(["CASH", "ESEWA_QR", "KHALTI_QR", "FONEPAY_QR", "CARD", "BANK", "VOUCHER", "GIFT_CARD"]),
     amount: z.number().int().positive(),
     tendered: z.number().int().positive().optional(),
     reference: z.string().trim().max(60).optional(),
@@ -189,7 +191,7 @@ export async function createPosSale(input: PosSaleInput): Promise<R<{ orderId: s
     }
   }
 
-  if (off && d.tenders.some((t) => t.method === "VOUCHER" || t.method === "BANK" || (t.method !== "CASH" && !t.reference))) return { ok: false, error: "This offline sale has a payment the till can't take offline. Contact your manager." };
+  if (off && d.tenders.some((t) => t.method === "VOUCHER" || t.method === "GIFT_CARD" || t.method === "BANK" || (t.method !== "CASH" && !t.reference))) return { ok: false, error: "This offline sale has a payment the till can't take offline. Contact your manager." };
 
   // Store-credit vouchers: must exist, be active and cover the amount applied
   const voucherTenders = d.tenders.filter((t) => t.method === "VOUCHER");
@@ -201,6 +203,18 @@ export async function createPosSale(input: PosSaleInput): Promise<R<{ orderId: s
     if (v.value < t.amount) return { ok: false, error: `Voucher ${code} has only ${formatPrice(v.value)} left.` };
     t.reference = code;
   }
+
+  // Gift cards: found by their secret code, which is then forgotten (the sale keeps only the card's number)
+  const giftCards: { card: GiftCard; amount: number }[] = [];
+  for (const t of d.tenders.filter((x) => x.method === "GIFT_CARD")) {
+    const found = await lookupCode(t.reference ?? "", `staff:${me.id}`);
+    if (!found.ok) return { ok: false, error: found.error };
+    if (found.card.balance < t.amount) return { ok: false, error: `Gift card ${giftCardNo(found.card.number)} has only ${formatPrice(found.card.balance)} left.` };
+    t.reference = maskedCard(found.card);
+    giftCards.push({ card: found.card, amount: t.amount });
+  }
+  giftCards.sort((a, b) => a.card.id.localeCompare(b.card.id)); // always lock cards in the same order
+  const giftCardAmount = giftCards.reduce((s, g) => s + g.amount, 0);
 
   // Link a known customer by phone (counts toward their history)
   const phone = d.customer?.phone || "";
@@ -230,7 +244,7 @@ export async function createPosSale(input: PosSaleInput): Promise<R<{ orderId: s
           status: "DELIVERED",
           paymentStatus: "PAID",
           paymentMethod: "IN_STORE",
-          subtotal, discount, shippingFee: 0, total,
+          subtotal, discount, shippingFee: 0, total, giftCardAmount,
           discountReason: discount ? d.discount!.reason : null,
           discountApprovedById: approverId,
           cashierId: me.id,
@@ -249,6 +263,7 @@ export async function createPosSale(input: PosSaleInput): Promise<R<{ orderId: s
         },
         select: { id: true, number: true, items: { select: { id: true, variantId: true, quantity: true } } },
       });
+      for (const g of giftCards) await spendGiftCard(tx, { ...g, orderId: o.id, actorId: me.id });
       // stock comes from this shop only, handed over on the spot (picked)
       // offline: the goods already left, so take what the system has and flag the rest (never below zero)
       const short = await allocateOrder(tx, { orderId: o.id, only: store.id, picked: true, actorId: me.id, allowShort: !!off, note: `Store sale · ${store.name}${off ? " (offline)" : ""}`, lines: o.items.map((i) => ({ orderItemId: i.id, variantId: i.variantId!, quantity: i.quantity, label: i.variantId! })) });
@@ -268,7 +283,7 @@ export async function createPosSale(input: PosSaleInput): Promise<R<{ orderId: s
     refresh(); // shift totals on the till
     return { ok: true, orderId: order.id, number: formatOrderNumber(order.number), change };
   } catch (e) {
-    if (e instanceof SaleError) return { ok: false, error: e.message };
+    if (e instanceof SaleError || e instanceof GiftCardError) return { ok: false, error: e.message };
     if (e instanceof StockError) {
       const v = variants.find((x) => x.id === e.variantId);
       const here = v ? (await stockByLocation([v.id])).get(v.id)?.get(store.id) ?? 0 : 0;
@@ -298,7 +313,7 @@ export async function listPickups(query = ""): Promise<{ ok: true; rows: PickupR
       pickupStoreId: shift.storeId, status: "PACKED",
       ...(q ? { OR: [...(Number.isInteger(num) && num > 0 ? [{ number: num }] : []), { phone: { contains: q.replace(/\D/g, "") || q } }] } : {}),
     },
-    select: { id: true, number: true, phone: true, total: true, paymentStatus: true, shippingAddress: true, items: { select: { quantity: true } }, events: { where: { status: "PACKED" }, select: { createdAt: true }, take: 1 } },
+    select: { id: true, number: true, phone: true, total: true, giftCardAmount: true, paymentStatus: true, shippingAddress: true, items: { select: { quantity: true } }, events: { where: { status: "PACKED" }, select: { createdAt: true }, take: 1 } },
     orderBy: { updatedAt: "asc" },
     take: 50,
   });
@@ -306,7 +321,7 @@ export async function listPickups(query = ""): Promise<{ ok: true; rows: PickupR
     ok: true,
     rows: rows.map((o) => ({
       orderId: o.id, number: formatOrderNumber(o.number), name: (o.shippingAddress as { fullName?: string }).fullName ?? "", phone: o.phone,
-      units: o.items.reduce((s, i) => s + i.quantity, 0), due: o.paymentStatus === "PAID" ? 0 : o.total, readyAt: o.events[0]?.createdAt.toISOString() ?? null,
+      units: o.items.reduce((s, i) => s + i.quantity, 0), due: amountDue(o), readyAt: o.events[0]?.createdAt.toISOString() ?? null,
     })),
   };
 }
@@ -329,11 +344,11 @@ export async function collectPickup(input: z.input<typeof collectSchema>): Promi
   const d = p.data;
   const shift = await getOpenShift(me.id);
   if (!shift) return { ok: false, error: "Open your shift before handing over orders." };
-  const order = await db.order.findUnique({ where: { id: d.orderId }, select: { number: true, status: true, total: true, paymentStatus: true, pickupStoreId: true, shiftId: true, pickupStore: { select: { name: true } } } });
+  const order = await db.order.findUnique({ where: { id: d.orderId }, select: { number: true, status: true, total: true, giftCardAmount: true, paymentStatus: true, pickupStoreId: true, shiftId: true, pickupStore: { select: { name: true } } } });
   if (!order?.pickupStoreId) return { ok: false, error: "This isn't a pickup order." };
   if (order.pickupStoreId !== shift.storeId) return { ok: false, error: `This order is for pickup at ${order.pickupStore?.name}, not this shop.` };
   if (order.status !== "PACKED") return { ok: false, error: "This order isn't ready for pickup." };
-  const due = order.paymentStatus === "PAID" ? 0 : order.total;
+  const due = amountDue(order);
   let change = 0;
   if (due > 0) {
     if (!d.method) return { ok: false, error: `Take ${formatPrice(due)} before handing it over.` };

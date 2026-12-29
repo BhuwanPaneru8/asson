@@ -19,6 +19,11 @@ export async function withinLimit(key: string, limit: number, windowMs: number):
   return row.count <= limit;
 }
 
+/** Give a stored try back: for limits that only count failures (count first, forgive on success, so a burst can't slip through). */
+export async function forgive(key: string) {
+  await db.rateLimit.updateMany({ where: { key: hash(key), count: { gt: 0 } }, data: { count: { decrement: 1 } } });
+}
+
 /** Is this key already used up? Doesn't count a try (for limits that only count wrong answers). */
 export async function limitReached(key: string, limit: number): Promise<boolean> {
   const row = await db.rateLimit.findUnique({ where: { key: hash(key) } });

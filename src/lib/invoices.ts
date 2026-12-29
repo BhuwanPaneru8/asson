@@ -6,11 +6,13 @@ import { audit, type AuditActor } from "./audit";
 import { ktmDate, TENDER_LABEL } from "./pos";
 import { bsIso, fiscalYearOf, toBs } from "./nepali-calendar";
 import { documentFigures, type DocLine, type InLine } from "./invoice-math";
+import { wholesaleNo } from "./dealer-shared";
 import { addressLines, formatOrderNumber, formatPrice } from "./utils";
+import { payable } from "./gift-card-shared";
 
 // Tax invoices and credit notes (docs/Tax-Invoices.md). Issued inside the business transaction that makes the
 // sale final: a till sale (createPosSale), an online order delivered or collected (transitionOrder → DELIVERED),
-// a till return (processReturn) or an online order returned whole (transitionOrder → RETURNED). Numbers are
+// a dealer's wholesale order dispatched (dispatchOrder in lib/wholesale.ts), a till return (processReturn) or an online order returned whole (transitionOrder → RETURNED). Numbers are
 // gap-free per fiscal year (Shrawan–Asar) and series (the till's location code, or WEB online), taken from
 // InvoiceSeries under a row lock, so a sale that rolls back gives its number back. Issued documents are frozen
 // by database triggers; prints are counted ("Copy of original (n)") and audited; every document is queued for
@@ -43,6 +45,29 @@ const seller = (address: string) => ({ sellerName: store.legalName || store.name
 
 type Addr = { fullName?: string; line1?: string; line2?: string | null; city?: string; district?: string; state?: string; postalCode?: string | null };
 
+type Draft = {
+  sale: { orderId: string } | { wholesaleId: string }; series: string; storeId: string | null; sellerAddress: string; abbreviated: boolean;
+  buyerName: string; buyerPan: string | null; buyerAddress: string | null; paymentMethod: string; lines: InLine[]; total: number; now: Date; actorId?: string | null;
+};
+
+/** Take the next number and write the invoice: the one place a tax invoice is created. */
+async function createInvoice(tx: Tx, i: Draft) {
+  const d = dates(i.now);
+  const seq = await nextSeq(tx, d.fiscalYear, i.series, "INV");
+  const f = documentFigures(i.lines, i.total, store.vatPercent);
+  return tx.taxInvoice.create({
+    data: {
+      number: `${i.series}-${fyShort(d.fiscalYear)}-${String(seq).padStart(6, "0")}`, fiscalYear: d.fiscalYear, series: i.series, seq, abbreviated: i.abbreviated,
+      ...i.sale, storeId: i.storeId, issuedAt: i.now, dateAd: d.dateAd, dateBs: d.dateBs,
+      ...seller(i.sellerAddress),
+      buyerName: i.buyerName, buyerPan: i.buyerPan, buyerAddress: i.buyerAddress,
+      paymentMethod: i.paymentMethod, lines: f.lines as unknown as Prisma.InputJsonValue,
+      gross: f.gross, discount: f.discount, taxable: f.taxable, vat: f.vat, total: f.total, issuedById: i.actorId ?? null,
+      cbms: { create: {} },
+    },
+  });
+}
+
 /**
  * Issue the order's tax invoice (once: a second call returns the first). Free orders (a size exchange's
  * replacement) get none: the original sale's invoice covers the goods. `buyerPan` makes it a full invoice.
@@ -59,30 +84,37 @@ export async function issueInvoice(tx: Tx, orderId: string, opts: { actorId?: st
   if (pan && !isPan(pan)) throw new InvoiceError("A PAN is 9 digits.");
   const till = o.channel === "STORE" ? o.shift?.store : null;
   if (o.channel === "STORE" && !till) throw new InvoiceError("A till sale needs its shift's shop for the invoice series.");
-  const series = till ? seriesCode(till.code) : seriesCode(store.invoices.onlineSeries);
-  const now = opts.now ?? new Date();
-  const d = dates(now);
-  const seq = await nextSeq(tx, d.fiscalYear, series, "INV");
   const addr = o.shippingAddress as Addr;
   const lines: InLine[] = o.items.map((i) => ({ name: `${i.name} (${i.color}/${i.size})`, sku: i.sku, quantity: i.quantity, amount: i.unitPrice * i.quantity }));
   if (o.shippingFee > 0) lines.push({ name: "Delivery charge", quantity: 1, amount: o.shippingFee });
-  const f = documentFigures(lines, o.total, store.vatPercent);
   const methods = [...new Set(o.tenders.map((t) => TENDER_LABEL[t.method]))];
-  const paymentMethod = methods.length ? methods.join(" + ") : o.paymentMethod === "COD" ? "Cash on delivery" : o.paymentMethod === "ONLINE" ? (o.paymentProvider === "KHALTI" ? "Khalti" : o.paymentProvider === "ESEWA" ? "eSewa" : "Online payment") : "Cash";
-  const buyerName = (opts.buyerName?.trim() || addr?.fullName || "").slice(0, 80) || (till ? "Walk-in customer" : "Customer");
-  const abbreviated = !!till && store.invoices.abbreviated && !pan && !opts.full && o.total <= store.invoices.abbreviatedMax;
-  const inv = await tx.taxInvoice.create({
-    data: {
-      number: `${series}-${fyShort(d.fiscalYear)}-${String(seq).padStart(6, "0")}`, fiscalYear: d.fiscalYear, series, seq, abbreviated,
-      orderId: o.id, storeId: till?.id ?? null, issuedAt: now, dateAd: d.dateAd, dateBs: d.dateBs,
-      ...seller(till?.address || store.storeAddress),
-      buyerName, buyerPan: pan, buyerAddress: addressLines(addr as Parameters<typeof addressLines>[0]).join(", ") || null,
-      paymentMethod, lines: f.lines as unknown as Prisma.InputJsonValue,
-      gross: f.gross, discount: f.discount, taxable: f.taxable, vat: f.vat, total: f.total, issuedById: opts.actorId ?? null,
-      cbms: { create: {} },
-    },
+  const rest = methods.length ? methods.join(" + ") : o.paymentMethod === "COD" ? "Cash on delivery" : o.paymentMethod === "ONLINE" ? (o.paymentProvider === "KHALTI" ? "Khalti" : o.paymentProvider === "ESEWA" ? "eSewa" : "Online payment") : "Cash";
+  // online orders keep the gift card on the order; till sales have it as a tender. The total and VAT are the full sale.
+  const paymentMethod = o.channel === "ONLINE" && o.giftCardAmount ? ["Gift card", ...(payable(o) > 0 ? [rest] : [])].join(" + ") : rest;
+  return createInvoice(tx, {
+    sale: { orderId: o.id }, series: till ? seriesCode(till.code) : seriesCode(store.invoices.onlineSeries), storeId: till?.id ?? null, sellerAddress: till?.address || store.storeAddress,
+    abbreviated: !!till && store.invoices.abbreviated && !pan && !opts.full && o.total <= store.invoices.abbreviatedMax,
+    buyerName: (opts.buyerName?.trim() || addr?.fullName || "").slice(0, 80) || (till ? "Walk-in customer" : "Customer"), buyerPan: pan,
+    buyerAddress: addressLines(addr as Parameters<typeof addressLines>[0]).join(", ") || null,
+    paymentMethod, lines, total: o.total, now: opts.now ?? new Date(), actorId: opts.actorId,
   });
-  return inv;
+}
+
+/**
+ * The tax invoice for a dealer's wholesale order, issued when the goods leave (dispatchOrder in lib/wholesale.ts).
+ * Always a full invoice in its own series, so the shops' and online numbering is untouched.
+ */
+export async function issueWholesaleInvoice(tx: Tx, wholesaleId: string, opts: { actorId?: string | null; now?: Date } = {}) {
+  const existing = await tx.taxInvoice.findUnique({ where: { wholesaleId } });
+  if (existing) return existing;
+  const o = await tx.wholesaleOrder.findUniqueOrThrow({ where: { id: wholesaleId }, include: { items: { orderBy: [{ name: "asc" }, { sku: "asc" }] }, dealer: true, store: { select: { address: true } } } });
+  return createInvoice(tx, {
+    sale: { wholesaleId: o.id }, series: seriesCode(store.invoices.wholesaleSeries), storeId: o.storeId, sellerAddress: o.store?.address || store.storeAddress, abbreviated: false,
+    buyerName: o.dealer.businessName.slice(0, 80), buyerPan: o.dealer.pan, buyerAddress: `${o.dealer.address}, ${o.dealer.district}`,
+    paymentMethod: o.dealer.paymentTermsDays ? `Credit (${o.dealer.paymentTermsDays} days)` : "Credit (due on dispatch)",
+    lines: o.items.map((i) => ({ name: `${i.name} (${i.color}/${i.size})`, sku: i.sku, quantity: i.quantity, amount: i.unitPrice * i.quantity })),
+    total: o.total, now: opts.now ?? new Date(), actorId: opts.actorId,
+  });
 }
 
 /**
@@ -155,9 +187,9 @@ export async function recordPrint(tx: Tx, actor: NonNullable<AuditActor>, doc: {
 /** How many times a document has been printed (the next print's copy number). */
 export const printCount = (doc: { invoiceId: string } | { creditNoteId: string }) => db.invoicePrint.count({ where: doc });
 
-/** When invoicing started (the first invoice): earlier sales stay in the registers under their order numbers. */
+/** When retail invoicing started (the first shop or online invoice; wholesale doesn't count): earlier sales stay in the registers under their order numbers. */
 export async function invoicingStart() {
-  const first = await db.taxInvoice.findFirst({ orderBy: { issuedAt: "asc" }, select: { issuedAt: true } });
+  const first = await db.taxInvoice.findFirst({ where: { orderId: { not: null } }, orderBy: { issuedAt: "asc" }, select: { issuedAt: true } });
   return first?.issuedAt ?? null;
 }
 
@@ -168,30 +200,33 @@ export type DocView = {
   seller: { name: string; address: string; pan: string }; buyer: { name: string; pan: string | null; address: string | null };
   paymentMethod: string | null; lines: DocLine[]; gross: number; discount: number; taxable: number; vat: number; total: number;
   /** a credit note's invoice */ against: { number: string; dateAd: string; dateBs: string } | null; reason: string | null;
-  orderId: string; orderNumber: string; issuedBy: string | null; nextCopy: number;
+  /** null for a dealer's wholesale invoice */ orderId: string | null; orderNumber: string; issuedBy: string | null; nextCopy: number;
 };
 
 const issuer = async (id: string | null) => (id ? (await db.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? null : null);
 
+const saleSelect = { order: { select: { number: true } }, wholesale: { select: { number: true } } } as const;
+const saleNumber = (i: { order: { number: number } | null; wholesale: { number: number } | null }) => (i.order ? formatOrderNumber(i.order.number) : i.wholesale ? wholesaleNo(i.wholesale.number) : "");
+
 export async function invoiceView(where: { id: string } | { orderId: string }): Promise<DocView | null> {
-  const i = await db.taxInvoice.findUnique({ where: "id" in where ? { id: where.id } : { orderId: where.orderId }, include: { order: { select: { number: true } }, _count: { select: { prints: true } } } });
+  const i = await db.taxInvoice.findUnique({ where: "id" in where ? { id: where.id } : { orderId: where.orderId }, include: { ...saleSelect, _count: { select: { prints: true } } } });
   if (!i) return null;
   return {
     kind: "invoice", id: i.id, number: i.number, abbreviated: i.abbreviated, fiscalYear: i.fiscalYear, dateAd: i.dateAd, dateBs: i.dateBs, issuedAt: i.issuedAt.toISOString(),
     seller: { name: i.sellerName, address: i.sellerAddress, pan: i.sellerPan }, buyer: { name: i.buyerName, pan: i.buyerPan, address: i.buyerAddress },
     paymentMethod: i.paymentMethod, lines: i.lines as unknown as DocLine[], gross: i.gross, discount: i.discount, taxable: i.taxable, vat: i.vat, total: i.total,
-    against: null, reason: null, orderId: i.orderId, orderNumber: formatOrderNumber(i.order.number), issuedBy: await issuer(i.issuedById), nextCopy: i._count.prints,
+    against: null, reason: null, orderId: i.orderId, orderNumber: saleNumber(i), issuedBy: await issuer(i.issuedById), nextCopy: i._count.prints,
   };
 }
 
 export async function creditNoteView(where: { id: string } | { returnId: string }): Promise<DocView | null> {
-  const c = await db.creditNote.findUnique({ where: "id" in where ? { id: where.id } : { returnId: where.returnId }, include: { invoice: { include: { order: { select: { number: true } } } }, _count: { select: { prints: true } } } });
+  const c = await db.creditNote.findUnique({ where: "id" in where ? { id: where.id } : { returnId: where.returnId }, include: { invoice: { include: saleSelect }, _count: { select: { prints: true } } } });
   if (!c) return null;
   const inv = c.invoice;
   return {
     kind: "credit", id: c.id, number: c.number, abbreviated: false, fiscalYear: c.fiscalYear, dateAd: c.dateAd, dateBs: c.dateBs, issuedAt: c.issuedAt.toISOString(),
     seller: { name: inv.sellerName, address: inv.sellerAddress, pan: inv.sellerPan }, buyer: { name: c.buyerName, pan: c.buyerPan, address: inv.buyerAddress },
     paymentMethod: null, lines: c.lines as unknown as DocLine[], gross: c.gross, discount: c.discount, taxable: c.taxable, vat: c.vat, total: c.total,
-    against: { number: inv.number, dateAd: inv.dateAd, dateBs: inv.dateBs }, reason: c.reason, orderId: inv.orderId, orderNumber: formatOrderNumber(inv.order.number), issuedBy: await issuer(c.issuedById), nextCopy: c._count.prints,
+    against: { number: inv.number, dateAd: inv.dateAd, dateBs: inv.dateBs }, reason: c.reason, orderId: inv.orderId, orderNumber: saleNumber(inv), issuedBy: await issuer(c.issuedById), nextCopy: c._count.prints,
   };
 }

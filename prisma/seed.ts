@@ -164,7 +164,7 @@ async function main() {
   const started = Date.now();
   console.log(`Resetting data… (${IS_E2E ? "E2E database" : "development"})`);
   // append-only tables (triggers block DELETE): the cash book, the damaged register, statement lines, the audit trail
-  await db.$executeRawUnsafe(`TRUNCATE "StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
+  await db.$executeRawUnsafe(`TRUNCATE "GiftCardEntry","GiftCard","StatementLine", "CashEntry", "BankDeposit", "DamageEntry", "AuditLog"`);
   // issued invoices and credit notes can't be deleted (triggers): TRUNCATE them and their prints/CBMS outbox, and restart numbering
   await db.$executeRawUnsafe(`TRUNCATE "CbmsSync", "InvoicePrint", "CreditNote", "TaxInvoice", "InvoiceSeries"`);
   // refunds can't be deleted either; attempt counters from an earlier run mustn't lock the demo accounts out
@@ -177,6 +177,8 @@ async function main() {
     // own production first: it points at products, suppliers and locations
     db.productionReceipt.deleteMany(), db.materialLog.deleteMany(), db.productionLine.deleteMany(), db.productionOrder.deleteMany(),
     db.bomLine.deleteMany(), db.materialStock.deleteMany(), db.material.deleteMany(),
+    // dealers and wholesale (their invoices are truncated above): they point at products and locations
+    db.dealerPaymentAllocation.deleteMany(), db.dealerPayment.deleteMany(), db.wholesaleItem.deleteMany(), db.wholesaleOrder.deleteMany(), db.dealer.deleteMany(), db.dealerPrice.deleteMany(), db.dealerPriceList.deleteMany(),
     db.creditAllocation.deleteMany(), db.supplierCredit.deleteMany(), db.paymentAllocation.deleteMany(), db.supplierPayment.deleteMany(), db.supplierBill.deleteMany(),
     db.absence.deleteMany(), db.attendance.deleteMany(), db.leaveRequest.deleteMany(),
     db.statutoryDeposit.deleteMany(), db.payslip.deleteMany(), db.payrollRun.deleteMany(), db.employment.deleteMany(), db.payrollTaxYear.deleteMany(),

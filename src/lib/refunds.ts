@@ -8,7 +8,8 @@ import { formatOrderNumber, formatPrice } from "./utils";
 
 // Money going back for online orders. Cancelling a paid order, or taking a whole return in, doesn't move any money:
 // the order stays PAID ("refund due") until someone with `approve.return` records how it was sent back. That record
-// is one append-only `Refund` row. Returns taken at a till keep their refund on the `Return`, as before.
+// is one append-only `Refund` row. What gift cards paid goes back on them as the order is cancelled or returned
+// (lib/orders.ts), so only the rest is owed here. Returns taken at a till keep their refund on the `Return`, as before.
 
 export class RefundError extends Error {}
 
@@ -19,18 +20,29 @@ type Owed = Pick<Order, "status" | "paymentStatus" | "total" | "shippingFee">;
 export const REFUND_DUE = { paymentStatus: "PAID", status: { in: ["CANCELLED", "RETURNED"] } } satisfies Prisma.OrderWhereInput;
 
 /**
- * What the customer is owed. Cancelled: everything they paid. Returned: the goods, less what a till already gave
- * back; the delivery charge isn't refunded unless we were at fault (`delivery` is how much could be added).
+ * What the customer is owed in money. Cancelled: everything they paid. Returned: the goods. Both less what already
+ * went back (`alreadyBack`: at a till, or on their gift cards); the delivery charge isn't refunded unless we were at fault (`delivery` is how much could be added).
  */
-export function refundOwed(o: Owed, alreadyBack: number): { amount: number; delivery: number } {
+export function refundOwed(o: Owed, back: number): { amount: number; delivery: number } {
   if (o.paymentStatus !== "PAID") return { amount: 0, delivery: 0 };
-  if (o.status === "CANCELLED") return { amount: Math.max(0, o.total - alreadyBack), delivery: 0 };
-  if (o.status === "RETURNED") return { amount: Math.max(0, o.total - o.shippingFee - alreadyBack), delivery: o.shippingFee };
+  if (o.status === "CANCELLED") return { amount: Math.max(0, o.total - back), delivery: 0 };
+  if (o.status === "RETURNED") {
+    const amount = Math.max(0, o.total - o.shippingFee - back);
+    return { amount, delivery: Math.max(0, o.total - back - amount) };
+  }
   return { amount: 0, delivery: 0 };
 }
 
-export const returnedAtTill = async (tx: Tx, orderId: string) =>
-  (await tx.returnItem.aggregate({ where: { orderItem: { orderId } }, _sum: { amount: true } }))._sum.amount ?? 0;
+/** What the customer already has back: goods a till took in, and what went back on gift cards without a till. */
+export async function alreadyBack(tx: Tx, o: { id: string; giftCardAmount: number }) {
+  const till = (await tx.returnItem.aggregate({ where: { orderItem: { orderId: o.id } }, _sum: { amount: true } }))._sum.amount ?? 0;
+  if (!o.giftCardAmount) return till;
+  const [cards, byTill] = await Promise.all([
+    tx.giftCardEntry.aggregate({ where: { orderId: o.id }, _sum: { delta: true } }), // −(what the cards still pay for)
+    tx.giftCardEntry.aggregate({ where: { orderId: o.id, returnId: { not: null } }, _sum: { delta: true } }), // already in the till's amount
+  ]);
+  return till + o.giftCardAmount + (cards._sum.delta ?? 0) - (byTill._sum.delta ?? 0);
+}
 
 /** Record that the money went back, in full. One per order. */
 export async function recordRefund(tx: Tx, actor: NonNullable<AuditActor>, d: { orderId: string; method: RefundMethod; reference?: string; note?: string; withDelivery?: boolean; approvedById: string }) {
@@ -43,7 +55,7 @@ export async function recordRefund(tx: Tx, actor: NonNullable<AuditActor>, d: { 
   const o = await tx.order.findUnique({ where: { id: d.orderId }, include: { refund: { select: { id: true } } } });
   if (!o) throw new RefundError("Order not found.");
   if (o.refund || o.paymentStatus === "REFUNDED") throw new RefundError("This order's refund is already recorded.");
-  const owed = refundOwed(o, await returnedAtTill(tx, o.id));
+  const owed = refundOwed(o, await alreadyBack(tx, o));
   if (owed.amount <= 0) throw new RefundError("Nothing is owed on this order.");
   if (reference && (await tx.refund.count({ where: { method: d.method, reference: { equals: reference, mode: "insensitive" } } }))) throw new RefundError("That transaction number is already on another refund.");
 

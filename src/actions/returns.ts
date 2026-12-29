@@ -10,7 +10,9 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { findApproverByPin } from "@/lib/approvals";
-import { getOpenShift, getShop } from "@/lib/pos";
+import { getOpenShift, getShop, TENDER_LABEL } from "@/lib/pos";
+import { giftCardShare, returnToGiftCards } from "@/lib/gift-cards";
+import { payable } from "@/lib/gift-card-shared";
 import { moveStock } from "@/lib/stock";
 import { scopeFor } from "@/lib/scope";
 import { reverseReferral } from "@/lib/referrals";
@@ -23,6 +25,7 @@ import { after } from "next/server";
 import { reverseForReturn } from "@/lib/loyalty";
 import { formatOrderNumber, formatPrice, parseOrderNumber } from "@/lib/utils";
 
+class ReturnError extends Error {}
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 export type ReturnableLine = {
@@ -45,6 +48,8 @@ export type ReturnableOrder = {
   soldAt: string;
   customer: string;
   paidWith: string[];
+  /** what gift cards paid and haven't had back: refunds go there first */
+  giftCardHeld: number;
   withinWindow: boolean;
   daysSince: number;
   lines: ReturnableLine[];
@@ -84,7 +89,10 @@ export async function findReturnableOrder(numberInput: string): Promise<R<{ orde
       channel: order.channel,
       soldAt: soldAt.toISOString(),
       customer: addr?.fullName ?? (order.email || "Walk-in customer"),
-      paidWith: order.channel === "STORE" ? [...new Set(order.tenders.map((t) => t.method))] : [order.paymentMethod === "COD" ? "Cash on delivery" : "Online"],
+      paidWith: order.channel === "STORE"
+        ? [...new Set(order.tenders.map((t) => TENDER_LABEL[t.method]))]
+        : [...(order.giftCardAmount ? ["Gift card"] : []), ...(payable(order) > 0 ? [order.paymentMethod === "COD" ? "Cash on delivery" : "Online"] : [])],
+      giftCardHeld: order.giftCardAmount ? await db.$transaction((tx) => giftCardShare(tx, order.id, order.total)) : 0,
       withinWindow: daysSince <= store.returnWindowDays,
       daysSince,
       lines,
@@ -97,7 +105,7 @@ const returnSchema = z.object({
   orderId: z.string(),
   lines: z.array(z.object({ orderItemId: z.string(), quantity: z.number().int().min(1).max(50), condition: z.enum(["RESELLABLE", "DAMAGED"]) })).min(1).max(100),
   reason: z.string().trim().min(2).max(120),
-  refundMethod: z.enum(["CASH", "ESEWA_QR", "KHALTI_QR", "FONEPAY_QR", "CARD", "BANK", "STORE_CREDIT"]),
+  refundMethod: z.enum(["CASH", "ESEWA_QR", "KHALTI_QR", "FONEPAY_QR", "CARD", "BANK", "STORE_CREDIT", "GIFT_CARD"]),
   reference: z.string().trim().max(60).optional(),
   note: z.string().trim().max(300).optional(),
   approverPin: z.string().optional(),
@@ -105,14 +113,14 @@ const returnSchema = z.object({
 
 export type ProcessReturnInput = z.input<typeof returnSchema>;
 
-export async function processReturn(input: ProcessReturnInput): Promise<R<{ returnId: string; refund: number; voucherCode: string | null }>> {
+export async function processReturn(input: ProcessReturnInput): Promise<R<{ returnId: string; refund: number; onGiftCard: number; voucherCode: string | null }>> {
   const me = await requirePermission("pos.sell");
   const parsed = returnSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some return details are missing." };
   const d = parsed.data;
 
-  const dup = await db.return.findUnique({ where: { clientRef: d.clientRef }, select: { id: true, refundAmount: true, voucherCode: true } });
-  if (dup) return { ok: true, returnId: dup.id, refund: dup.refundAmount, voucherCode: dup.voucherCode };
+  const dup = await db.return.findUnique({ where: { clientRef: d.clientRef }, select: { id: true, refundAmount: true, giftCardAmount: true, voucherCode: true } });
+  if (dup) return { ok: true, returnId: dup.id, refund: dup.refundAmount, onGiftCard: dup.giftCardAmount, voucherCode: dup.voucherCode };
 
   // Returns are always approved by a manager or owner — cashiers ask for a PIN
   let approverId: string | null = can(me, "approve.return") ? me.id : null;
@@ -123,7 +131,6 @@ export async function processReturn(input: ProcessReturnInput): Promise<R<{ retu
   }
 
   const shift = await getOpenShift(me.id);
-  if (d.refundMethod === "CASH" && !shift) return { ok: false, error: "Open your shift before giving a cash refund — it comes out of your drawer." };
 
   const order = await db.order.findUnique({ where: { id: d.orderId }, include: { items: { include: { returnItems: { select: { quantity: true } } } } } });
   if (!order || order.status !== "DELIVERED") return { ok: false, error: "This order can't be returned." };
@@ -144,19 +151,28 @@ export async function processReturn(input: ProcessReturnInput): Promise<R<{ retu
   // a return goes back on the shelf of the shop taking it: the cashier's shift, else their first shop
   const shop = await getShop(shift?.storeId, await scopeFor(me));
   if (!shop) return { ok: false, error: "You're not assigned to a shop yet, so there's nowhere to put the return." };
-  const voucherCode = d.refundMethod === "STORE_CREDIT" ? `CR-${randomBytes(4).toString("hex").toUpperCase()}` : null;
 
   try {
     const ret = await db.$transaction(async (tx) => {
+      // what gift cards paid goes back on them first, so a gift card can't be turned into cash; the rest the way chosen
+      const onGiftCard = order.giftCardAmount ? await giftCardShare(tx, order.id, refund) : 0;
+      const rest = refund - onGiftCard;
+      const refundMethod = refund > 0 && rest === 0 && onGiftCard ? "GIFT_CARD" : d.refundMethod;
+      if (rest > 0 && refundMethod === "GIFT_CARD") throw new ReturnError(`Choose how to refund the ${formatPrice(rest)} that wasn't paid by gift card.`);
+      if (refundMethod === "CASH" && !shift) throw new ReturnError("Open your shift before giving a cash refund — it comes out of your drawer.");
+      const voucherCode = refundMethod === "STORE_CREDIT" ? `CR-${randomBytes(4).toString("hex").toUpperCase()}` : null;
+      const restBy = refundMethod === "STORE_CREDIT" ? `store credit ${voucherCode}` : refundMethod.replace("_QR", "").replace("_", " ").toLowerCase();
+      const how = onGiftCard && rest ? `${formatPrice(onGiftCard)} to the gift card and ${formatPrice(rest)} by ${restBy}` : `${formatPrice(refund)} by ${restBy}`;
       const created = await tx.return.create({
         data: {
-          clientRef: d.clientRef, orderId: order.id, shiftId: d.refundMethod === "CASH" ? shift!.id : shift?.id ?? null, storeId: shop.id,
-          processedById: me.id, approvedById: approverId, reason: d.reason, refundMethod: d.refundMethod, refundAmount: refund,
-          voucherCode, reference: d.reference || null, note: d.note || null,
+          clientRef: d.clientRef, orderId: order.id, shiftId: shift?.id ?? null, storeId: shop.id,
+          processedById: me.id, approvedById: approverId, reason: d.reason, refundMethod, refundAmount: refund, giftCardAmount: onGiftCard,
+          voucherCode, reference: (rest > 0 && d.reference) || null, note: d.note || null,
           items: { create: rows.map((r) => ({ orderItemId: r.item.id, quantity: r.quantity, condition: r.condition, amount: r.amount })) },
         },
         select: { id: true, number: true },
       });
+      if (onGiftCard) await returnToGiftCards(tx, { orderId: order.id, amount: onGiftCard, returnId: created.id, actorId: me.id, note: `Return R${created.number}` });
       for (const r of rows) {
         // back on the shelf of the shop taking the return; damaged units are only recorded (quarantined)
         if (r.item.variantId) {
@@ -171,7 +187,7 @@ export async function processReturn(input: ProcessReturnInput): Promise<R<{ retu
       }
       if (voucherCode) {
         const ends = new Date(); ends.setFullYear(ends.getFullYear() + 1);
-        await tx.coupon.create({ data: { code: voucherCode, description: `Store credit from return R${created.number}`, type: "FIXED", value: refund, isCredit: true, endsAt: ends } });
+        await tx.coupon.create({ data: { code: voucherCode, description: `Store credit from return R${created.number}`, type: "FIXED", value: rest, isCredit: true, endsAt: ends } });
       }
       // If every unit has now come back, the order is fully returned and refunded
       const fully = order.items.every((i) => i.returnItems.reduce((s, x) => s + x.quantity, 0) + rows.filter((r) => r.item.id === i.id).reduce((s, r) => s + r.quantity, 0) >= i.quantity);
@@ -185,24 +201,25 @@ export async function processReturn(input: ProcessReturnInput): Promise<R<{ retu
       await tx.orderEvent.create({
         data: {
           orderId: order.id, status: fully ? "RETURNED" : null, actor: me.email,
-          message: `Return R${created.number}: ${rows.reduce((s, r) => s + r.quantity, 0)} item(s), ${d.reason}. Refunded ${formatPrice(refund)} by ${d.refundMethod === "STORE_CREDIT" ? `store credit ${voucherCode}` : d.refundMethod.replace("_QR", "").toLowerCase()}.`,
+          message: `Return R${created.number}: ${rows.reduce((s, r) => s + r.quantity, 0)} item(s), ${d.reason}. Refunded ${how}.`,
         },
       });
       const approver = approverId && approverId !== me.id ? await tx.user.findUnique({ where: { id: approverId }, select: { name: true } }) : null;
       await audit(tx, me, {
         action: "return.process", entity: ["Order", order.id],
-        summary: `Return R${created.number} on ${formatOrderNumber(order.number)}: ${rows.reduce((s, r) => s + r.quantity, 0)} item(s), refunded ${formatPrice(refund)} by ${d.refundMethod === "STORE_CREDIT" ? `store credit ${voucherCode}` : d.refundMethod.replace("_QR", "").toLowerCase()} — ${d.reason}${approver ? ` · approved by ${approver.name}` : ""}`,
-        changes: { returnId: created.id, refund, method: d.refundMethod, damaged: rows.filter((r) => r.condition !== "RESELLABLE").reduce((s, r) => s + r.quantity, 0) },
+        summary: `Return R${created.number} on ${formatOrderNumber(order.number)}: ${rows.reduce((s, r) => s + r.quantity, 0)} item(s), refunded ${how} — ${d.reason}${approver ? ` · approved by ${approver.name}` : ""}`,
+        changes: { returnId: created.id, refund, method: refundMethod, onGiftCard, damaged: rows.filter((r) => r.condition !== "RESELLABLE").reduce((s, r) => s + r.quantity, 0) },
       });
-      return created;
+      return { id: created.id, onGiftCard, voucherCode };
     });
     revalidateTag("products", { expire: 60 });
     after(() => dispatchNotifications().catch(reportErrorSoon("dispatchNotifications")));
     refresh();
-    return { ok: true, returnId: ret.id, refund, voucherCode };
+    return { ok: true, returnId: ret.id, refund, onGiftCard: ret.onGiftCard, voucherCode: ret.voucherCode };
   } catch (e) {
-    const again = await db.return.findUnique({ where: { clientRef: d.clientRef }, select: { id: true, refundAmount: true, voucherCode: true } });
-    if (again) return { ok: true, returnId: again.id, refund: again.refundAmount, voucherCode: again.voucherCode };
+    if (e instanceof ReturnError) return { ok: false, error: e.message };
+    const again = await db.return.findUnique({ where: { clientRef: d.clientRef }, select: { id: true, refundAmount: true, giftCardAmount: true, voucherCode: true } });
+    if (again) return { ok: true, returnId: again.id, refund: again.refundAmount, onGiftCard: again.giftCardAmount, voucherCode: again.voucherCode };
     void reportError("processReturn", e);
     return { ok: false, error: "The return didn't go through. Nothing was changed — please try again." };
   }

@@ -109,12 +109,12 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<R> 
       if (d.images.length) await tx.productImage.createMany({ data: d.images.map((im, i) => ({ productId: p.id, url: im.url, alt: im.alt, color: im.color || null, position: i })) });
 
       // Variants: update in place (keeps cart/order references), add new, delete removed (unless ever ordered)
-      const existing = canPrice ? await tx.variant.findMany({ where: { productId: p.id }, select: { id: true, sku: true, stock: true, _count: { select: { orderItems: true } } } }) : [];
+      const existing = canPrice ? await tx.variant.findMany({ where: { productId: p.id }, select: { id: true, sku: true, stock: true, _count: { select: { orderItems: true, wholesaleItems: true } } } }) : [];
       const keep = new Set(d.variants.filter((v) => v.id).map((v) => v.id!));
       for (const ex of existing.filter((e) => !keep.has(e.id))) {
         if (ex.stock > 0 && !canStock) throw new ProductError(`${ex.sku} still has ${ex.stock} in stock. Ask a manager to move or adjust it before removing the size.`);
         // a size with order history is kept (for the records) but emptied at every location
-        if (ex._count.orderItems > 0) await zeroVariant(tx, ex.id, staff.id, "Size removed in product editor");
+        if (ex._count.orderItems + ex._count.wholesaleItems > 0) await zeroVariant(tx, ex.id, staff.id, "Size removed in product editor");
         else {
           await zeroVariant(tx, ex.id, staff.id, "Size deleted in product editor");
           await tx.variant.delete({ where: { id: ex.id } });

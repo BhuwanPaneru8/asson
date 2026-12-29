@@ -40,6 +40,10 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
               {lost !== 0 && <p className="flex justify-between"><span>Lost stock</span><span className="tabular-nums">{lost > 0 ? `−${formatPrice(lost)}` : formatPrice(-lost)}</span></p>}
               <p className="flex justify-between"><span>Expenses</span><span className="tabular-nums">−{formatPrice(pl.totalExpenses)}</span></p>
               <p className="flex justify-between border-t border-line pt-1 font-semibold"><span>Net profit</span><span className="tabular-nums">{formatPrice(pl.netProfit)}</span></p>
+              {pl.wholesale.orders > 0 && <>
+                <p className="flex justify-between text-muted"><span>Wholesale gross profit</span><span className="tabular-nums">{formatPrice(pl.wholesale.grossProfit)}</span></p>
+                <p className="flex justify-between font-semibold"><span>With wholesale</span><span className="tabular-nums">{formatPrice(pl.totalProfit)}</span></p>
+              </>}
               {saved && <p className="text-[12.5px] text-muted">As saved when it was closed{books?.old ? ", under the old rules (sales counted when ordered, with VAT)" : ""}.</p>}
             </div>
           </Card>

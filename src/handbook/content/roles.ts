@@ -39,7 +39,7 @@ export const ROLE_PATHS: RolePath[] = [
     job: "ops-manager",
     purpose: "Every location in the network runs to the same standard, problems are owned the same day, and stock flows to where it sells.",
     read: [...FIRST, "job-ops-manager", ...BASICS, "sys-overview", "sys-scorecard-network", "sys-ops", "sys-vm-visits", "sys-orders", "sys-fulfilment",
-      "sys-bins-picking", "sys-care", "sys-inventory", "sys-transfers", "sys-counts", "sys-damaged", "sys-purchasing", "sys-pos", "sys-closing", "sys-cash", "sys-cod",
+      "sys-bins-picking", "sys-care", "sys-inventory", "sys-transfers", "sys-counts", "sys-damaged", "sys-purchasing", "sys-pos", "sys-closing", "sys-cash", "sys-cod", "sys-dealers",
       "sys-people", "sys-rosters", "sys-training", "sys-insights", "sys-locations", "sop-confirm-orders", "sop-pick-pack", "sop-courier-handover", "sop-failed-deliveries",
       "hiring-process", "hiring-interviews", "hiring-new-joiner-setup", "hiring-reviews", "hiring-leaving", "owner-rhythm", "owner-kpis", "owner-new-shop", "owner-festival",
       "owner-incidents", ...END],
@@ -53,7 +53,7 @@ export const ROLE_PATHS: RolePath[] = [
   {
     job: "accountant",
     purpose: "Books that are complete, matched to the bank, closed on time and right for the tax office.",
-    read: [...FIRST, "job-accountant", ...BASICS, "sys-overview", "sys-finance", "sys-closing", "sys-cash", "sop-cash-bank", "sys-cod", "sys-bank-close", "sys-payables",
+    read: [...FIRST, "job-accountant", ...BASICS, "sys-overview", "sys-finance", "sys-closing", "sys-cash", "sop-cash-bank", "sys-cod", "sys-bank-close", "sys-payables", "sys-dealers",
       "sys-purchasing", "sys-vat-year", "sys-payroll", "sys-people", "sys-budgets", "sys-activity", "owner-kpis", ...END],
   },
   {

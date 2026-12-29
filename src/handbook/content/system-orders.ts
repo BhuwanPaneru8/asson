@@ -38,7 +38,7 @@ The system picks the location automatically: one location with the whole order f
 Before packing, an order can be changed instead of cancelled: **size swap, fewer items, new address**. Stock and money follow exactly (a cheaper size reduces the COD amount). Customers can make these changes themselves on their order page; care staff can do it on the admin order page for phone customers. After delivery, a wrong size is an **exchange**: a free new order with the new size; the rider collects the old one.
 
 ## Money to send back
-Cancelling an order that was already paid, or receiving a whole return, doesn't send any money by itself. The order shows **refund due** until someone sends it and records it.
+Cancelling an order that was already paid, or receiving a whole return, doesn't send any money by itself. The order shows **refund due** until someone sends it and records it. What a **gift card** paid goes back on that card by itself; only the rest is due.
 1. Find them in Orders → **Refund due**, or on Needs attention.
 2. Send the money by eSewa, Khalti or bank, or choose **store credit**.
 3. On the order page, record how it was sent and the **transaction number**. A manager approves, or types their approval PIN.

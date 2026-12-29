@@ -18,7 +18,7 @@ export default async function AccountingExportPage({ searchParams }: { searchPar
   const to = sp.to && day.test(sp.to) && sp.to >= from ? sp.to : today;
   const s = await accountingSummary({ from, to });
   const qs = `from=${from}&to=${to}`;
-  const counts: Record<keyof typeof REGISTERS, number> = { sales: s.sales.count, returns: s.returns.count, purchases: s.purchases.count, payments: s.payments.count, expenses: s.expenses.count };
+  const counts: Record<keyof typeof REGISTERS, number> = { sales: s.sales.count, returns: s.returns.count, purchases: s.purchases.count, giftcards: s.giftCards.count, payments: s.payments.count, expenses: s.expenses.count };
   const line = (l: string, v: number, strong = false) => <div className={cn("flex justify-between py-1.5", strong && "border-t border-line pt-2 font-semibold")}><dt>{l}</dt><dd className="tabular-nums">{formatPrice(v)}</dd></div>;
 
   return (
@@ -44,6 +44,7 @@ export default async function AccountingExportPage({ searchParams }: { searchPar
         <Card title="Totals">
           <dl className="px-5 py-3 text-[14px]">
             {line("Sales incl. VAT", s.sales.total)}
+            {s.wholesale.count > 0 && line(`of which wholesale to dealers (${s.wholesale.count})`, s.wholesale.total)}
             {line("Returns incl. VAT", -s.returns.total)}
             {line("Net sales incl. VAT", s.sales.total - s.returns.total, true)}
             {line("Supplier bills", s.purchases.total)}

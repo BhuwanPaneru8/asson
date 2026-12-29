@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { audit, type AuditActor } from "./audit";
-import { monthBounds, profitAndLoss, type ProfitAndLoss } from "./finance";
+import { monthBounds, NO_WHOLESALE, profitAndLoss, type ProfitAndLoss } from "./finance";
 import type { ShopPl } from "./shop-pl";
 import { ktmDate } from "./pos";
 import { formatPrice } from "./utils";
@@ -28,7 +28,7 @@ export async function isMonthClosed(month: string, reader: Tx | typeof db = db) 
 
 /** How the saved figures were worked out: 2 = the profit rules of December 2026. Months closed before have none. */
 const RULES = 2;
-export type OldBooks = { netSales: number; cogs: number; grossProfit: number; deliveryIncome: number; totalExpenses: number; netProfit: number; orders: number; unitsWithoutCost: number };
+export type OldBooks = { netSales: number; cogs: number; grossProfit: number; deliveryIncome: number; totalExpenses: number; netProfit: number; orders: number; unitsWithoutCost: number; wholesale: ProfitAndLoss["wholesale"]; totalProfit: number };
 type Snapshot = { rules?: number; checklist?: { key: string; count: number }[]; pl?: ProfitAndLoss | { netSales: number; cogs: number; grossProfit: number; expenses: number; netProfit: number; orders: number }; shops?: ShopPl };
 
 /**
@@ -41,7 +41,7 @@ export async function closedBooks(month: string): Promise<{ pl: ProfitAndLoss | 
   if (!isClosedRow(row) || !s?.pl) return null;
   if (s.rules === RULES) return { pl: s.pl as ProfitAndLoss, shops: s.shops ?? null, old: null };
   const p = s.pl as { netSales: number; cogs: number; grossProfit: number; expenses: number; netProfit: number; orders: number };
-  return { pl: null, shops: null, old: { netSales: p.netSales, cogs: p.cogs, grossProfit: p.grossProfit, deliveryIncome: p.netProfit - p.grossProfit + p.expenses, totalExpenses: p.expenses, netProfit: p.netProfit, orders: p.orders, unitsWithoutCost: s.checklist?.find((c) => c.key === "costless")?.count ?? 0 } };
+  return { pl: null, shops: null, old: { netSales: p.netSales, cogs: p.cogs, grossProfit: p.grossProfit, deliveryIncome: p.netProfit - p.grossProfit + p.expenses, totalExpenses: p.expenses, netProfit: p.netProfit, orders: p.orders, unitsWithoutCost: s.checklist?.find((c) => c.key === "costless")?.count ?? 0, wholesale: NO_WHOLESALE, totalProfit: p.netProfit } }; // dealers came with the new rules
 }
 
 /** A month's P&L: as saved if it's closed under today's rules, else worked out now. `old` is set for a month closed before them. */
@@ -88,7 +88,7 @@ export async function closeChecklist(month: string) {
     { key: "days", label: "Shop days with sales not closed and locked", count: Math.max(0, (salesDays[0]?.n ?? 0) - (closedDays[0]?.n ?? 0)), blocking: false, href: "/admin/closing" },
     { key: "payroll", label: payroll ? `Payroll is ${payroll.status.toLowerCase()}, not paid` : "No payroll run for the month", count: payroll?.status === "PAID" ? 0 : 1, blocking: false, href: "/admin/payroll" },
     { key: "statementEnd", label: `No bank statement up to the month's last day (${lastDay})`, count: !latestStatement._max.date || latestStatement._max.date < lastDay ? 1 : 0, blocking: false, href: "/admin/finance/bank" },
-    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost, blocking: false, href: "/admin/finance" },
+    { key: "costless", label: "Units sold with no purchase cost (profit overstated)", count: pl.unitsWithoutCost + pl.wholesale.unitsWithoutCost, blocking: false, href: "/admin/finance" },
   ];
   return { month, items, blocking: items.filter((i) => i.blocking && i.count > 0).length, warnings: items.filter((i) => !i.blocking && i.count > 0).length, pl };
 }
@@ -109,7 +109,7 @@ export async function closeMonth(tx: Tx, owner: Actor, month: string, opts: { ac
   const snapshot = { rules: RULES, checklist: c.items.map(({ key, label, count }) => ({ key, label, count })), pl: { ...c.pl, products: c.pl.products.slice(0, 50) }, shops: await liveShopPl(month) } as unknown as Prisma.InputJsonValue;
   if (existing) await tx.monthClose.update({ where: { month }, data: { closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot, closes: { increment: 1 } } });
   else await tx.monthClose.create({ data: { month, closedAt: now, closedById: owner.id, closedByName: owner.name, snapshot } });
-  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
+  await audit(tx, owner, { action: "month.close", entity: ["MonthClose", month], summary: `${month} closed: net sales ${formatPrice(c.pl.netSales)}, net profit ${formatPrice(c.pl.netProfit)}${c.pl.wholesale.sales ? `, wholesale ${formatPrice(c.pl.wholesale.sales)} (gross profit ${formatPrice(c.pl.wholesale.grossProfit)})` : ""}${c.warnings ? ` (${c.warnings} warning(s) accepted)` : ""}` });
 }
 
 export async function reopenMonth(tx: Tx, owner: Actor, month: string, reason: string, now = new Date()) {

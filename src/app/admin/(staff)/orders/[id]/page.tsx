@@ -17,19 +17,20 @@ import { addressLines, formatDateTime, formatOrderNumber, formatPrice } from "@/
 import { Card, Pill, StatusPill } from "@/components/admin/ui";
 import { OrderControls } from "@/components/admin/order-controls";
 import { RefundForm } from "@/components/admin/order-money";
-import { refundOwed, returnedAtTill } from "@/lib/refunds";
+import { alreadyBack, refundOwed } from "@/lib/refunds";
 import { REFUND_WAYS } from "@/lib/refunds-shared";
 import { CallPanel } from "@/components/admin/call-panel";
+import { giftCardNo, payable } from "@/lib/gift-card-shared";
 
 type Addr = { fullName: string; phone: string; line1: string; line2?: string | null; city: string; district?: string; state: string; postalCode?: string | null; zone?: string };
 
 export default async function AdminOrder({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePermission("orders");
   const { id } = await params;
-  const order = await db.order.findUnique({ where: { id }, include: { invoice: { select: { id: true, number: true, creditNotes: { select: { id: true, number: true }, orderBy: { issuedAt: "asc" } } } }, items: true, tenders: true, refund: true, _count: { select: { returns: true } }, pickupStore: { select: { name: true, address: true } }, allocations: { select: { orderItemId: true, quantity: true, pickedAt: true, store: { select: { id: true, name: true } } } }, events: { orderBy: { createdAt: "desc" } }, user: { select: { id: true, name: true, createdAt: true, _count: { select: { orders: true } } } } } });
+  const order = await db.order.findUnique({ where: { id }, include: { invoice: { select: { id: true, number: true, creditNotes: { select: { id: true, number: true }, orderBy: { issuedAt: "asc" } } } }, items: true, tenders: true, refund: true, _count: { select: { returns: true } }, giftCardEntries: { where: { kind: "SPENT" }, select: { card: { select: { id: true, number: true } } } }, pickupStore: { select: { name: true, address: true } }, allocations: { select: { orderItemId: true, quantity: true, pickedAt: true, store: { select: { id: true, name: true } } } }, events: { orderBy: { createdAt: "desc" } }, user: { select: { id: true, name: true, createdAt: true, _count: { select: { orders: true } } } } } });
   if (!order) notFound();
   const a = order.shippingAddress as Addr;
-  const owed = order.paymentStatus === "PAID" ? refundOwed(order, await returnedAtTill(db, order.id)) : { amount: 0, delivery: 0 };
+  const owed = order.paymentStatus === "PAID" ? refundOwed(order, await alreadyBack(db, order)) : { amount: 0, delivery: 0 };
   const refundPeople = order.refund ? await db.user.findMany({ where: { id: { in: [order.refund.recordedById, order.refund.approvedById] } }, select: { id: true, name: true } }) : [];
   const nameOf = (uid: string) => refundPeople.find((u) => u.id === uid)?.name ?? "Former staff";
   const exchange = order.status === "DELIVERED" && order.channel === "ONLINE" ? await exchangeOptions(order.id) : null;
@@ -83,6 +84,10 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
               {order.pointsEarned > 0 && <div className="flex justify-between text-[13px] text-muted"><dt>Points earned</dt><dd>+{order.pointsEarned}</dd></div>}
               <div className="flex justify-between"><dt className="text-muted">Shipping</dt><dd className="tabular-nums">{formatPrice(order.shippingFee)}</dd></div>
               <div className="flex justify-between pt-1 text-[15px] font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatPrice(order.total)}</dd></div>
+              {order.channel === "ONLINE" && order.giftCardAmount > 0 && <>
+                <div className="flex justify-between"><dt className="text-muted">Paid by gift card ({[...new Map(order.giftCardEntries.map((e) => [e.card.id, e.card])).values()].map((c, i) => <span key={c.id}>{i > 0 && ", "}{can(me, "giftcards") ? <Link href={`/admin/gift-cards/${c.id}`} className="underline">{giftCardNo(c.number)}</Link> : giftCardNo(c.number)}</span>)})</dt><dd className="tabular-nums">−{formatPrice(order.giftCardAmount)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>{order.paymentMethod === "COD" ? "To collect" : "Left to pay"}</dt><dd className="tabular-nums">{formatPrice(payable(order))}</dd></div>
+              </>}
               {order.discountReason && <div className="flex justify-between text-[13px] text-muted"><dt>Discount reason</dt><dd>{order.discountReason}{order.discountApprovedById ? " · approved" : ""}</dd></div>}
               {order.tenders.map((t) => <div key={t.id} className="flex justify-between text-[13px] text-muted"><dt>{TENDER_LABEL[t.method]}{t.reference ? ` (${t.reference})` : ""}</dt><dd className="tabular-nums">{formatPrice(t.amount)}</dd></div>)}
             </dl>

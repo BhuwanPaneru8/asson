@@ -1,9 +1,11 @@
 import "server-only";
 import { db } from "./db";
 import { store } from "./config";
-import { ktmDate } from "./pos";
+import { ktmDate, TENDER_LABEL } from "./pos";
+import { giftCardNo } from "./gift-card-shared";
 import { EXPENSE_LABEL } from "./finance";
 import { PAY_METHOD_LABEL, billNo, paymentNo } from "./payables";
+import { wholesaleNo } from "./dealer-shared";
 import { formatOrderNumber } from "./utils";
 import { invoicingStart } from "./invoices";
 import { bsIso, toBs } from "./nepali-calendar";
@@ -15,6 +17,8 @@ import { bsIso, toBs } from "./nepali-calendar";
 //   sales register total − returns register total = P&L net sales + delivery income (+ VAT collected once registered)
 // except delivery charges refunded without a credit note, and sales from before invoicing started (listed by order
 // date, as before). `uninvoiced` in the summary is what's still on its way.
+// Dealers' wholesale invoices (channel "Wholesale") are taxable sales too, so they're in the sales register and the
+// VAT; the P&L keeps them apart as `wholesale`, and the summary gives their total so the two still reconcile.
 // All selling prices and delivery fees include VAT (`store.vatPercent`); VAT is split out per document.
 
 export type Period = { from: string; to: string }; // YYYY-MM-DD, both days included
@@ -35,6 +39,7 @@ const rs = (paisa: number) => (paisa / 100).toFixed(2); // accountants want plai
 
 type SalesRow = { date: string; dateBs: string; invoice: string; order: string; customer: string; pan: string; channel: string; payment: string; status: string; paid: string; goods: number; discount: number; delivery: number; total: number; taxable: number; vat: number };
 
+const WHOLESALE = "Wholesale";
 const channelOf = (o: { channel: string; pickupStoreId: string | null }) => (o.channel === "STORE" ? "Store" : o.pickupStoreId ? "Online (pickup)" : "Online");
 
 /**
@@ -47,7 +52,7 @@ export async function salesRegister(p: Period): Promise<SalesRow[]> {
   const since = await invoicingStart();
   const orderSelect = { number: true, createdAt: true, channel: true, status: true, paymentMethod: true, paymentStatus: true, subtotal: true, discount: true, pointsDiscount: true, shippingFee: true, total: true, shippingAddress: true, pickupStoreId: true, tenders: { select: { method: true } } } as const;
   const [invoices, legacy] = await Promise.all([
-    db.taxInvoice.findMany({ where: { issuedAt: { gte: start, lt: end } }, orderBy: [{ issuedAt: "asc" }, { number: "asc" }], include: { order: { select: orderSelect } }, take: 100_000 }),
+    db.taxInvoice.findMany({ where: { issuedAt: { gte: start, lt: end } }, orderBy: [{ issuedAt: "asc" }, { number: "asc" }], include: { order: { select: orderSelect }, wholesale: { select: { number: true, status: true, total: true, paid: true } } }, take: 100_000 }),
     since && since <= start ? [] : db.order.findMany({
       where: { createdAt: { gte: start, lt: since && since < end ? since : end }, status: { not: "CANCELLED" }, invoice: null },
       orderBy: [{ createdAt: "asc" }, { number: "asc" }], select: orderSelect, take: 100_000,
@@ -55,7 +60,12 @@ export async function salesRegister(p: Period): Promise<SalesRow[]> {
   ]);
   const legacyPay = (o: (typeof legacy)[number]) => (o.channel === "STORE" ? [...new Set(o.tenders.map((t) => t.method))].join("+") || "IN_STORE" : o.paymentMethod === "COD" ? (o.pickupStoreId ? "PAY_AT_SHOP" : "COD") : o.paymentMethod);
   return [
-    ...invoices.map((i) => ({ date: i.dateAd, dateBs: i.dateBs, invoice: i.number, order: formatOrderNumber(i.order.number), customer: i.buyerName, pan: i.buyerPan ?? "", channel: channelOf(i.order), payment: i.paymentMethod, status: i.order.status, paid: i.order.paymentStatus, goods: i.order.subtotal, discount: i.order.discount + i.order.pointsDiscount, delivery: i.order.shippingFee, total: i.total, taxable: i.taxable, vat: i.vat })),
+    ...invoices.map((i) => {
+      const doc = { date: i.dateAd, dateBs: i.dateBs, invoice: i.number, customer: i.buyerName, pan: i.buyerPan ?? "", payment: i.paymentMethod, total: i.total, taxable: i.taxable, vat: i.vat };
+      const w = i.wholesale, o = i.order;
+      if (o) return { ...doc, order: formatOrderNumber(o.number), channel: channelOf(o), status: o.status, paid: o.paymentStatus, goods: o.subtotal, discount: o.discount + o.pointsDiscount, delivery: o.shippingFee };
+      return { ...doc, order: w ? wholesaleNo(w.number) : "", channel: WHOLESALE, status: w?.status ?? "", paid: !w?.paid ? "PENDING" : w.paid < w.total ? "PART_PAID" : "PAID", goods: i.total, discount: 0, delivery: 0 };
+    }),
     ...legacy.map((o) => {
       const { taxable, vat } = splitVat(o.total);
       const who = (o.shippingAddress as { fullName?: string } | null)?.fullName || (o.channel === "STORE" ? "Walk-in customer" : "");
@@ -116,22 +126,37 @@ export async function expensesRegister(p: Period) {
   return rows.map((e) => ({ date: e.date, category: EXPENSE_LABEL[e.category], description: e.description, paidVia: e.paidVia ?? "", amount: e.amount }));
 }
 
+/** Every gift card movement: positive adds to what we owe, negative takes from it. Not sales: those are in the sales register. */
+export async function giftCardRegister(p: Period) {
+  const { start, end } = periodBounds(p);
+  const rows = await db.giftCardEntry.findMany({
+    where: { createdAt: { gte: start, lt: end } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { card: { select: { number: true, paidBy: true, store: { select: { name: true } } } }, order: { select: { number: true } } },
+  });
+  const KIND = { SOLD: "Sold", SPENT: "Spent", RETURNED: "Returned to card", VOIDED: "Sale undone" };
+  return rows.map((e) => ({ date: ktmDate(e.createdAt), card: giftCardNo(e.card.number), shop: e.card.store.name, kind: KIND[e.kind], order: e.order ? formatOrderNumber(e.order.number) : "", paidBy: e.kind === "SOLD" || e.kind === "VOIDED" ? TENDER_LABEL[e.card.paidBy] : "", amount: e.delta, balance: e.balanceAfter }));
+}
+
 /** Totals for the period, including the VAT position (output VAT on sales less returns, minus input VAT on supplier bills). */
 export async function accountingSummary(p: Period) {
   const { start, end } = periodBounds(p);
   const since = await invoicingStart();
-  const [sales, returns, purchases, payments, expenses, uninvoiced] = await Promise.all([salesRegister(p), returnsRegister(p), purchaseRegister(p), paymentsRegister(p), expensesRegister(p),
+  const [sales, returns, purchases, payments, expenses, giftCardMoves, uninvoiced] = await Promise.all([salesRegister(p), returnsRegister(p), purchaseRegister(p), paymentsRegister(p), expensesRegister(p), db.giftCardEntry.count({ where: { createdAt: { gte: start, lt: end } } }),
     // orders placed in the period that aren't invoiced yet (on their way): neither in the registers nor in the P&L
     since ? db.order.aggregate({ where: { createdAt: { gte: since > start ? since : start, lt: end }, status: { not: "CANCELLED" }, invoice: null, total: { gt: 0 } }, _count: { _all: true }, _sum: { total: true } }) : null]);
   const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + f(r), 0);
+  const wholesale = sales.filter((r) => r.channel === WHOLESALE);
   const outputVat = sum(sales, (r) => r.vat) - sum(returns, (r) => r.vat);
   const inputVat = sum(purchases, (r) => r.vat);
   return {
     sales: { count: sales.length, total: sum(sales, (r) => r.total), taxable: sum(sales, (r) => r.taxable), vat: sum(sales, (r) => r.vat) },
+    /** the part of `sales` that is dealers' wholesale invoices */
+    wholesale: { count: wholesale.length, total: sum(wholesale, (r) => r.total), vat: sum(wholesale, (r) => r.vat) },
     returns: { count: returns.length, total: sum(returns, (r) => r.amount), taxable: sum(returns, (r) => r.taxable), vat: sum(returns, (r) => r.vat) },
     purchases: { count: purchases.length, total: sum(purchases, (r) => r.total), taxable: sum(purchases, (r) => r.taxable), vat: inputVat, missingPan: purchases.filter((r) => r.vat > 0 && !r.pan).length },
     payments: { count: payments.length, total: sum(payments, (r) => r.amount) },
     expenses: { count: expenses.length, total: sum(expenses, (r) => r.amount) },
+    giftCards: { count: giftCardMoves },
     vat: { output: outputVat, input: inputVat, payable: outputVat - inputVat },
     uninvoiced: { count: uninvoiced?._count._all ?? 0, total: uninvoiced?._sum.total ?? 0 },
   };
@@ -145,5 +170,6 @@ export const REGISTERS = {
   purchases: { label: "Purchase register", load: purchaseRegister, header: ["Bill date", "Bill", "Supplier", "Supplier PAN", "Supplier invoice", "Taxable value", "VAT", "Total", "Paid so far", "Due date", "Purchase order", "For"], row: (r: Awaited<ReturnType<typeof purchaseRegister>>[number]) => [r.date, r.bill, r.supplier, r.pan, r.invoice, rs(r.taxable), rs(r.vat), rs(r.total), rs(r.paid), r.due, r.po, r.kind] },
   payments: { label: "Supplier payments", load: paymentsRegister, header: ["Date", "Payment", "Supplier", "Supplier PAN", "Method", "Reference", "Amount", "Against bills", "Kept as credit"], row: (r: Awaited<ReturnType<typeof paymentsRegister>>[number]) => [r.date, r.payment, r.supplier, r.pan, r.method, r.reference, rs(r.amount), r.bills, rs(r.credit)] },
   expenses: { label: "Expenses", load: expensesRegister, header: ["Date", "Category", "Description", "Paid via", "Amount"], row: (r: Awaited<ReturnType<typeof expensesRegister>>[number]) => [r.date, r.category, r.description, r.paidVia, rs(r.amount)] },
+  giftcards: { label: "Gift card movements", load: giftCardRegister, header: ["Date", "Gift card", "Sold at", "Movement", "Order", "Paid by", "Change in liability", "Card balance after"], row: (r: Awaited<ReturnType<typeof giftCardRegister>>[number]) => [r.date, r.card, r.shop, r.kind, r.order, r.paidBy, rs(r.amount), rs(r.balance)] },
 } as const;
 export type RegisterKey = keyof typeof REGISTERS;

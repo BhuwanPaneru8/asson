@@ -79,7 +79,7 @@ The Dashboard shows the last 30 days: sales, average order value, orders to conf
     summary: "Selling in a shop: shifts, scanning, discounts, payments, receipts, returns, pickups, ordering for a customer, and selling when the internet is down.",
     audience: ["cashier", "shop-manager", "ops-manager", "owner"],
     minutes: 11,
-    version: 3,
+    version: 4,
     open: [{ label: "Point of sale", href: "/admin/pos" }],
     related: ["sop-open-shop", "sop-till", "sop-store-returns", "sop-pickups", "sys-closing"],
     body: `The till sells from the same stock as the website. It's built for speed: **scan, scan, scan, pay**.
@@ -91,7 +91,7 @@ A shift is one cashier's session at the till. **Open your shift** with the exact
 1. **Scan** each item (or type the SKU or product name). Scanned items are added instantly; scanning the same item again adds one more.
 2. **Customer** (optional but always ask for the mobile): links the sale to their account and loyalty points. A business buyer gives their **Buyer PAN** (9 digits) so it prints on their tax invoice and they can claim the VAT.
 3. **Discount** if needed: choose percent or amount, and the reason (Loyal customer, Festival offer, Price match, Bulk purchase, Staff purchase, Damaged / display piece, Other). Above 5% an approver types their **Approver PIN**.
-4. **Payment**: Cash (type Cash received, and the change is shown), Fonepay QR, Khalti, eSewa, card, bank transfer or store credit. You can split across methods; payments must add up exactly to the total. QR, card and bank payments need the transaction reference.
+4. **Payment**: Cash (type Cash received, and the change is shown), Fonepay QR, Khalti, eSewa, card, bank transfer, store credit or a **gift card**. You can split across methods; payments must add up exactly to the total. QR, card and bank payments need the transaction reference.
 5. **Sale complete**: print the **tax invoice** and give the change shown.
 
 Each sale is recorded once even if the button is pressed twice, and stock is checked live: the till won't sell what isn't there.
@@ -106,6 +106,17 @@ Find the sale by receipt or phone. For each item choose the condition (**RESELLA
 
 Every refund on an invoiced sale is a **credit note** against that invoice (its own CN number, the invoice number, the reason and the VAT given back). Print it from the return slip and give it with the refund.
 
+If a **gift card** paid for part of the sale, that part goes back on the same card first (the code keeps working). Only the rest is refunded the way you choose.
+
+## Gift cards
+**Sell one:** open **Gift cards**, choose the value (Rs. 100 to Rs. 10,000), take cash, QR or card, and press **Sell gift card**. The code appears **once**: print the slip and give it to the customer. We can't look a code up later, because only a scrambled copy is kept. A gift card is not a sale yet, so there is no tax invoice, discount or points; the customer gets those when they spend it.
+**Spend one:** add the items, choose **Gift card** as the payment, scan or type the code and press **Check**. It pays what it holds; take the rest another way. Any balance stays on the card.
+**Check a balance:** on the Gift cards tab. Customers can also check on the website, under Gift card balance.
+**Sold by mistake?** Press **Undo sale** while your shift is still open and the card hasn't been used. A manager types their PIN and you give the money back. After that a gift card is never exchanged for cash.
+**Lost card:** call your manager. They check the slip or the buyer's details, then give the card a new code (Sell, Gift cards). The old code stops working and the balance stays. Gift cards never expire.
+
+> **Rule:** never write a code down, photograph it or send it to anyone. Whoever has the code can spend the money.
+
 ## Pickups (click-and-collect)
 Online orders for collection at this shop appear under **Pickups**. Find by order number or phone, take payment if it's due (Pay when collecting), and **Hand over**. The order is marked collected and the money lands in your shift.
 
@@ -114,7 +125,7 @@ The till keeps selling. A yellow strip says **Offline: sales are saved on this d
 - Scanning works from this shop's **price list saved on the till** (it refreshes by itself every few minutes while online). The till won't sell offline from a list more than 3 days old: keep it online at least once a day.
 - Take **cash**, or **QR or card with the transaction ID** from the customer's app or the card slip (required offline).
 - Press **Save sale offline**. The receipt says **OFFLINE · PENDING SYNC** and has a code like OFF-7K3F9Q instead of an order number.
-- **Not possible offline:** returns and exchanges, pickups, ordering for a customer, store credit, bank transfer, discounts above **5%** (no manager PIN can be checked), and closing your shift.
+- **Not possible offline:** returns and exchanges, pickups, ordering for a customer, store credit, gift cards, bank transfer, discounts above **5%** (no manager PIN can be checked), and closing your shift.
 - When the connection is back the saved sales **go to the server by themselves**, oldest first, with the time you made them and on your shift. Each is recorded once, however often it's sent. The strip shows "N offline sales sent" and your shift count goes up.
 - **You can't close your shift until every offline sale has synced**, because the drawer count would miss them. Only the cashier who made the sales can send them: don't sign someone else in on your till while sales are waiting.
 - If the shelf had fewer units than the system thought (another shop or the website took them meanwhile), the sale is still recorded and your manager sees it on **Needs attention** to check.
@@ -139,12 +150,13 @@ When the size isn't here: **Order for a customer** shows which locations have it
     summary: "Checking and locking each shop's day: sales, refunds, discounts, cash and stock movements.",
     audience: ["shop-manager", "ops-manager", "owner", "accountant"],
     minutes: 4,
-    version: 1,
+    version: 2,
     open: [{ label: "Daily closing", href: "/admin/closing" }],
     related: ["sop-close-day", "sys-cash", "sys-pos"],
     body: `Daily closing is the manager's end-of-day check. One page shows the shop's whole day:
 - **Store sales**, **Discounts given**, **Returns & refunds** and **Net store sales**;
-- **Payments received in store** by method (cash, QR, card, bank, store credit);
+- **Payments received in store** by method (cash, QR, card, bank, store credit, gift card);
+- **Gift cards sold**: money taken that isn't a sale yet. Cash for them is in the drawer count; QR and card payments for them are in your bank and wallet totals;
 - **Shifts**: each cashier's expected and counted cash, and any **Cash difference** with its note;
 - **Stock movements (non-sale)**: adjustments, damaged, transfers in and out;
 - **Store gross profit** (owner only): sales against the cost of the goods sold.
@@ -196,7 +208,7 @@ HQ sees every location's position on one page: cash in safes, in open tills, dep
     related: ["sys-bank-close", "sys-fulfilment"],
     body: `Most online orders in Nepal are paid cash on delivery. The courier's rider collects the money, and the courier pays it to us later in a batch (a **remittance**).
 
-COD remittance shows, for each courier, the delivered COD orders not yet paid (**Expected**). When a remittance arrives:
+COD remittance shows, for each courier, the delivered COD orders not yet paid (**Expected**). An order the customer returned after delivery stays on the list: the courier still has that cash. Orders collected and paid at a shop are never on it. When a remittance arrives:
 1. Open the courier, tick the orders the remittance covers (or **Select all**).
 2. Type the **Amount received** and the **Remittance reference** (bank or statement reference).
 3. If it's less than expected, say how much of the gap is **already recorded**: return fees typed in when parcels came back, or a courier's bill in Payables. The rest counts as a delivery cost.
@@ -205,5 +217,47 @@ COD remittance shows, for each courier, the delivered COD orders not yet paid (*
 The bank import in Finance also matches courier remittances automatically when the reference matches.
 
 > **Why:** COD money sits with couriers for days. Without tracking each order, short payments go unnoticed. Chase anything short or older than the courier's agreed payment days.`,
+  },
+  {
+    slug: "sys-dealers",
+    section: "system",
+    title: "Dealers and wholesale",
+    summary: "Shops that buy from us at dealer prices and pay later: credit limits, orders, sending goods, payments and statements.",
+    audience: ["ops-manager", "accountant", "owner"],
+    minutes: 6,
+    version: 1,
+    open: [{ label: "Dealers", href: "/admin/dealers" }],
+    related: ["sys-finance", "sys-vat-year", "sys-inventory", "sys-payables"],
+    body: `A **dealer** is a shop in another town that buys our clothes to resell. They pay less than the shop price and usually pay later. That is credit, so the system limits how much each dealer may owe.
+
+## Who does what
+| Person | Can |
+|---|---|
+| Operations manager | Add dealers, enter orders, send goods, cancel orders that haven't been sent |
+| Owner | Set the **credit limit**, **payment terms**, **price list** and **hold**; approve orders over the limit |
+| Accountant | Record and void payments, print statements |
+
+## Set up a dealer
+1. Under Dealers, fill in **Add a dealer**: the registered business name, the 9-digit PAN, district, address and contact. The name and PAN are printed on their tax invoices.
+2. The owner opens the dealer and sets **Credit and prices**. A new dealer has no credit, so until then every order waits for the owner.
+3. **Dealer prices** (owner) holds the price lists: a percentage off the shop price, with a fixed price for any product that needs one. Prices include VAT.
+
+## An order, step by step
+1. **New order** on the dealer's page. Find products and type how many of each size. The page shows what the dealer will owe against the limit.
+2. Within the limit the order is **Ready to send**. Over it, the order is **Waiting for the owner** and shows on the owner's Needs attention.
+3. **Send and issue invoice**: pick the location the goods leave from. It must have the whole order; if it doesn't, transfer the missing pieces there first. Stock goes down, a tax invoice is issued (numbers start with DLR) and the payment terms start.
+
+What counts against the limit: unpaid invoices, plus orders ready to send, less any money the dealer has paid ahead. Orders don't reserve stock: a shop can still sell those pieces until the order is sent.
+
+## Payments and the statement
+- **Record a payment** settles the invoices that are due first. Anything extra stays as credit and is used on the next invoice.
+- **Void** a payment when a cheque bounces: the invoices it paid are owed again.
+- The **Statement of account** lists every invoice and payment with a running balance, and sorts what's open by how late it is. **Print** prints only the statement, ready to send to the dealer.
+- **On hold** stops new orders and sending. Payments can still be recorded.
+
+## In the books
+Finance shows wholesale apart from the shops and online, so shop profit and margins mean the same as before. Dealers' tax invoices are in the sales register and the VAT return with every other invoice.
+
+> **Rule:** check the count before you send. A sent order can't be cancelled, and returns from dealers aren't in the system yet: call the owner before taking goods back.`,
   },
 ];

@@ -218,7 +218,7 @@ export async function buildLinks() {
 }
 
 export async function resetSequences(db: PrismaClient) {
-  const tables = ["Order", "Return", "Exchange", "BankDeposit", "Manifest", "PurchaseOrder", "GoodsReceipt", "SupplierBill", "SupplierPayment", "SupplierCredit", "StockTransfer", "CareCase", "Issue", "StoreVisit", "LeaveRequest", "StockCount", "PickWave", "PriceEvent", "ProductionOrder", "ProductionReceipt", "VmBrief"];
+  const tables = ["Order", "Return", "Exchange", "BankDeposit", "Manifest", "PurchaseOrder", "GoodsReceipt", "SupplierBill", "SupplierPayment", "SupplierCredit", "Dealer", "WholesaleOrder", "DealerPayment", "StockTransfer", "CareCase", "Issue", "StoreVisit", "LeaveRequest", "StockCount", "PickWave", "PriceEvent", "ProductionOrder", "ProductionReceipt", "VmBrief"];
   // explicit numbers were written above, so each sequence continues after the highest one
   for (const t of tables) await db.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"${t}"', 'number'), (SELECT COALESCE(MAX("number"), 0) + 1 FROM "${t}"), false)`);
 }

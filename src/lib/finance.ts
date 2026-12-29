@@ -18,6 +18,26 @@ export function monthBounds(month: string) {
   return { start, end: new Date(`${next}-01T00:00:00+05:45`), next };
 }
 
+/**
+ * Wholesale to dealers (lib/wholesale.ts) in a period, by dispatch date (when the invoice is issued). Without VAT once
+ * registered, like the retail figures. Kept apart from them everywhere: retail sales, margins and shop P&Ls don't
+ * include it.
+ */
+export async function wholesaleTotals(start: Date, end: Date) {
+  const from = vatStart();
+  const rows = await db.$queryRaw<{ taxed: boolean; orders: number; sales: bigint; cogs: bigint; noCost: number }[]>`
+    SELECT (${from}::timestamptz IS NOT NULL AND o."dispatchedAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')) AS "taxed", COUNT(DISTINCT o."id")::int AS "orders", COALESCE(SUM(i."unitPrice"::bigint * i."quantity"), 0)::bigint AS "sales",
+      COALESCE(SUM(COALESCE(i."unitCost", 0)::bigint * i."quantity"), 0)::bigint AS "cogs", COALESCE(SUM(i."quantity") FILTER (WHERE i."unitCost" IS NULL), 0)::int AS "noCost"
+    FROM "WholesaleOrder" o JOIN "WholesaleItem" i ON i."orderId" = o."id"
+    WHERE o."status" = 'DISPATCHED' AND o."dispatchedAt" >= (${start}::timestamptz AT TIME ZONE 'UTC') AND o."dispatchedAt" < (${end}::timestamptz AT TIME ZONE 'UTC')
+    GROUP BY 1`;
+  const sum = new VatSum();
+  for (const r of rows) sum.add(Number(r.sales), r.taxed);
+  const sales = sum.net, cogs = rows.reduce((s, r) => s + Number(r.cogs), 0);
+  return { orders: rows.reduce((s, r) => s + r.orders, 0), sales, cogs, grossProfit: sales - cogs, grossMargin: marginPercent(sales, cogs), unitsWithoutCost: rows.reduce((s, r) => s + r.noCost, 0) };
+}
+export const NO_WHOLESALE: Awaited<ReturnType<typeof wholesaleTotals>> = { orders: 0, sales: 0, cogs: 0, grossProfit: 0, grossMargin: 0, unitsWithoutCost: 0 };
+
 /** Goods still to come back on a whole return: what the till hadn't already taken. */
 type Returned = { subtotal: number; discount: number; pointsDiscount: number; items: { unitCost: number | null; quantity: number; returnItems: { quantity: number; amount: number }[] }[] };
 function remainderOf(o: Returned) {
@@ -36,6 +56,7 @@ function remainderOf(o: Returned) {
  *  - Sales, discounts, refunds and delivery income are without VAT once the registration date is set.
  *  - Cost of goods uses the cost snapshotted on each order line; units that come back resellable are credited
  *    back, damaged ones stay as a loss.
+ *  - Every figure is retail (shops and online) except `wholesale`; `totalProfit` = net profit + wholesale gross profit.
  *  - Lost stock, courier fees and supplier bills for services count without being typed (lib/profit-costs.ts).
  */
 export async function profitAndLoss(start: Date, end: Date, expenseFrom: string, expenseTo: string, given?: Awaited<ReturnType<typeof periodCosts>>) {
@@ -44,7 +65,7 @@ export async function profitAndLoss(start: Date, end: Date, expenseFrom: string,
   // before and after registration are added up apart (almost always only one of the two is in the period)
   const cut = from ? new Date(Math.min(Math.max(from.getTime(), start.getTime()), end.getTime())) : end;
   const spans = [{ gte: start, lt: cut, taxed: false }, { gte: cut, lt: end, taxed: true }].filter((x) => x.gte < x.lt);
-  const [orders, items, storeReturns, fullReturns, deliveryRefunds, other, damageCredits] = await Promise.all([
+  const [orders, items, storeReturns, fullReturns, deliveryRefunds, other, damageCredits, wholesale] = await Promise.all([
     Promise.all(spans.map(async ({ taxed, ...soldAt }) => ({ taxed, ...(await db.order.aggregate({ where: { soldAt }, _sum: { subtotal: true, discount: true, pointsDiscount: true, shippingFee: true }, _count: { _all: true } })) }))),
     db.orderItem.findMany({ where: { order: { soldAt: within } }, select: { productId: true, name: true, unitPrice: true, unitCost: true, quantity: true, order: { select: { subtotal: true, discount: true, pointsDiscount: true, soldAt: true } } } }),
     db.returnItem.findMany({ where: { return: { createdAt: within } }, select: { quantity: true, amount: true, condition: true, orderItem: { select: { unitCost: true, order: { select: { soldAt: true } } } } } }),
@@ -55,6 +76,7 @@ export async function profitAndLoss(start: Date, end: Date, expenseFrom: string,
     given ?? periodCosts(start, end, expenseFrom, expenseTo),
     // supplier credit notes for damaged goods sent back: their cost was already counted, so the credit comes off it
     db.supplierCredit.findMany({ where: { voidedAt: null, date: within, damage: { some: {} } }, select: { amount: true, vatAmount: true } }),
+    wholesaleTotals(start, end),
   ]);
   const taxed = (at: Date | null) => !!from && !!at && at >= from;
 
@@ -106,6 +128,7 @@ export async function profitAndLoss(start: Date, end: Date, expenseFrom: string,
     stockLost: other.stockLost, courierClaims: other.claimed, stockLosses, lostWithoutCost: other.lostWithoutCost,
     expenses, totalExpenses, autoCosts: other.auto,
     netProfit: grossProfit + deliveryIncome - stockLosses - totalExpenses,
+    wholesale, totalProfit: grossProfit + deliveryIncome - stockLosses - totalExpenses + wholesale.grossProfit,
     unitsWithoutCost,
     products: [...byProduct.entries()]
       .map(([id, p]) => ({ id, ...p, profit: p.revenue - p.cost, margin: marginPercent(p.revenue, p.cost) }))

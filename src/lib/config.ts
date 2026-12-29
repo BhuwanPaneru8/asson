@@ -31,6 +31,8 @@ export const store = {
     abbreviatedMax: 1_000_000,
     /** Series for online orders (each shop's till uses its location code). */
     onlineSeries: "WEB",
+    /** Series for dealers' wholesale invoices, whichever location sends the goods. */
+    wholesaleSeries: "DLR",
     /** A CBMS post this soon after issue counts as real time (isrealtime). */
     cbmsRealtimeMinutes: 10,
   },
@@ -70,6 +72,9 @@ export const store = {
   nepaliShop: false,
   codMaxOrder: 3000000, // COD allowed up to Rs 30,000
   returnWindowDays: 7,
+  /** Gift cards (owner, 29 Dec 2026): never expire, up to Rs 10,000 each. Sold at tills only while online payments are on hold.
+   * minValue is a working default, not yet confirmed by the owner. */
+  giftCards: { minValue: 100_00, maxValue: 10_000_00 },
   loyalty: {
     /** 1 point per Rs 100 paid for goods (delivery excluded) */
     earnPer: 10_000,

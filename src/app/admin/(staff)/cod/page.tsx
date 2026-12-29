@@ -1,26 +1,24 @@
 import { requirePermission } from "@/lib/auth";
+import { codOwed } from "@/lib/cash";
 import { db } from "@/lib/db";
 import { formatDate, formatOrderNumber, formatPrice } from "@/lib/utils";
 import { Card, PageHeader, Pill } from "@/components/admin/ui";
+import { STATUS_LABEL } from "@/lib/order-status";
 import { CodRemitForm } from "@/components/admin/cod-remit-form";
+import { payable } from "@/lib/gift-card-shared";
 
 export const metadata = { title: "COD remittance" };
 
-/** Delivered cash-on-delivery orders the courier still owes us, grouped by courier, plus remittance history. */
+/** Cash-on-delivery orders the courier still owes us (also ones returned since), grouped by courier, plus remittance history. */
 export default async function CodPage() {
   await requirePermission("closing");
   const [pending, history] = await Promise.all([
-    db.order.findMany({
-      where: { channel: "ONLINE", paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null },
-      select: { id: true, number: true, total: true, carrier: true, trackingNumber: true, updatedAt: true, shippingAddress: true },
-      orderBy: { updatedAt: "asc" },
-      take: 1000,
-    }),
+    codOwed(),
     db.codRemittance.findMany({ orderBy: { createdAt: "desc" }, take: 30, include: { _count: { select: { orders: true } } } }),
   ]);
   const byCarrier = new Map<string, typeof pending>();
   for (const o of pending) byCarrier.set(o.carrier ?? "Unassigned", [...(byCarrier.get(o.carrier ?? "Unassigned") ?? []), o]);
-  const owed = pending.reduce((s, o) => s + o.total, 0);
+  const owed = pending.reduce((s, o) => s + payable(o), 0);
   return (
     <>
       <PageHeader title="COD remittance" description={`Couriers collect cash on delivery and pay it to us in batches. ${pending.length} delivered COD orders · ${formatPrice(owed)} still owed by couriers.`} />
@@ -29,7 +27,7 @@ export default async function CodPage() {
           <CodRemitForm
             key={carrier}
             carrier={carrier}
-            orders={orders.map((o) => ({ id: o.id, number: formatOrderNumber(o.number), total: o.total, tracking: o.trackingNumber, deliveredOn: formatDate(o.updatedAt), name: (o.shippingAddress as { fullName?: string })?.fullName ?? "", ageDays: Math.floor((Date.now() - o.updatedAt.getTime()) / 86_400_000) }))}
+            orders={orders.map((o) => ({ id: o.id, number: formatOrderNumber(o.number), total: payable(o), tracking: o.trackingNumber, deliveredOn: formatDate(o.deliveredAt), returned: o.status !== "DELIVERED" ? STATUS_LABEL[o.status] : null, name: (o.shippingAddress as { fullName?: string })?.fullName ?? "", ageDays: Math.floor((Date.now() - o.deliveredAt.getTime()) / 86_400_000) }))}
           />
         ))}
         {!pending.length && <Card><p className="p-8 text-center text-muted">Nothing outstanding — every delivered COD order has been remitted.</p></Card>}

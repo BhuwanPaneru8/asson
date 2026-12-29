@@ -33,7 +33,8 @@ enum TenderMethod {
   FONEPAY_QR
   CARD
   BANK
-  VOUCHER // store credit / gift voucher redeemed at the till
+  VOUCHER // store credit from a return, redeemed at the till
+  GIFT_CARD // money a customer paid in advance (GiftCard); revenue and VAT arise here, when it's spent
 }
 
 enum RefundMethod {
@@ -45,6 +46,7 @@ enum RefundMethod {
   BANK
   STORE_CREDIT // issues a single-use voucher code (also used for exchanges)
   EXCHANGE // online size exchange: no money back, the customer got a replacement order
+  GIFT_CARD // everything went back on the gift card(s) that paid for the order
 }
 
 enum ItemCondition {
@@ -333,6 +335,7 @@ model Product {
   lookItems        LookItem[]
   bomLines         BomLine[]
   productionOrders ProductionOrder[]
+  dealerPrices     DealerPrice[]
 
   @@index([status, categoryId])
   @@index([status, gender])
@@ -399,6 +402,7 @@ model Variant {
   countLines      StockCountLine[]
   productionLines ProductionLine[]
   binAssignments  BinAssignment[]
+  wholesaleItems  WholesaleItem[]
 
   @@unique([productId, color, size])
   @@index([color])
@@ -411,7 +415,7 @@ model InventoryLog {
   variantId String
   variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
   delta     Int
-  reason    String // SALE | CANCEL_RESTOCK | RETURN_RESTOCK | MANUAL_ADJUST | RECEIVED | DAMAGED | TRANSFER_OUT | TRANSFER_IN | TRANSFER_LOSS
+  reason    String // SALE | WHOLESALE | CANCEL_RESTOCK | RETURN_RESTOCK | MANUAL_ADJUST | RECEIVED | DAMAGED | TRANSFER_OUT | TRANSFER_IN | TRANSFER_LOSS
   note      String?
   orderId   String?
   actorId   String?
@@ -481,6 +485,8 @@ model Order {
   discount             Int              @default(0)
   shippingFee          Int              @default(0)
   total                Int
+  /// how much of `total` was paid with gift cards. Still to pay in cash, by QR or online = total − giftCardAmount
+  giftCardAmount       Int              @default(0)
   couponCode           String?
   shippingMethod       String
   shippingAddress      Json
@@ -540,6 +546,7 @@ model Order {
   invoice          TaxInvoice?
   posExceptions    PosException[]
   refund           Refund?
+  giftCardEntries  GiftCardEntry[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -612,11 +619,13 @@ model Store {
   posDevices       PosDevice[]
   posExceptions    PosException[]
   returns          Return[]
+  giftCards        GiftCard[]
   rosterShifts     RosterShift[]
   rosterWeeks      RosterWeek[]
   absences         Absence[]
   damage           DamageEntry[]
   serviceBills     SupplierBill[]
+  wholesaleOrders  WholesaleOrder[]
   /// fewest people the roster should have on each open day
   minStaff         Int               @default(2)
 
@@ -711,6 +720,7 @@ model Shift {
   closeNote    String?
   closedById   String?
   orders       Order[]
+  giftCards    GiftCard[]
 
   @@index([storeId, status])
   @@index([cashierId, status])
@@ -773,6 +783,76 @@ model Tender {
 
   @@index([orderId])
   @@index([method, createdAt])
+}
+
+enum GiftCardStatus {
+  ACTIVE
+  BLOCKED // reported lost or stolen: can't be spent until unblocked or given a new code
+  VOID // sold by mistake and undone on the same shift, money given back
+}
+
+/// A gift card sold at a till. Its unspent balance is money we owe the customer (a liability), not revenue. The
+/// code is shown once when it's sold and only its hash is kept. `balance` always equals the sum of its entries.
+model GiftCard {
+  id           String          @id @default(cuid())
+  /// printed on the receipt as GC-000123: identifies the card to staff but can't spend it
+  number       Int             @unique @default(autoincrement())
+  codeHash     String          @unique
+  last4        String
+  initialValue Int // paisa
+  balance      Int
+  status       GiftCardStatus  @default(ACTIVE)
+  /// how it was paid for (never with a gift card or store credit)
+  paidBy       TenderMethod
+  paidRef      String?
+  tendered     Int? // cash handed over (for change)
+  storeId      String
+  store        Store           @relation(fields: [storeId], references: [id])
+  /// the money is in this shift's drawer count
+  shiftId      String
+  shift        Shift           @relation(fields: [shiftId], references: [id])
+  soldById     String
+  buyerName    String?
+  buyerPhone   String?
+  /// idempotency key from the till
+  clientRef    String          @unique
+  voidedAt     DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  entries      GiftCardEntry[]
+
+  @@index([shiftId])
+  @@index([storeId, createdAt])
+  @@index([createdAt])
+}
+
+enum GiftCardEntryKind {
+  SOLD
+  SPENT
+  RETURNED // an order it paid for was cancelled or returned
+  VOIDED
+}
+
+/// The card's ledger. Append-only (a trigger blocks changes).
+model GiftCardEntry {
+  id           String            @id @default(cuid())
+  cardId       String
+  card         GiftCard          @relation(fields: [cardId], references: [id])
+  kind         GiftCardEntryKind
+  delta        Int // paisa, signed
+  balanceAfter Int
+  orderId      String?
+  order        Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  returnId     String?
+  return       Return?           @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  note         String            @default("")
+  actorId      String?
+  createdAt    DateTime          @default(now())
+
+  @@index([cardId, createdAt])
+  @@index([orderId])
+  @@index([returnId])
+  @@index([createdAt])
 }
 
 /// Locked end-of-day record. Once locked, the day's shifts can't change.
@@ -839,28 +919,31 @@ model OrderItem {
 
 /// A return or exchange processed at the shop (against a store or online order).
 model Return {
-  id            String       @id @default(cuid())
-  number        Int          @unique @default(autoincrement())
-  orderId       String
-  order         Order        @relation(fields: [orderId], references: [id])
-  shiftId       String? // set when cash left the drawer
+  id              String          @id @default(cuid())
+  number          Int             @unique @default(autoincrement())
+  orderId         String
+  order           Order           @relation(fields: [orderId], references: [id])
+  shiftId         String? // set when cash left the drawer
   /// the shop the units went back to: whose closing the return belongs to
-  storeId       String?
-  store         Store?       @relation(fields: [storeId], references: [id])
-  processedById String
-  approvedById  String?
-  reason        String
-  refundMethod  RefundMethod
-  refundAmount  Int
-  voucherCode   String?
-  reference     String?
+  storeId         String?
+  store           Store?          @relation(fields: [storeId], references: [id])
+  processedById   String
+  approvedById    String?
+  reason          String
+  refundMethod    RefundMethod
+  refundAmount    Int
+  /// the part of refundAmount that went back on the gift card(s) the order was paid with; the rest went by refundMethod
+  giftCardAmount  Int             @default(0)
+  voucherCode     String?
+  reference       String?
   /// idempotency key from the till
-  clientRef     String?      @unique
-  note          String?
-  createdAt     DateTime     @default(now())
-  items         ReturnItem[]
-  exchange      Exchange?
-  creditNote    CreditNote?
+  clientRef       String?         @unique
+  note            String?
+  createdAt       DateTime        @default(now())
+  items           ReturnItem[]
+  exchange        Exchange?
+  creditNote      CreditNote?
+  giftCardEntries GiftCardEntry[]
 
   @@index([orderId])
   @@index([shiftId])
@@ -2962,18 +3045,21 @@ model InvoiceSeries {
 /// An issued tax invoice (or abbreviated tax invoice). A snapshot: seller, buyer, lines and VAT as printed.
 /// Never updated or deleted (database trigger); returns are credit notes against it.
 model TaxInvoice {
-  id            String         @id @default(cuid())
+  id            String          @id @default(cuid())
   /// e.g. FLAGSHIP-8384-000123 (series, fiscal year, number in the year)
-  number        String         @unique
+  number        String          @unique
   fiscalYear    String
   series        String
   seq           Int
-  abbreviated   Boolean        @default(false)
-  orderId       String         @unique
-  order         Order          @relation(fields: [orderId], references: [id])
-  /// the shop whose till issued it (null = online order)
+  abbreviated   Boolean         @default(false)
+  /// exactly one of these (CHECK): a retail order, or a dealer's wholesale order (lib/dealers.ts)
+  orderId       String?         @unique
+  order         Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  wholesaleId   String?         @unique
+  wholesale     WholesaleOrder? @relation(fields: [wholesaleId], references: [id], onDelete: Restrict)
+  /// the shop whose till issued it, or the location that dispatched a wholesale order (null = online order)
   storeId       String?
-  issuedAt      DateTime       @default(now())
+  issuedAt      DateTime        @default(now())
   /// Nepal calendar date of issue, YYYY-MM-DD in BS and AD
   dateBs        String
   dateAd        String
@@ -3123,4 +3209,164 @@ model TwoFactorBackupCode {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ---------- Dealers and wholesale (lib/dealers.ts) ----------
+
+enum WholesaleStatus {
+  /// over the credit limit when entered: waits for the owner
+  PENDING_APPROVAL
+  /// counts against the credit limit, not yet sent
+  CONFIRMED
+  /// stock taken, tax invoice issued, money owed from `dueDate`
+  DISPATCHED
+  CANCELLED
+}
+
+/// Dealer prices: a percentage off the shop price, with fixed prices for some products.
+model DealerPriceList {
+  id              String        @id @default(cuid())
+  name            String        @unique
+  /// off the shop price, for products without a fixed price here
+  discountPercent Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  prices          DealerPrice[]
+  dealers         Dealer[]
+}
+
+model DealerPrice {
+  priceListId String
+  priceList   DealerPriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// paisa per piece, VAT included (like every price in the system)
+  price       Int
+
+  @@id([priceListId, productId])
+  @@index([productId])
+}
+
+/// A business that buys from us on account.
+model Dealer {
+  id               String           @id @default(cuid())
+  number           Int              @unique @default(autoincrement())
+  businessName     String
+  /// 9 digits, printed on every invoice
+  pan              String           @unique
+  district         String
+  address          String
+  contactName      String
+  phone            String
+  email            String?
+  /// most they may owe, invoices and confirmed orders together (paisa); owner only
+  creditLimit      Int              @default(0)
+  /// days after dispatch an invoice is due
+  paymentTermsDays Int              @default(30)
+  priceListId      String?
+  priceList        DealerPriceList? @relation(fields: [priceListId], references: [id])
+  /// off = on hold: no new orders or dispatches; payments still recorded
+  active           Boolean          @default(true)
+  note             String?
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  orders           WholesaleOrder[]
+  payments         DealerPayment[]
+
+  @@index([active, businessName])
+}
+
+model WholesaleOrder {
+  id               String                    @id @default(cuid())
+  number           Int                       @unique @default(autoincrement())
+  /// sent by the form: saving twice makes one order
+  clientRef        String                    @unique
+  dealerId         String
+  dealer           Dealer                    @relation(fields: [dealerId], references: [id])
+  status           WholesaleStatus
+  /// VAT included, paisa
+  total            Int
+  /// sum of live payment allocations (CHECK 0 <= paid <= total)
+  paid             Int                       @default(0)
+  note             String?
+  createdById      String
+  createdAt        DateTime                  @default(now())
+  /// set when the owner approved it over the credit limit, with what the dealer would owe at that moment
+  approvedById     String?
+  approvedAt       DateTime?
+  approvedExposure Int?
+  /// the location it left from
+  storeId          String?
+  store            Store?                    @relation(fields: [storeId], references: [id])
+  dispatchedById   String?
+  dispatchedAt     DateTime?
+  dueDate          DateTime?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  items            WholesaleItem[]
+  allocations      DealerPaymentAllocation[]
+  invoice          TaxInvoice?
+
+  @@index([dealerId, status])
+  @@index([status, dueDate])
+  @@index([dispatchedAt])
+}
+
+model WholesaleItem {
+  id        String         @id @default(cuid())
+  orderId   String
+  order     WholesaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   Variant?       @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productId String
+  // snapshot when ordered: catalogue edits never rewrite it
+  name      String
+  sku       String
+  color     String
+  size      String
+  /// dealer price per piece, VAT included
+  unitPrice Int
+  quantity  Int
+  /// cost of goods when dispatched (owner-only)
+  unitCost  Int?
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+/// Money received from a dealer; mirrors SupplierPayment.
+model DealerPayment {
+  id          String                    @id @default(cuid())
+  number      Int                       @unique @default(autoincrement())
+  clientRef   String                    @unique
+  dealerId    String
+  dealer      Dealer                    @relation(fields: [dealerId], references: [id])
+  amount      Int
+  /// not yet set against an invoice = the dealer's credit (CHECK 0 <= unallocated <= amount)
+  unallocated Int
+  method      SupplierPayMethod
+  reference   String?
+  receivedAt  DateTime
+  note        String?
+  voidedAt    DateTime?
+  voidReason  String?
+  createdById String
+  createdAt   DateTime                  @default(now())
+  allocations DealerPaymentAllocation[]
+
+  @@index([dealerId, receivedAt])
+}
+
+model DealerPaymentAllocation {
+  id        String         @id @default(cuid())
+  paymentId String
+  payment   DealerPayment  @relation(fields: [paymentId], references: [id])
+  orderId   String
+  order     WholesaleOrder @relation(fields: [orderId], references: [id])
+  amount    Int
+  createdAt DateTime       @default(now())
+
+  @@unique([paymentId, orderId])
+  @@index([orderId])
 }

@@ -73,6 +73,9 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               <dl className="space-y-1 p-5 text-[14px]">
                 <div className="flex justify-between"><dt>Stock at cost</dt><dd className="tabular-nums">{money(pack.stock.atCost)} · {pack.stock.units.toLocaleString("en-IN")} units</dd></div>
                 <div className="flex justify-between"><dt>Owed to suppliers</dt><dd className="tabular-nums">{money(pack.payables.owed)}</dd></div>
+                {pack.receivables.owed > 0 && <div className="flex justify-between"><dt>Owed by dealers</dt><dd className="tabular-nums">{money(pack.receivables.owed)}</dd></div>}
+                {pack.wholesale.orders > 0 && <div className="flex justify-between"><dt>Wholesale sales / gross profit</dt><dd className="tabular-nums">{money(pack.wholesale.sales)} / {money(pack.wholesale.grossProfit)}</dd></div>}
+                {pack.wholesale.orders > 0 && <div className="flex justify-between"><dt>Profit with wholesale</dt><dd className="tabular-nums">{money(pack.wholesale.totalProfit)}</dd></div>}
                 <div className="flex justify-between"><dt>Cash in safes / open tills</dt><dd className="tabular-nums">{money(pack.cash.safes)} / {money(pack.cash.tills)}</dd></div>
                 <div className="flex justify-between"><dt>VAT output / input (filed)</dt><dd className="tabular-nums">{money(pack.vat.output)} / {money(pack.vat.input)}</dd></div>
                 <p className="pt-2 text-[12px] text-muted">Closing records these figures in the year&apos;s snapshot. Stock and cash are as they stand when you close, so close soon after the year ends.</p>
