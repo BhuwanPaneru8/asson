@@ -12,6 +12,7 @@ import { trainingMatrix } from "./training";
 import { cashPosition } from "./cash";
 import { receivablesTotals } from "./dealers";
 import { formatPrice } from "./utils";
+import { hiringToDo } from "./recruitment";
 
 // "Needs your attention": the exceptions across the business in one list, each with a count and a link to the page
 // that deals with it. Only what the viewer can act on (by permission) and only at their locations (HQ sees all).
@@ -91,6 +92,13 @@ export async function attention(user: { id: string; role: string; permissions?: 
     add("noshow", "danger", absences, (n) => `${s(n, "missed shift")} to decide: unpaid, leave or worked`, "/admin/people/absences");
     add("rosters", "warn", rosters.filter((r) => r.shifts > 0 ? !r.published : true).length, (n) => `${s(n, "location")} without a published roster for next week`, `/admin/rosters?week=${nextWeek}`);
     add("training", "warn", training.rows.filter((r) => r.of > 0 && r.done < r.of).length, (n) => `${s(n, "person", "people")} with training still to sign`, "/admin/training");
+  })());
+
+  if (can(role, "people")) jobs.push((async () => {
+    const h = await hiringToDo(user, scope, now);
+    add("hiring", "warn", h.stale, (n) => `${s(n, "job application")} waiting over ${storeCfg.hiring.replyDays} days for a reply`, "/admin/hiring");
+    add("vacancies", "warn", h.requests, (n) => `${s(n, "new role")} to approve`, "/admin/hiring");
+    add("offers", "warn", h.offers, (n) => `${s(n, "job offer")} to approve`, "/admin/hiring");
   })());
 
   // the business's vital signs: a KPI far below (or, for cancellations, above) its usual level for that weekday

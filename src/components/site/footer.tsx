@@ -15,7 +15,7 @@ import type { MessageKey } from "@/lib/i18n";
 const cols: { title: MessageKey; links: [MessageKey, string][] }[] = [
   { title: "footer.shop", links: [["g.men", "/c/men"], ["g.women", "/c/women"], ["g.kids", "/c/kids"], ["nav.newIn", "/shop?sort=new"], ["nav.sale", "/shop?sale=1"], ["nav.lookbook", "/lookbook"]] },
   { title: "footer.help", links: [["footer.track", "/track"], ["footer.shipping", "/policies/shipping"], ["footer.returns", "/policies/returns"], ["gc.title", "/gift-card"], ["nav.sizeGuide", "/size-guide"], ["footer.contactUs", "/help#contact"]] },
-  { title: "footer.company", links: [["footer.about", "/about"], ["footer.stores", "/stores"], ["footer.orders", "/account/orders"], ["nav.wishlist", "/account/wishlist"]] },
+  { title: "footer.company", links: [["footer.about", "/about"], ["footer.stores", "/stores"], ["footer.careers", "/careers"], ["footer.orders", "/account/orders"], ["nav.wishlist", "/account/wishlist"]] },
 ];
 
 const heading = "text-[12px] font-semibold uppercase tracking-[0.14em] text-muted";

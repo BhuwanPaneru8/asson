@@ -13,6 +13,7 @@
  *
  * What's in it and how it's built: prisma/demo/*.ts (history.ts runs the year; shared.ts explains the rules kept).
  */
+import { writeHiring } from "./demo/hiring";
 import { DAY, IS_E2E, NOW, TODAY, U, addDays, db, int, pick, rand, slugify } from "./demo/shared";
 import bcrypt from "bcryptjs";
 import type { Gender } from "@prisma/client";
@@ -190,6 +191,7 @@ async function main() {
     db.purchaseOrderItem.deleteMany(), db.purchaseOrder.deleteMany(), db.supplier.deleteMany(), db.expense.deleteMany(),
     db.posException.deleteMany(), db.posDevice.deleteMany(),
     db.orderEvent.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
+    db.application.deleteMany(), db.vacancy.deleteMany(),
     db.staffLocation.deleteMany(), db.look.deleteMany(), db.dayClose.deleteMany(), db.shift.deleteMany(), db.stockTransfer.deleteMany(),
     db.inventoryLog.deleteMany(), db.cartItem.deleteMany(), db.cart.deleteMany(),
     db.wishlistItem.deleteMany(), db.review.deleteMany(), db.productImage.deleteMany(),
@@ -387,6 +389,7 @@ async function main() {
   const { away } = planAbsences(people);
   const rota = planRota(people, shops, `${addDays(TODAY, -130).slice(0, 8)}01`, leaveDayMap(leave), away);
   await writePeople(db, people, shops, rota, leave);
+  await writeHiring(db, people, shops);
 
   console.log("A year of trading (online orders, tills, purchasing, transfers)…");
   const protect = ["oxford-button-down-shirt", "two-piece-wool-suit"];

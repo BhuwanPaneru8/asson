@@ -79,7 +79,7 @@ The next page turns these into an ordered roadmap.`,
 | # | Improvement | Why it matters | Who | Size |
 |---|---|---|---|---|
 | 6 | **Campaigns**: SMS and WhatsApp (later email) to customer segments, with consent and opt-out, results per campaign | Repeat customers are the cheapest growth | Developer + marketing | M |
-| 7 | **Recruitment and reviews**: vacancies, candidates, interview scorecards, offers; probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
+| 7 | **Recruitment and reviews**: ✅ recruitment built 29 Dec 2026 (requests and approval, careers page, candidates, scorecards, offers, staff account on hiring, replies and data erasure). Left: probation and yearly reviews with goals | Hiring hundreds of people consistently | Developer + owner | M |
 | 8 | ✅ **Open-to-buy and allocation** (built 29 Dec 2026): buying budgets by season and category, with a warning when an order goes over; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
 | 9 | **Online payments** (eSewa, Khalti, Fonepay) | Prepaid orders cut refusals and cash handling | Owner decision, developer | M (mostly built) |
 | 10 | ✅ **Gift cards** (built Dec 2026): sold at the till, spent in part or full in shops and online, balance check, refunds back to the card, what we owe shown in Finance. Left: the accountant confirms the treatment; selling them online waits for online payments (9) | Festival gifting | Developer + accountant | M |

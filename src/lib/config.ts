@@ -131,6 +131,11 @@ export const store = {
     depositEveryDays: 3, // flag a shop that hasn't banked cash for longer
     pettyMax: 5_000_00, // one petty-cash spend; bigger costs go through Finance → Expenses
   },
+  /** Hiring (Admin → Hiring). */
+  hiring: {
+    replyDays: 3, // an application not looked at for longer shows on Needs attention
+    keepDays: 180, // unsuccessful candidates' details are erased after this (Handbook → Hiring)
+  },
   /** Store visit audits (Admin → Store visits). */
   visits: {
     everyDays: 30, // a shop not visited for longer is flagged
