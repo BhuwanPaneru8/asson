@@ -196,7 +196,7 @@ HQ sees every location's position on one page: cash in safes, in open tills, dep
     related: ["sys-bank-close", "sys-fulfilment"],
     body: `Most online orders in Nepal are paid cash on delivery. The courier's rider collects the money, and the courier pays it to us later in a batch (a **remittance**).
 
-COD remittance shows, for each courier, the delivered COD orders not yet paid (**Expected**). When a remittance arrives:
+COD remittance shows, for each courier, the delivered COD orders not yet paid (**Expected**). An order the customer returned after delivery stays on the list: the courier still has that cash. Orders collected and paid at a shop are never on it. When a remittance arrives:
 1. Open the courier, tick the orders the remittance covers (or **Select all**).
 2. Type the **Amount received** and the **Remittance reference** (bank or statement reference).
 3. **Record remittance**. If it's less than expected, the gap shows as **Short** and stays open.

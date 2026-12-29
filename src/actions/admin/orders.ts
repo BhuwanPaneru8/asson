@@ -7,6 +7,7 @@ import type { OrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { COURIER_OWES } from "@/lib/cash";
 import { formatOrderNumber, formatPrice } from "@/lib/utils";
 import { TransitionError, transitionOrder } from "@/lib/orders";
 import { after } from "next/server";
@@ -117,8 +118,8 @@ export async function recordCodRemittance(input: z.input<typeof remitSchema>): P
   const d = p.data;
   try {
     await db.$transaction(async (tx) => {
-      const orders = await tx.order.findMany({ where: { id: { in: d.orderIds }, paymentMethod: "COD", status: "DELIVERED", codRemittanceId: null }, select: { id: true, total: true } });
-      if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders are not delivered COD orders awaiting remittance (or were already remitted). Refresh and try again.");
+      const orders = await tx.order.findMany({ where: { ...COURIER_OWES, id: { in: d.orderIds } }, select: { id: true, total: true } });
+      if (orders.length !== d.orderIds.length) throw new TransitionError("Some orders aren't COD cash a courier owes us (not delivered, collected at a shop, or already remitted). Refresh and try again.");
       const expected = orders.reduce((s, o) => s + o.total, 0);
       const rem = await tx.codRemittance.create({ data: { carrier: d.carrier, reference: d.reference, expected, received: d.received, note: d.note || null, createdById: staff.id } });
       const res = await tx.order.updateMany({ where: { id: { in: d.orderIds }, codRemittanceId: null }, data: { codRemittanceId: rem.id } });

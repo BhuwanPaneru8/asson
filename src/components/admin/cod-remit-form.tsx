@@ -6,7 +6,7 @@ import { recordCodRemittance } from "@/actions/admin/orders";
 import { cn, formatPrice } from "@/lib/utils";
 import { Card } from "./ui";
 
-type O = { id: string; number: string; total: number; tracking: string | null; deliveredOn: string; name: string; ageDays: number };
+type O = { id: string; number: string; total: number; tracking: string | null; deliveredOn: string; returned: string | null; name: string; ageDays: number };
 
 export function CodRemitForm({ carrier, orders }: { carrier: string; orders: O[] }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -30,7 +30,7 @@ export function CodRemitForm({ carrier, orders }: { carrier: string; orders: O[]
             {orders.map((o) => (
               <tr key={o.id} className={sel.has(o.id) ? "bg-accent-soft/40" : ""}>
                 <td className="px-4 py-2"><input type="checkbox" aria-label={`Select ${o.number}`} className="accent-ink" checked={sel.has(o.id)} onChange={() => toggle(o.id)} /></td>
-                <td className="font-medium">{o.number}</td><td>{o.name}</td><td className="font-mono text-[12px] text-muted">{o.tracking ?? "—"}</td>
+                <td className="font-medium">{o.number}{o.returned && <span className="block text-[12px] font-normal text-muted">{o.returned}: cash still due</span>}</td><td>{o.name}</td><td className="font-mono text-[12px] text-muted">{o.tracking ?? "—"}</td>
                 <td className={cn("text-muted", o.ageDays > 14 && "font-medium text-danger")}>{o.deliveredOn}{o.ageDays > 14 ? ` (${o.ageDays}d)` : ""}</td>
                 <td className="px-4 text-right tabular-nums">{formatPrice(o.total)}</td>
               </tr>
