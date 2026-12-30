@@ -49,12 +49,12 @@ export function CartLine({ line, onNavigate, compact }: { line: Line; onNavigate
         )}
         {line.available && line.stock <= 3 && <p className="mt-1.5 text-[12.5px] font-medium text-warn">{t("line.only", { n: line.stock })}</p>}
         <div className="mt-auto flex items-center justify-between pt-3">
-          <div className="flex h-9 items-center border border-line bg-white">
-            <button onClick={() => change(qty - 1)} disabled={pending} className="flex h-full w-9 items-center justify-center hover:bg-cloud" aria-label={t("line.dec")}><Minus className="h-3.5 w-3.5" /></button>
+          <div className="flex h-10 items-center border border-line bg-white">
+            <button onClick={() => change(qty - 1)} disabled={pending} className="flex h-full w-10 items-center justify-center hover:bg-cloud" aria-label={t("line.dec")}><Minus className="h-3.5 w-3.5" /></button>
             <span className="w-8 text-center text-[14px] font-medium tabular-nums" aria-live="polite">{qty}</span>
-            <button onClick={() => change(qty + 1)} disabled={pending || qty >= max} className="flex h-full w-9 items-center justify-center hover:bg-cloud disabled:opacity-30" aria-label={t("line.inc")}><Plus className="h-3.5 w-3.5" /></button>
+            <button onClick={() => change(qty + 1)} disabled={pending || qty >= max} className="flex h-full w-10 items-center justify-center hover:bg-cloud disabled:opacity-30" aria-label={t("line.inc")}><Plus className="h-3.5 w-3.5" /></button>
           </div>
-          <button onClick={() => change(0)} disabled={pending} className="flex items-center gap-1.5 text-[13px] text-muted hover:text-danger" aria-label={t("line.removeName", { name })}>
+          <button onClick={() => change(0)} disabled={pending} className="flex h-10 items-center gap-1.5 text-[13px] text-muted hover:text-danger" aria-label={t("line.removeName", { name })}>
             <Trash2 className="h-3.5 w-3.5" /> {t("line.remove")}
           </button>
         </div>

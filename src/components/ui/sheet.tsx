@@ -37,12 +37,12 @@ export function Sheet({ open, onClose, side = "right", title, children, classNam
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">
           <div id={titleId} className="text-[15px] font-semibold">{title}</div>
-          <button onClick={onClose} className="-mr-2 p-2 hover:bg-cloud" aria-label="Close">
+          <button onClick={onClose} className="-mr-3 flex h-11 w-11 items-center justify-center hover:bg-cloud" aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto">{children}</div>
-        {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
+        <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        {footer && <div className="shrink-0 border-t border-line pb-[env(safe-area-inset-bottom)]">{footer}</div>}
       </div>
     </div>,
     document.body,

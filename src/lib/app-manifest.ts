@@ -32,7 +32,7 @@ export function shopManifest(): MetadataRoute.Manifest {
     icons: icons("shop"),
     // long-press the icon on Android
     shortcuts: [
-      { name: "Shop new in", short_name: "Shop", url: "/shop" },
+      { name: "Shop new in", short_name: "New in", url: "/shop?sort=new" },
       { name: "Your bag", short_name: "Bag", url: "/cart" },
       { name: "Your orders", short_name: "Orders", url: "/account/orders" },
       { name: "Track an order", short_name: "Track", url: "/track" },

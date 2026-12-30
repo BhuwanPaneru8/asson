@@ -36,7 +36,8 @@
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
-  body { background: var(--color-paper); color: var(--color-ink); }
+  /* a phone held sideways: keep clear of the camera notch */
+  body { background: var(--color-paper); color: var(--color-ink); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   ::selection { background: var(--color-accent-soft); }
   /* grid columns and fieldsets may shrink below their content; otherwise one wide table or long word makes the

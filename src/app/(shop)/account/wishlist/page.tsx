@@ -21,7 +21,7 @@ export default async function WishlistPage() {
       <>
         <EmptyState icon={<Heart className="h-10 w-10" strokeWidth={1.2} />} title={t("acc.wishEmpty")} body={t("acc.wishEmptyBody")} action={<Link href="/shop" className={buttonClass()}>{t("acc.discover")}</Link>} />
         {/* something to start with: tap a heart here */}
-        <div className="-mx-4 md:mx-0"><ProductRail title={t("bag.popular")} products={await getProductRail("best", 8)} /></div>
+        <div className="-mx-4 md:mx-0"><ProductRail title={t("bag.popular")} products={await getProductRail("trending", 8)} /></div>
       </>
     );
   return (

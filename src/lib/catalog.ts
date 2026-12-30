@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { Prisma, type Gender } from "@prisma/client";
 import { db } from "./db";
 import { sortSizes } from "./config";
+import { capPerGroup } from "./recommend-core";
 import { rankCompletions, understand, SYNONYMS, type Candidate, type Understood } from "./search-intent";
 
 export const PAGE_SIZE = 24;
@@ -89,7 +90,7 @@ export async function getCategoryBySlug(slug: string) {
 // ---------- Search ----------
 
 /** Part of every search cache key: bump it when ranking, understanding or suggestions change. */
-export const SEARCH_VERSION = "2";
+export const SEARCH_VERSION = "3";
 
 const getColorNames = unstable_cache(
   async () => (await db.variant.findMany({ distinct: ["color"], select: { color: true } })).map((v) => v.color),
@@ -139,8 +140,10 @@ export const searchProducts = unstable_cache(
 
     const doc = Prisma.sql`product_search_doc(p."name", p."brand", p."tags", p."description")`;
     const filters: Prisma.Sql[] = [Prisma.sql`p.status = 'ACTIVE'`];
-    if (colors.length) filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Variant" v WHERE v."productId" = p.id AND v.color IN (${Prisma.join(colors)}))`);
-    if (sizes.length) filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Variant" v WHERE v."productId" = p.id AND v.size IN (${Prisma.join(sizes)}) AND v.stock > 0)`);
+    // colour and size must be the same piece: "blue shirt m" isn't a shirt with a blue L and a white M
+    const ofColor = colors.length ? Prisma.sql`AND v.color IN (${Prisma.join(colors)})` : Prisma.empty;
+    const ofSize = sizes.length ? Prisma.sql`AND v.size IN (${Prisma.join(sizes)}) AND v.stock > 0` : Prisma.empty;
+    if (colors.length || sizes.length) filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Variant" v WHERE v."productId" = p.id ${ofColor} ${ofSize})`);
     if (gender) filters.push(Prisma.sql`p.gender::text IN (${Prisma.join(gender === "KIDS" ? ["KIDS"] : [gender, "UNISEX"])})`);
     if (minPrice != null) filters.push(Prisma.sql`p.price >= ${minPrice}`);
     if (maxPrice != null) filters.push(Prisma.sql`p.price <= ${maxPrice}`);
@@ -156,21 +159,21 @@ export const searchProducts = unstable_cache(
     // Relaxed Linen Shirt beats Linen Shirt Dress)
     // ("linen shirt" above a linen dress and a cotton shirt), a word naming its category ("shirt" → the Shirts
     // category above a shirt dress), then what sells and is liked (log, so best sellers lead without burying
-    // a better match). In-stock products always come first (ORDER BY below).
+    // a better match), and what's wanted now. In stock (in the colour asked for) always comes first (ORDER BY below).
     const rankExpr = latin.length
       ? Prisma.sql`ts_rank(${doc}, to_tsquery('simple', ${tsq})) * 2 + word_similarity(${phrase}, p."name")
           + CASE WHEN lower(p."name") LIKE ${"%" + phrase + "%"} THEN 0.6 ELSE 0 END
           + CASE WHEN lower(p."name") ~ ${"(^|[^a-z])" + latin[latin.length - 1].replace(/[^a-z0-9]/g, "") + "[a-z]*$"} THEN 0.7 ELSE 0 END
           + CASE WHEN to_tsvector('simple', coalesce(c."name", '')) @@ to_tsquery('simple', ${tsq}) THEN 0.5 ELSE 0 END
-          + ln(1 + p."soldCount") * 0.12 + p."ratingAvg" * 0.04`
-      : Prisma.sql`ln(1 + p."soldCount") * 0.12 + p."ratingAvg" * 0.04`;
+          + ln(1 + p."soldCount") * 0.12 + ln(1 + p."trendScore") * 0.08 + p."ratingAvg" * 0.04`
+      : Prisma.sql`ln(1 + p."soldCount") * 0.12 + ln(1 + p."trendScore") * 0.08 + p."ratingAvg" * 0.04`;
     const run = (all: boolean) => db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('pg_trgm.word_similarity_threshold', '0.4', true)`;
       const match = wordConds.length ? [Prisma.sql`(${Prisma.join(wordConds, all ? " AND " : " OR ")})`] : [];
       return tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT p.id FROM "Product" p LEFT JOIN "Category" c ON c.id = p."categoryId"
         WHERE ${Prisma.join([...filters, ...match], " AND ")}
-        ORDER BY EXISTS (SELECT 1 FROM "Variant" sv WHERE sv."productId" = p.id AND sv.stock > 0) DESC, ${rankExpr} DESC, p."soldCount" DESC
+        ORDER BY EXISTS (SELECT 1 FROM "Variant" v WHERE v."productId" = p.id AND v.stock > 0 ${ofColor}) DESC, ${rankExpr} DESC, p."soldCount" DESC
         LIMIT ${limit}
       `);
     });
@@ -293,7 +296,7 @@ function orderFor(sort: SortId | undefined): Prisma.ProductOrderByWithRelationIn
     case "price-asc": return [{ price: "asc" }];
     case "price-desc": return [{ price: "desc" }];
     case "rating": return [{ ratingAvg: "desc" }, { ratingCount: "desc" }];
-    default: return [{ featured: "desc" }, { soldCount: "desc" }, { createdAt: "desc" }];
+    default: return [{ featured: "desc" }, { trendScore: "desc" }, { soldCount: "desc" }, { createdAt: "desc" }];
   }
 }
 
@@ -301,18 +304,21 @@ async function _listProducts(f: ProductFilters) {
   const page = Math.max(1, f.page ?? 1);
   const { where, searchIds } = await buildWhere(f);
   const relevance = searchIds && (!f.sort || f.sort === "relevance");
+  // whatever the sort, what can be bought (in the colour picked) comes before what's sold out
+  const available: Prisma.ProductWhereInput = { variants: { some: { stock: { gt: 0 }, ...(f.colors?.length ? { color: { in: f.colors } } : {}) } } };
+  const [total, inStock] = await Promise.all([db.product.count({ where }), relevance ? 0 : db.product.count({ where: { AND: [where, available] } })]);
 
-  const [total, rows] = await Promise.all([
-    db.product.count({ where }),
-    relevance
-      ? db.product.findMany({ where, select: cardSelect })
-      : db.product.findMany({ where, select: cardSelect, orderBy: [...orderFor(f.sort), { id: "asc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
-  ]);
-
-  let products = rows;
+  let products;
   if (relevance) {
     const rank = new Map(searchIds!.map((id, i) => [id, i]));
-    products = [...rows].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const rows = await db.product.findMany({ where, select: { id: true } });
+    const ids = rows.map((r) => r.id).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const at = new Map(ids.map((id, i) => [id, i]));
+    products = (await db.product.findMany({ where: { id: { in: ids } }, select: cardSelect })).sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  } else {
+    const from = (page - 1) * PAGE_SIZE, first = Math.max(0, Math.min(PAGE_SIZE, inStock - from));
+    const part = (cond: Prisma.ProductWhereInput, skip: number, take: number) => (take > 0 ? db.product.findMany({ where: { AND: [where, cond] }, select: cardSelect, orderBy: [...orderFor(f.sort), { id: "asc" }], skip, take }) : []);
+    products = (await Promise.all([part(available, from, first), total > inStock ? part({ NOT: available }, Math.max(0, from - inStock), PAGE_SIZE - first) : []])).flat();
   }
   return { products: products.map(toCard), total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
@@ -346,16 +352,20 @@ export const listProducts = (f: ProductFilters) =>
 export const getFacets = (f: ProductFilters) =>
   unstable_cache(() => _getFacets(f), ["facets", JSON.stringify({ ...f, page: undefined, sort: undefined })], { tags: ["products"], revalidate: 300 })();
 
+/** A row of products, in stock only. "best" is all-time sales; "trending" is what's wanted now (see trendScore), at
+ *  most 3 per category so a new visitor sees the range. */
 export const getProductRail = unstable_cache(
-  async (kind: "new" | "best" | "featured" | "sale", take = 8, gender?: Gender) => {
-    const where: Prisma.ProductWhereInput = { status: "ACTIVE", ...(gender ? { gender: { in: [gender, "UNISEX"] } } : {}) };
+  async (kind: "new" | "best" | "featured" | "sale" | "trending", take = 8, gender?: Gender) => {
+    const where: Prisma.ProductWhereInput = { status: "ACTIVE", variants: { some: { stock: { gt: 0 } } }, ...(gender ? { gender: { in: [gender, "UNISEX"] } } : {}) };
     if (kind === "sale") where.compareAtPrice = { not: null };
     if (kind === "featured") where.featured = true;
-    const orderBy = kind === "new" ? { createdAt: "desc" as const } : kind === "sale" ? { soldCount: "desc" as const } : { soldCount: "desc" as const };
-    const rows = await db.product.findMany({ where, select: cardSelect, orderBy: [orderBy, { id: "asc" }], take });
-    return rows.map(toCard);
+    if (kind === "trending") where.soldCount = { gt: 0 }; // shown as "Popular right now": a new piece's head start isn't popularity
+    const orderBy: Prisma.ProductOrderByWithRelationInput[] = kind === "new" ? [{ createdAt: "desc" }] : kind === "best" ? [{ soldCount: "desc" }] : [{ trendScore: "desc" }, { soldCount: "desc" }];
+    const rows = await db.product.findMany({ where, select: { ...cardSelect, categoryId: true }, orderBy: [...orderBy, { id: "asc" }], take: kind === "trending" ? take * 4 : take });
+    const varied = kind === "trending" ? capPerGroup(rows, (r) => r.categoryId, 3) : rows;
+    return [...new Set([...varied, ...rows])].slice(0, take).map(toCard);
   },
-  ["rail"],
+  ["rail", SEARCH_VERSION],
   { tags: ["products"], revalidate: 300 },
 );
 
@@ -386,7 +396,7 @@ export async function getLiveStock(productId: string) {
 export const getRelated = unstable_cache(
   async (productId: string, categoryId: string, gender: Gender) => {
     const rows = await db.product.findMany({
-      where: { status: "ACTIVE", id: { not: productId }, OR: [{ categoryId }, { gender }] },
+      where: { status: "ACTIVE", id: { not: productId }, variants: { some: { stock: { gt: 0 } } }, OR: [{ categoryId }, { gender }] },
       select: cardSelect,
       orderBy: [{ soldCount: "desc" }],
       take: 24,

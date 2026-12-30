@@ -318,6 +318,8 @@ model Product {
   ratingAvg      Float         @default(0)
   ratingCount    Int           @default(0)
   soldCount      Int           @default(0)
+  /// how wanted it is right now: recent orders, bag adds and views, fading with age (nightly, lib/recommend.ts)
+  trendScore     Float         @default(0)
   /// stitching (cut-make-trim) charge per piece when made in our own production, paisa
   labourCost     Int?
   createdAt      DateTime      @default(now())
@@ -346,6 +348,7 @@ model Product {
   @@index([status, createdAt])
   @@index([status, price])
   @@index([status, soldCount])
+  @@index([status, trendScore])
   @@index([brand])
   // fuzzy name search ("hodie" -> "hoodie"); full-text index lives in the search_indexes migration
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")

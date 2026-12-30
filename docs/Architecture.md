@@ -65,7 +65,8 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Payments | eSewa, Khalti, COD, reconciliation | `lib/payments/*`, `app/api/payments/*`, `app/api/cron/payments` | 🟡 |
 | Orders and fulfilment | State machine, events, packing slip; waves, scan packing, courier manifests (hand-over ships every parcel in one transaction), failed deliveries and returns to origin, online size exchanges | `lib/orders.ts`, `lib/order-status.ts`, `lib/fulfilment.ts`, `lib/manifests.ts`, `lib/deliveries.ts`, `lib/exchanges.ts`, `actions/admin/orders.ts` | ✅ |
 | Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (weighted-average cost, see Procurement) |
-| Customers | Accounts, addresses, wishlist, reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
+| Recommendations and ranking | Nightly links between products and demand scores; personal picks, bought together, bag add-ons, buy again, usual size | `lib/recommend-core.ts` (pure rules), `lib/recommend.ts`, job `recommend.build`, `Product.trendScore` | ✅ |
+| Customers | Accounts, addresses, wishlist (on the phone until sign-in: `lib/saved.ts`), reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |

@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { Heart, Truck, RotateCcw, ChevronDown, Check, MessageCircle } from "lucide-react";
+import { Award, Heart, Truck, RotateCcw, ChevronDown, Check, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { addToCart } from "@/actions/cart";
-import { toggleWishlist } from "@/actions/wishlist";
 import { Button } from "@/components/ui/button";
 import { Price, Stars } from "@/components/ui/misc";
 import { useShop } from "@/components/site/shop-provider";
@@ -16,6 +15,9 @@ import { cn, formatPrice } from "@/lib/utils";
 import { Gallery } from "./gallery";
 import { NotifyMe } from "./notify-me";
 import { SizePanel } from "./size-panel";
+import { SizeSheet } from "./size-sheet";
+import { PageActions } from "./page-actions";
+import { pointsToEarn } from "@/lib/loyalty-shared";
 import { PriceDropAlert } from "./price-drop";
 import { useT } from "@/components/site/i18n-provider";
 
@@ -38,9 +40,10 @@ export type PurchaseProduct = {
   images: Img[];
   variants: Variant[];
   categoryName: string;
+  categoryHref: string;
 };
 
-export function ProductExperience({ product, fitSummary, swapFit, rates }: { product: PurchaseProduct; fitSummary?: string; swapFit?: "up" | "down"; rates: RateMap }) {
+export function ProductExperience({ product, fitSummary, swapFit, rates, usualSize }: { /** the size this shopper usually buys; shown as a hint, never picked for them */ usualSize?: string | null; product: PurchaseProduct; fitSummary?: string; swapFit?: "up" | "down"; rates: RateMap }) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -56,15 +59,16 @@ export function ProductExperience({ product, fitSummary, swapFit, rates }: { pro
   const [size, setSize] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState(false);
   const [pending, start] = useTransition();
-  const { openCart, wishlist } = useShop();
+  const { cart, openCart, wishlist, toggleSaved } = useShop();
   const saved = wishlist.has(product.id);
   const ctaRef = useRef<HTMLDivElement>(null);
   const [showSticky, setShowSticky] = useState(false);
+  const [sizeSheet, setSizeSheet] = useState(false);
 
   useEffect(() => {
     const el = ctaRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setShowSticky(!e.isIntersecting && e.boundingClientRect.top < 0), { threshold: 0 });
+    const io = new IntersectionObserver(([e]) => setShowSticky(!e.isIntersecting), { threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -92,22 +96,24 @@ export function ProductExperience({ product, fitSummary, swapFit, rates }: { pro
     if (!effectiveVariant) { setSizeError(true); document.getElementById("size-picker")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     start(async () => {
       const r = await addToCart({ variantId: effectiveVariant.id });
-      if (r.ok) { openCart(); if (r.message) toast(r.message); }
+      if (r.ok) { setSizeSheet(false); openCart(); if (r.message) toast(r.message); }
       else toast.error(r.error);
     });
   };
 
   const heart = () => start(async () => {
-    const r = await toggleWishlist(product.id);
-    if (r.needsLogin) { router.push(`/login?next=${encodeURIComponent(pathname)}`); return; }
-    if (r.ok) toast.success(r.saved ? t("pc.saved") : t("pc.removed"));
+    const r = await toggleSaved(product.id);
+    if (r.ok) toast.success(!r.saved ? t("pc.removed") : r.onPhone ? t("pc.savedPhone") : t("pc.saved"), r.onPhone && r.saved ? { action: { label: t("pc.viewSaved"), onClick: () => router.push("/saved") } } : undefined);
   });
 
+  const freeLeft = store.shipping.freeThreshold - cart.subtotal - product.price;
+  const points = pointsToEarn(product.price, store.loyalty.tiers[0]); // everyone's rate; Silver and Gold earn more
   const soldOut = !product.variants.some((v) => v.color === color && v.stock > 0);
 
   return (
     <div className="grid gap-8 md:grid-cols-12 lg:gap-12">
-      <div className="-mx-4 md:col-span-7 md:mx-0">
+      <div className="relative -mx-4 -mt-4 md:col-span-7 md:mx-0 md:mt-0">
+        <PageActions name={product.name} path={pathname} backHref={product.categoryHref} />
         <Gallery key={color} images={images} name={product.name} />
       </div>
       <div className="md:col-span-5">
@@ -156,6 +162,7 @@ export function ProductExperience({ product, fitSummary, swapFit, rates }: { pro
                   );
                 })}
               </div>
+              {usualSize && <p className="mt-3 text-[13px] font-medium text-ink-soft">{t("pp.usual", { size: usualSize })}</p>}
               {fitSummary && <p className="mt-3 text-[13px] text-muted">{t("pp.fit", { fit: locale === "en" ? fitSummary.toLowerCase() : l(fitSummary) })}</p>}
               {swapFit && <p className="mt-2 text-[13px] font-medium text-ink-soft">{t(swapFit === "up" ? "pp.swapUp" : "pp.swapDown")}</p>}
             </div>
@@ -172,6 +179,14 @@ export function ProductExperience({ product, fitSummary, swapFit, rates }: { pro
               <Heart className={cn("h-5 w-5", saved && "fill-accent text-accent")} strokeWidth={1.7} />
             </Button>
           </div>
+
+          {/* what this order gets, worked out from the real bag and the real rules */}
+          {!soldOut && (
+            <ul className="mt-4 space-y-1.5 text-[13.5px] text-ink-soft">
+              <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden />{freeLeft <= 0 ? <span className="font-medium text-success">{t("pp.shipsFree")}</span> : t(cart.count ? "pp.freeWithBag" : "pp.freeLeft", { amount: formatPrice(freeLeft) })}</li>
+              {points > 0 && <li className="flex items-center gap-2"><Award className="h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden />{t("pp.earn", { n: points, amount: formatPrice(points * store.loyalty.pointValue) })}</li>}
+            </ul>
+          )}
 
           <DeliveryEstimator rates={rates} className="mt-5" />
 
@@ -208,15 +223,20 @@ export function ProductExperience({ product, fitSummary, swapFit, rates }: { pro
       </div>
 
       {/* Mobile sticky CTA */}
-      <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper p-3 transition-transform md:hidden", showSticky ? "translate-y-0" : "translate-y-full")}>
+      <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,visibility] md:hidden", showSticky ? "translate-y-0" : "invisible translate-y-full")}>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13.5px] font-medium">{product.name}</p>
             <p className="text-[13px] text-muted">{formatPrice(product.price)} · {color}{size ? ` · ${size}` : ""}</p>
           </div>
-          <Button onClick={add} loading={pending} disabled={soldOut || selectedOos} className="shrink-0">{selectedOos ? t("pc.soldOut") : effectiveVariant ? t("pp.add") : t("pp.selectSize")}</Button>
+          <Button onClick={effectiveVariant ? add : () => setSizeSheet(true)} loading={pending} disabled={soldOut || selectedOos} className="shrink-0">{selectedOos ? t("pc.soldOut") : effectiveVariant ? t("pp.add") : t("pp.selectSize")}</Button>
         </div>
       </div>
+      <SizeSheet
+        open={sizeSheet} onClose={() => setSizeSheet(false)} name={product.name} color={color} price={product.price} value={size} usual={usualSize}
+        sizes={sizes.map((s) => ({ size: s, stock: product.variants.find((v) => v.color === color && v.size === s)?.stock ?? 0 }))}
+        onPick={(s) => { setSize(s); setSizeError(false); }} onAdd={add} pending={pending}
+      />
     </div>
   );
 }

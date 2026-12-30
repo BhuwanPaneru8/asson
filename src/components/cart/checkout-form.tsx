@@ -267,7 +267,7 @@ export function CheckoutForm({ cart, user, addresses, onlineEnabled, rates, pick
         <aside className="lg:col-span-5">
           <div className="sticky top-[calc(var(--header-offset)+2rem)] motion-safe:transition-[top] motion-safe:duration-300 border border-line bg-white p-6">
             <h2 className="text-[16px] font-semibold">{t("sum.title")} <span className="font-normal text-muted">({cart.count})</span></h2>
-            <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto pr-1">
+            <ul className="mt-2 max-h-72 space-y-4 overflow-y-auto pr-1 pt-2">
               {cart.lines.map((l) => (
                 <li key={l.id} className="flex gap-3">
                   <div className="relative h-20 w-16 shrink-0 bg-cloud">

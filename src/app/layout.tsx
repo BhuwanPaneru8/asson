@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: store.name, statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#fbfaf8", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#fbfaf8", width: "device-width", initialScale: 1, viewportFit: "cover" /* without it env(safe-area-inset-*) is 0 and bars sit under the iPhone home line */ };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
