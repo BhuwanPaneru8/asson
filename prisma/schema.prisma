@@ -207,10 +207,13 @@ model User {
   backupCodes       TwoFactorBackupCode[]
   /// loyalty points balance (sum of PointsEntry.delta; kept here for atomic redemption)
   points            Int                   @default(0)
+  /// the customer deleted their account (lib/customer-data.ts): name, contact and sign-in details are gone, orders stay
+  erasedAt          DateTime?
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
   addresses          Address[]
+  customerNotes      CustomerNote[]
   orders             Order[]
   pointsEntries      PointsEntry[]
   stockAlerts        StockAlert[]
@@ -657,7 +660,7 @@ model StoreStock {
 model OrderAllocation {
   id          String    @id @default(cuid())
   orderId     String
-  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   orderItemId String
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   variantId   String?
@@ -783,7 +786,7 @@ model PosException {
 model Tender {
   id        String       @id @default(cuid())
   orderId   String
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   method    TenderMethod
   amount    Int // paisa applied to the sale
   tendered  Int? // cash handed over (for change)
@@ -882,7 +885,7 @@ model DayClose {
 model Payment {
   id          String               @id @default(cuid())
   orderId     String
-  order       Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
   provider    PaymentProvider
   status      PaymentAttemptStatus @default(INITIATED)
   amount      Int // paisa
@@ -902,7 +905,7 @@ model Payment {
 model OrderItem {
   id        String   @id @default(cuid())
   orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
   variantId String?
   variant   Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   productId String
@@ -1184,7 +1187,7 @@ model RecurringCost {
 model OrderEvent {
   id        String       @id @default(cuid())
   orderId   String
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   status    OrderStatus?
   message   String
   actor     String // "system" | "customer" | staff email
@@ -2697,7 +2700,7 @@ enum DeliveryFailReason {
 model DeliveryAttempt {
   id           String             @id @default(cuid())
   orderId      String
-  order        Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   reason       DeliveryFailReason
   note         String             @default("")
   recordedById String
@@ -2716,7 +2719,7 @@ enum RtoState {
 /// A parcel coming back undelivered (return to origin), and how it came back.
 model ReturnToOrigin {
   orderId           String             @id
-  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   reason            DeliveryFailReason
   carrier           String
   startedAt         DateTime           @default(now())
@@ -3731,4 +3734,18 @@ model CampaignRecipient {
   @@unique([campaignId, phone])
   @@index([campaignId, status])
   @@index([phone, createdAt])
+}
+
+/// What staff should know about a customer (sizes, a promise made). Not shown to them on screen, but included
+/// when they ask for a copy of their data, so it has to be fair and factual.
+model CustomerNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  byId      String
+  byName    String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

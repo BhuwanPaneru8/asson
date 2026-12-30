@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { mediaVariantUrl } from "@/lib/media-url";
 import { requirePermission } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, now } from "@/lib/utils";
 import { STATUS_LABEL, visitDetail, visitRef } from "@/lib/visits";
@@ -11,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ number: s
   return { title: `SV-${(await params).number}` };
 }
 
-const Thumbs = ({ urls }: { urls: string[] }) => urls.length ? <div className="mt-1.5 flex flex-wrap gap-1.5">{urls.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" className="relative block h-16 w-16 overflow-hidden rounded bg-cloud"><Image src={u} alt="Visit photo" fill sizes="64px" className="object-cover" /></a>)}</div> : null;
+const Thumbs = ({ urls }: { urls: string[] }) => urls.length ? <div className="mt-1.5 flex flex-wrap gap-1.5">{urls.map((u) => <a key={u} href={mediaVariantUrl(u, 1600)} target="_blank" rel="noreferrer" className="relative block h-16 w-16 overflow-hidden rounded bg-cloud"><Image src={u} alt="Visit photo" fill sizes="64px" className="object-cover" /></a>)}</div> : null;
 
 export default async function VisitPage({ params }: { params: Promise<{ number: string }> }) {
   const me = await requirePermission("self.time");

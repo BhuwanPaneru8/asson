@@ -44,6 +44,9 @@ test("HQ sends a display brief; the shop sends photos; HQ asks for a redo, then 
   await expect(cashier.getByText(/Asson Flagship · Waiting for review/)).toBeVisible();
 
   await owner.goto(url);
+  // clicking a photo opens the large copy
+  const large = await owner.locator('a[href^="/media/"]').first().getAttribute("href");
+  expect((await owner.request.get(large!)).status()).toBe(200);
   await owner.getByLabel("Feedback").fill("Price tags are hidden behind the dupatta. Turn them out.");
   await owner.getByRole("button", { name: "Ask for a redo" }).click();
   await expect(owner.getByText(/Asson Flagship · Redo asked/)).toBeVisible();

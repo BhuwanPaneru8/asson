@@ -18,7 +18,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
     <div className="mx-auto max-w-lg">
       <div className="mb-4 flex justify-end print:hidden"><PrintButton /></div>
       <div className="rounded-lg border border-line bg-white p-6 text-[14px]">
-        <div className="flex justify-between border-b border-line pb-3"><div><p className="font-display text-2xl">{store.name}</p><p className="text-muted">Payslip · {s.run.month}</p></div><div className="text-right"><p className="font-semibold">{s.user.name}</p>{s.user.employment?.pan && <p className="text-muted">PAN {s.user.employment.pan}</p>}<p className="text-muted">{s.run.status === "PAID" ? "Paid" : s.run.status.toLowerCase()}</p></div></div>
+        <div className="flex justify-between border-b border-line pb-3"><div><p className="font-display text-2xl">{store.name}</p><h1 className="text-muted">Payslip · {s.run.month}</h1></div><div className="text-right"><p className="font-semibold">{s.user.name}</p>{s.user.employment?.pan && <p className="text-muted">PAN {s.user.employment.pan}</p>}<p className="text-muted">{s.run.status === "PAID" ? "Paid" : s.run.status.toLowerCase()}</p></div></div>
         <p className="py-3 text-[13px] text-muted">{s.daysWorked} of {s.workingDays} working days worked · {s.leaveDays} leave day(s) · {s.unpaidDays} unpaid</p>
         <dl className="border-t border-line pt-2">
           {row("Basic salary", s.basic)}

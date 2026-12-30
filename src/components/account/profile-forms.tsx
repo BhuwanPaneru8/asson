@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { updateProfile } from "@/actions/account";
+import { deleteMyAccount, updateProfile } from "@/actions/account";
 import { changePassword } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 // Gregorian months as Nepali shoppers write them
 const MONTHS_NE = ["जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"];
 
-export function ProfileForms({ user }: { user: { name: string; email: string; phone: string; birthday: string; offers: boolean } }) {
+export function ProfileForms({ user }: { user: { name: string; email: string; phone: string; birthday: string; customer: boolean; offers: boolean } }) {
   const { t, locale } = useT();
   const [name, setName] = useState(user.name);
   const [bMonth, setBMonth] = useState(user.birthday.slice(0, 2));
@@ -56,6 +56,43 @@ export function ProfileForms({ user }: { user: { name: string; email: string; ph
         <Field label={t("prof.newPw")} hint={t("prof.newPwHint")}><Input name="next" type="password" autoComplete="new-password" required /></Field>
         <Button type="submit" variant="secondary" loading={pwPending}>{t("prof.updatePw")}</Button>
       </form>
+      {/* staff accounts are managed in Team & access */}
+      {user.customer && <><section className="space-y-3">
+        <h2 className="text-[18px] font-semibold">{t("prof.dataTitle")}</h2>
+        <p className="text-[14px] text-ink-soft">{t("prof.dataBody")}</p>
+        <a href="/account/data" download className="inline-block text-[14px] font-medium underline underline-offset-4">{t("prof.dataGet")}</a>
+      </section>
+      <DeleteAccount /></>}
     </div>
+  );
+}
+
+function DeleteAccount() {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <section className="space-y-3 border-t border-line pt-8">
+      <h2 className="text-[18px] font-semibold">{t("prof.delTitle")}</h2>
+      <p className="text-[14px] text-ink-soft">{t("prof.delBody")}</p>
+      {!open ? <button type="button" onClick={() => setOpen(true)} className="text-[14px] font-medium text-danger underline underline-offset-4">{t("prof.delStart")}</button> : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setError(""); start(async () => {
+          const r = await deleteMyAccount(password);
+          if (!r.ok) { setError(r.error ?? ""); return; }
+          toast.success(t("prof.delDone"));
+          window.location.assign("/"); // a full load: nothing from the old session stays on screen
+        }); }}>
+          <p className="text-[14px] text-ink-soft">{t("prof.delKeep")}</p>
+          {error && <p role="alert" className="bg-danger-soft p-3 text-[14px] text-danger">{error}</p>}
+          <Field label={t("prof.current")} hint={t("prof.delNoPw")}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" loading={pending} disabled={!password}>{t("prof.delGo")}</Button>
+            <Button type="button" variant="secondary" onClick={() => { setOpen(false); setPassword(""); setError(""); }}>{t("prof.delCancel")}</Button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

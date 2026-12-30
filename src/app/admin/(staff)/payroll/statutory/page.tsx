@@ -33,7 +33,7 @@ export default async function StatutoryPage({ searchParams }: { searchParams: Pr
           ))}</ul>
         )}
       </Card>
-      <Card title={`Salary TDS by employee · FY ${fy}`} action={<span className="flex gap-3 text-[13px]"><Link href={`/admin/payroll/statutory?fy=${String(Number(fy.slice(0, 4)) - 1)}/${fy.slice(2, 4)}`} className="underline">previous year</Link><Link href={`/admin/payroll/statutory/tds.csv?fy=${encodeURIComponent(fy)}`} className="underline">Download CSV</Link></span>}>
+      <Card title={`Salary TDS by employee · FY ${fy}`} action={<span className="flex gap-3 text-[13px]"><Link href={`/admin/payroll/statutory?fy=${String(Number(fy.slice(0, 4)) - 1)}/${fy.slice(2, 4)}`} className="underline">previous year</Link><a href={`/admin/payroll/statutory/tds.csv?fy=${encodeURIComponent(fy)}`} className="underline">Download CSV</a></span>}>
         {!annual.rows.length ? <p className="p-6 text-[14px] text-muted">No paid payroll in this fiscal year.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-[13.5px]">
             <thead className="border-b border-line bg-cloud/40"><tr><th className={th}>Employee</th><th className={th}>PAN</th><th className={th}>Months</th><th className={cn(th, "text-right")}>Gross</th><th className={cn(th, "text-right")}>SSF (11%)</th><th className={cn(th, "text-right")}>TDS</th></tr></thead>

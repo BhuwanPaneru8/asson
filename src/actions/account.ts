@@ -3,7 +3,9 @@
 import { refresh, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser, getCurrentUser } from "@/lib/auth";
+import { destroySession, getCurrentUser, requireUser, verifyPassword } from "@/lib/auth";
+import { CustomerDataError, eraseCustomer } from "@/lib/customer-data";
+import { withinLimit } from "@/lib/rate-limit";
 import { addressFields, fieldErrors, phoneSchema, withProvince } from "@/lib/validators";
 import { CUSTOMER_CANCELLABLE, TransitionError, transitionOrder } from "@/lib/orders";
 import { store } from "@/lib/config";
@@ -83,6 +85,23 @@ async function updateProfileImpl(input: unknown): Promise<R> {
     if (offers && phone) await setConsent(tx, phone, true, { source: "PROFILE", userId: user.id });
   });
   refresh();
+  return { ok: true };
+}
+
+/** Delete my account: needs the password, so a phone left signed in isn't enough. Can't be undone. */
+async function deleteMyAccountImpl(password: string): Promise<R> {
+  const user = await requireUser();
+  if (!(await withinLimit(`erase:${user.id}`, 5, 15 * 60_000))) return { ok: false, error: "Too many attempts. Please wait a few minutes and try again." };
+  const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+  if (typeof password !== "string" || !(await verifyPassword(password, passwordHash))) return { ok: false, error: "Current password is incorrect." };
+  try {
+    // no name in the activity log: it can't be erased later
+    await db.$transaction((tx) => eraseCustomer(tx, { id: user.id, name: "Customer", role: "CUSTOMER" }, user.id, "by the customer"));
+  } catch (e) {
+    if (e instanceof CustomerDataError) return { ok: false, error: e.message };
+    throw e;
+  }
+  await destroySession();
   return { ok: true };
 }
 
@@ -231,6 +250,7 @@ export async function saveAddress(...args: Parameters<typeof saveAddressImpl>) {
 export async function deleteAddress(...args: Parameters<typeof deleteAddressImpl>) { return localiseResult(await deleteAddressImpl(...args)); }
 export async function setDefaultAddress(...args: Parameters<typeof setDefaultAddressImpl>) { return localiseResult(await setDefaultAddressImpl(...args)); }
 export async function updateProfile(...args: Parameters<typeof updateProfileImpl>) { return localiseResult(await updateProfileImpl(...args)); }
+export async function deleteMyAccount(...args: Parameters<typeof deleteMyAccountImpl>) { return localiseResult(await deleteMyAccountImpl(...args)); }
 export async function cancelOrder(...args: Parameters<typeof cancelOrderImpl>) { return localiseResult(await cancelOrderImpl(...args)); }
 export async function requestReturn(...args: Parameters<typeof requestReturnImpl>) { return localiseResult(await requestReturnImpl(...args)); }
 export async function requestExchange(...args: Parameters<typeof requestExchangeImpl>) { return localiseResult(await requestExchangeImpl(...args)); }

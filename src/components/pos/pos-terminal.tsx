@@ -74,7 +74,7 @@ function OpenShift({ name, shops }: { name: string; shops: { id: string; name: s
   const [pending, start] = useTransition();
   return (
     <div className="mx-auto mt-10 max-w-md rounded-lg border border-line bg-white p-8">
-      <h1 className="text-[22px] font-semibold">Open your shift</h1>
+      <h2 className="text-[22px] font-semibold">Open your shift</h2>
       <p className="mt-1 text-[14px] text-muted">Hi {name.split(" ")[0]}. Count the cash in the drawer before your first sale.</p>
       <form className="mt-6 space-y-3" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await openShift(Number(float || 0), shop || undefined).catch(() => null); if (!r) toast.error("No connection. A shift can only be opened online."); else if (!r.ok) toast.error(r.error); else toast.success("Shift opened"); }); }}>
         {shops.length > 1 && (

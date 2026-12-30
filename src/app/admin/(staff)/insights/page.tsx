@@ -79,7 +79,7 @@ async function Reorder({ showCost }: { showCost: boolean }) {
                   <td className={num}>{r.stock}</td>
                   <td className={num}>{r.incoming || "—"}</td>
                   <td className={num}>{r.perWeek}</td>
-                  <td className={num}><Pill tone={r.urgency === "now" ? "danger" : "warn"}>{r.daysLeft} days</Pill></td>
+                  <td className={num}><Pill tone={r.urgency === "now" ? "danger" : "warn"}>{r.daysLeft} day{r.daysLeft === 1 ? "" : "s"}</Pill></td>
                   <td className={cn(num, "font-semibold")}>{r.suggested}</td>
                   {showCost && <td className={num}>{r.cost != null ? formatPrice(r.cost * r.suggested) : "—"}</td>}
                   <td className="px-3 text-muted">{r.supplierName ?? "—"}</td>

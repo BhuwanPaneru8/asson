@@ -2,7 +2,7 @@ import type { HandbookPage } from "../types";
 
 // Company policies. Staff-facing rules; the lawyer confirms the wording before they're signed (see strat-compliance).
 
-const base = { section: "policies", version: 1 } as const;
+const base = { section: "policies", version: 2 } as const;
 
 export const POLICIES: HandbookPage[] = [
   {
@@ -276,7 +276,7 @@ For safety only. Signs tell people. Never in fitting rooms, toilets or staff cha
 Pay, health, reviews and family details are private. Only the owner, accountant and your manager see what they need. You can ask to see and correct yours.
 
 ## When a customer asks
-They may see, correct or delete their information, or stop marketing. Pass it to care the same day.
+They may see, correct or delete their information, or stop marketing. They can do it themselves under **Account → Profile**; if they ask us, pass it to care the same day. The owner downloads or deletes it on the customer's page.
 
 ## If something leaks
 A lost phone, a wrong email or a strange login: **tell the owner within one hour**, even if it was your mistake. The owner closes the gap, finds out who is affected, calls the lawyer, and tells people what to do. Hiding a leak is serious misconduct. Reporting one quickly isn't.`,

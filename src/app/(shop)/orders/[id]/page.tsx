@@ -98,7 +98,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <ul className="divide-y divide-line border-y border-line">
             {order.items.map((it) => (
               <li key={it.id} className="flex gap-4 py-4">
-                <Link href={`/p/${it.slug}`} className="relative h-24 w-[72px] shrink-0 bg-cloud">{it.image && <Image src={it.image} alt="" fill sizes="72px" className="object-cover" />}</Link>
+                <Link href={`/p/${it.slug}`} aria-label={it.name} className="relative h-24 w-[72px] shrink-0 bg-cloud">{it.image && <Image src={it.image} alt="" fill sizes="72px" className="object-cover" />}</Link>
                 <div className="flex-1 text-[14px]">
                   <Link href={`/p/${it.slug}`} className="font-medium hover:text-accent">{it.name}</Link>
                   <p className="text-muted">{t("ord.itemLine", { color: it.color, size: it.size, qty: it.quantity })}</p>

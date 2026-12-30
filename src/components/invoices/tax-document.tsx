@@ -41,7 +41,7 @@ export function TaxDocument({ doc, copy, size, note }: { doc: DocView; copy: str
   ];
 
   return (
-    <article aria-label={`${en} ${doc.number}`} className={cn("bg-white text-black", thermal ? "mx-auto w-[302px] p-3 font-mono text-[12px] leading-snug print:p-0" : "mx-auto max-w-[794px] p-10 text-[13px] leading-relaxed print:max-w-none print:p-0")}>
+    <article aria-label={`${en} ${doc.number}`} className={cn("bg-white text-black", thermal ? "mx-auto w-[302px] p-3 font-mono text-[12px] leading-snug print:p-0" : "mx-auto max-w-[794px] p-5 text-[13px] sm:p-10 leading-relaxed print:max-w-none print:p-0")}>
       {copy && <p className={cn("mb-2 border-2 border-black text-center font-bold uppercase", thermal ? "py-0.5" : "py-1 text-[15px]")}>{copy}</p>}
       <header className={thermal ? "text-center" : "flex items-start justify-between gap-6 border-b-2 border-black pb-4"}>
         <div className={thermal ? "" : "space-y-0.5"}>
@@ -56,9 +56,9 @@ export function TaxDocument({ doc, copy, size, note }: { doc: DocView; copy: str
         </div>
       </header>
 
-      <dl className={thermal ? "my-2 space-y-0.5 border-y border-dashed border-black py-2" : "my-5 grid grid-cols-2 gap-x-8 gap-y-1"}>
+      <dl className={thermal ? "my-2 space-y-0.5 border-y border-dashed border-black py-2" : "my-5 grid gap-x-8 gap-y-1 sm:grid-cols-2 print:grid-cols-2"}>
         {info.filter(([, v]) => v).map(([k, v]) => (
-          <div key={k} className={thermal ? "" : "flex gap-2"}><dt className={thermal ? "inline" : "w-40 shrink-0 text-[#444]"}>{k}{thermal ? ": " : ""}</dt><dd className={thermal ? "inline" : "font-medium"}>{v}</dd></div>
+          <div key={k} className={thermal ? "" : "flex gap-2"}><dt className={thermal ? "inline" : "w-32 shrink-0 text-[#444] sm:w-40"}>{k}{thermal ? ": " : ""}</dt><dd className={thermal ? "inline" : "font-medium"}>{v}</dd></div>
         ))}
       </dl>
 

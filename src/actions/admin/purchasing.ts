@@ -130,7 +130,7 @@ export async function savePurchaseOrder(input: z.input<typeof draftSchema>): Pro
       const value = (items: { quantityOrdered: number; unitCost: number }[]) => items.reduce((s, i) => s + i.quantityOrdered * i.unitCost, 0);
       const before = value(po.items), after = value(d.items);
       if (before !== after || po.landedCost !== Math.round(d.landedCost) || po.items.length !== d.items.length) {
-        await audit(tx, me, { action: "po.update", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} edited: ${d.items.length} lines, goods ${formatPrice(before)} → ${formatPrice(after)}${po.landedCost !== Math.round(d.landedCost) ? `, landed cost ${formatPrice(po.landedCost)} → ${formatPrice(Math.round(d.landedCost))}` : ""}`, changes: { lines: [po.items.length, d.items.length], goodsValue: [before, after], landedCost: [po.landedCost, Math.round(d.landedCost)] } });
+        await audit(tx, me, { action: "po.update", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} edited: ${d.items.length} line${d.items.length === 1 ? "" : "s"}, goods ${formatPrice(before)} → ${formatPrice(after)}${po.landedCost !== Math.round(d.landedCost) ? `, landed cost ${formatPrice(po.landedCost)} → ${formatPrice(Math.round(d.landedCost))}` : ""}`, changes: { lines: [po.items.length, d.items.length], goodsValue: [before, after], landedCost: [po.landedCost, Math.round(d.landedCost)] } });
       }
       if (budget?.over.length) await audit(tx, me, { action: "po.over_budget", entity: ["PurchaseOrder", po.id], summary: `PO-${String(po.number).padStart(5, "0")} raised over budget. ${overBudgetText(budget)}` });
     });

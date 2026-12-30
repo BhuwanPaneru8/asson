@@ -79,7 +79,7 @@ export function GiftCardPanel({ shop, canApprove }: { shop: string; canApprove: 
   return (
     <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-2">
       <section className="rounded-lg border border-line bg-white p-5">
-        <h1 className="flex items-center gap-2 text-[18px] font-semibold"><Gift className="h-5 w-5" aria-hidden /> Sell a gift card</h1>
+        <h2 className="flex items-center gap-2 text-[18px] font-semibold"><Gift className="h-5 w-5" aria-hidden /> Sell a gift card</h2>
         {sold ? (
           <div role="status">
             <p className="mt-3 text-[13px] uppercase tracking-wider text-success">Gift card sold</p>

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { ResetLinkButton } from "@/components/admin/team-forms";
+import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -19,7 +19,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const me = await getCurrentUser();
   const page = Math.max(1, Number(sp.page) || 1);
-  const where: Prisma.UserWhereInput = {};
+  const where: Prisma.UserWhereInput = { erasedAt: null }; // deleted accounts are only orders now
   if (sp.q) where.OR = [{ email: { contains: sp.q, mode: "insensitive" } }, { name: { contains: sp.q, mode: "insensitive" } }, { phone: { contains: sp.q } }];
   if (sp.role === "staff") where.role = { in: ["CASHIER", "STAFF", "MANAGER", "ADMIN"] };
   const [users, total] = await Promise.all([
