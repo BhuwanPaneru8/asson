@@ -15,7 +15,8 @@ function databaseUrl() {
   return url.toString();
 }
 
-// Reuse a single client across hot reloads in development.
+// One client (one connection pool) per process. The production build loads this file once per bundle (pages, API,
+// background worker), and each would otherwise open its own pool of DB_POOL_SIZE; it also survives hot reloads.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const db =
@@ -26,4 +27,4 @@ export const db =
     log: process.env.PRISMA_LOG === "query" ? ["query", "warn", "error"] : process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+globalForPrisma.prisma = db;

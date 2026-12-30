@@ -102,7 +102,7 @@ HOSTNAME=127.0.0.1
 PORT=${PORT[$e]}
 NEXT_PUBLIC_SITE_URL=https://${HOST[$e]}
 DATABASE_URL=postgresql://asson_$e:$pw@localhost:5432/asson_$e?schema=public
-DB_POOL_SIZE=5
+DB_POOL_SIZE=10
 AUTH_SECRET=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
 NEXT_TELEMETRY_DISABLED=1

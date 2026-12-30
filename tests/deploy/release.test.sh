@@ -18,7 +18,8 @@ v=\$1; u=\$2; s=\${u##*-}; pidf="$T/run/\$s.pid"
 port=\$(( $PORT + \$([ "\$s" = a ] && echo 100 || echo 200) ))
 stop() { [ -f "\$pidf" ] && kill \$(cat "\$pidf") 2>/dev/null; rm -f "\$pidf"; sleep 0.2; }
 case \$v in
-  enable|disable) ;;
+  enable) touch "$T/run/\$s.boot" ;;
+  disable) rm -f "$T/run/\$s.boot" ;;
   stop) stop ;;
   start|restart) stop; python3 "$HERE/fake.py" app \$port "$T/root/$E/slot-\$s" "$T" >/dev/null 2>&1 & echo \$! > "\$pidf" ;;
 esac
@@ -48,6 +49,7 @@ release() { # release <id> [broken]
 live() { curl -fs -m 2 "http://127.0.0.1:$PORT/api/health" | sed -E 's/.*"release": ?"([^"]+)".*/\1/'; }
 probe() { : > "$T/fails"; while [ -f "$T/probing" ]; do curl -fs -m 2 "http://127.0.0.1:$PORT/api/health" >/dev/null || echo x >> "$T/fails"; sleep 0.05; done; }
 fail() { echo "FAIL: $*"; exit 1; }
+boots() { (cd "$T/run" && ls *.boot 2>/dev/null | tr -d "\n"); } # slots a reboot would start
 
 # setup.sh's first run: nginx in front, upstream pointing at slot a (nothing deployed yet)
 printf 'upstream asson_%s { server 127.0.0.1:%s; keepalive 16; }\n' $E $((PORT + 100)) > "$T/nginx/$E.upstream.conf"
@@ -64,6 +66,7 @@ sleep 0.5; rm "$T/probing"; wait $P
 [ "$(live)" = r2 ] || fail "r2 not live"; [ "$(cat "$T/root/$E/active-slot")" = b ] || fail "slot b not active"
 [ ! -s "$T/fails" ] || fail "$(wc -l < "$T/fails") failed requests during the switch"
 [ ! -f "$T/run/a.pid" ] || fail "old slot a still running"
+[ "$(boots)" = b.boot ] || fail "a reboot would start: $(boots)"
 
 echo "-- 3. a broken build never gets traffic"
 touch "$T/probing"; probe & P=$!
@@ -72,6 +75,7 @@ rm "$T/probing"; wait $P
 [ "$(live)" = r2 ] || fail "r2 should still be live"; [ "$(cat "$T/root/$E/active-slot")" = b ] || fail "active slot changed"
 [ ! -s "$T/fails" ] || fail "$(wc -l < "$T/fails") failed requests while a broken build was rejected"
 grep -q "never received traffic" "$T/log3" || fail "no explanation in the log"
+[ "$(boots)" = b.boot ] || fail "a reboot would start: $(boots)"
 
 echo "-- 4. if nginx rejects the switch, the old slot keeps serving"
 touch "$T/nginx-broken"
