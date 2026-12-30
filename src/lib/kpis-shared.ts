@@ -34,8 +34,6 @@ export type KpiDef = {
   target: number;
   /** how far past the target is still "close" (same unit as the target) */
   near: number;
-  /** our own starting point, not yet confirmed by the owner (the others are in the Handbook) */
-  suggested?: true;
   /** fewer than this many (orders, cases…) and it isn't judged */
   min: number;
   /** what is counted: "38 of 40 orders" */
@@ -127,14 +125,14 @@ export const KPIS: KpiDef[] = [
     format: "pct", goodWhen: "high", target: 0.995, near: 0.01, min: 50, noun: "units expected", href: "/admin/counts", hrefLabel: "Stock counts",
   },
   {
-    key: "in_stock", area: "stock", label: "Best sellers in stock", owner: "Buyer", daily: true, suggested: true,
+    key: "in_stock", area: "stock", label: "Best sellers in stock", owner: "Buyer", daily: true,
     means: "Whether customers can buy what sells most.",
     how: "Of the 100 sizes that sold most in the last 90 days, the share we have in stock now.",
     act: "Open What to reorder and order the ones marked now. Move stock between shops while you wait.",
     format: "pct", goodWhen: "high", target: 0.95, near: 0.05, min: 10, noun: "best-selling sizes", href: "/admin/insights?tab=reorder", hrefLabel: "Insights: what to reorder",
   },
   {
-    key: "dead_stock", area: "stock", label: "Stock that isn't selling", owner: "Buyer", daily: true, suggested: true, perm: "finance",
+    key: "dead_stock", area: "stock", label: "Stock that isn't selling", owner: "Buyer", daily: true, perm: "finance",
     means: "How much of our stock money is stuck in things nobody has bought for 90 days.",
     how: "Cost of sizes in stock for 90 days or more without a sale, divided by the cost of all stock.",
     act: "Move it to a shop where it sells, show it better, then mark it down. Buy less of that style next time.",

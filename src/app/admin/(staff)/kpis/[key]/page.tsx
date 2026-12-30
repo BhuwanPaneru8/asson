@@ -44,7 +44,7 @@ export default async function KpiPage({ params, searchParams }: { params: Promis
         </Card>
         <Card title="What it means">
           <dl className="space-y-4 p-5">
-            {fact("Target", <>{formatTarget(def, r.target)}{own ? <span className="text-muted"> · set by {own.byName}, {formatDate(own.at)}</span> : def.suggested && <span className="text-muted"> · our suggestion, for the owner to confirm</span>}</>)}
+            {fact("Target", <>{formatTarget(def, r.target)}{own && <span className="text-muted"> · set by {own.byName}, {formatDate(own.at)}</span>}</>)}
             {fact("Who owns it", def.owner)}
             {fact("How it's worked out", def.how)}
             {fact("If it's off target", def.act)}
