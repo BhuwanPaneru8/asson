@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { mediaVariantUrl } from "@/lib/media-url";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CATEGORY_LABEL, issueDetail, issueRef, STATUS_LABEL } from "@/lib/issues";
@@ -43,7 +44,7 @@ export default async function IssuePage({ params }: { params: Promise<{ number: 
               <li key={e.id} className="px-5 py-3">
                 <p className="text-[12.5px] text-muted">{e.byName} · {formatDateTime(e.createdAt)}{e.status ? ` · ${STATUS_LABEL[e.status]}` : ""}</p>
                 {e.message && <p className="mt-0.5 whitespace-pre-line text-[14px]">{e.message}</p>}
-                {e.photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{e.photos.map((p) => <a key={p} href={p} target="_blank" rel="noreferrer" className="relative block h-24 w-24 overflow-hidden rounded-md bg-cloud"><Image src={p} alt="Issue photo" fill sizes="96px" className="object-cover" /></a>)}</div>}
+                {e.photos.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{e.photos.map((p) => <a key={p} href={mediaVariantUrl(p, 1600)} target="_blank" rel="noreferrer" className="relative block h-24 w-24 overflow-hidden rounded-md bg-cloud"><Image src={p} alt="Issue photo" fill sizes="96px" className="object-cover" /></a>)}</div>}
               </li>
             ))}</ol>
             <div className="border-t border-line"><IssueComment id={i.id} /></div>

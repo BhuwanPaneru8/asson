@@ -66,7 +66,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
               <ul className="divide-y divide-line text-[14px]">{(Object.keys(REGISTERS) as (keyof typeof REGISTERS)[]).map((k) => (
                 <li key={k}><a href={`/admin/finance/export/${k}?from=${y.from}&to=${y.to}`} className="flex justify-between px-5 py-2.5 hover:bg-cloud/40"><span>{REGISTERS[k].label}</span><span className="text-muted">download</span></a></li>
               ))}
-                <li><Link href={`/admin/payroll/statutory/tds.csv?fy=${encodeURIComponent(y.label)}`} className="flex justify-between px-5 py-2.5 hover:bg-cloud/40"><span>Salary TDS by employee</span><span className="text-muted">download</span></Link></li>
+                <li><a href={`/admin/payroll/statutory/tds.csv?fy=${encodeURIComponent(y.label)}`} className="flex justify-between px-5 py-2.5 hover:bg-cloud/40"><span>Salary TDS by employee</span><span className="text-muted">download</span></a></li>
               </ul>
             </Card>
             <Card title="Balances (as they stand now)">

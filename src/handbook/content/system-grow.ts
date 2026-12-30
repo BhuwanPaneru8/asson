@@ -43,11 +43,21 @@ Every key number against its usual level **for that weekday** (Saturdays are dif
     summary: "Customer records, how points and tiers work, birthdays, refer-a-friend and back-in-stock alerts.",
     audience: ["care", "cashier", "shop-manager", "marketing", "owner", "ops-manager"],
     minutes: 5,
-    version: 1,
+    version: 2,
     open: [{ label: "Customers", href: "/admin/customers" }],
     related: ["sys-pos", "shop-account", "sys-insights"],
     body: `## Customer records
 Customers lists everyone who has an account or ordered: orders, lifetime spend, last order, joined date. Search by name, email or phone. Store sales link to a customer by their **mobile number**, so one person's shop and online purchases are together.
+
+Click a name to see **everything about one customer**: spend, orders, purchases made without signing in with the same number, parcels that came back, care requests, reviews, addresses and points. Under **Notes**, write what the next colleague should know (sizes, a promise made). Notes can't be edited, and the customer can ask to read them: facts only.
+
+## A copy of their data, or deleting the account
+Customers do both themselves under **Account → Profile**. If they ask us instead, the owner does it on the customer's page under **Privacy**, within 15 days, after checking it's really them: call the number on the account.
+
+- **Deleted for good:** name, contact and sign-in details, addresses, birthday, wishlist, points, alerts and our notes.
+- **Kept:** orders, invoices, refunds and what was written in care requests. The law requires order and tax records.
+- **Not yet:** the system refuses while an order is on its way, a refund is due or a care request is open.
+- Unused gift cards and store credit codes still work, so ask the customer to save them first.
 
 ## Loyalty points
 | Rule | How it works |

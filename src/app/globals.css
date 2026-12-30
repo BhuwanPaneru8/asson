@@ -39,6 +39,11 @@
   body { background: var(--color-paper); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   ::selection { background: var(--color-accent-soft); }
+  /* grid columns and fieldsets may shrink below their content; otherwise one wide table or long word makes the
+     whole page scroll sideways on a phone */
+  .grid > *, fieldset { min-width: 0; }
+  /* labels for screen readers inside a scrolling table stay inside it, instead of widening the page */
+  .overflow-x-auto { position: relative; }
 }
 
 @utility container-page {

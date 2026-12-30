@@ -71,7 +71,7 @@ export default async function ProductPage({ params }: Props) {
     image: product.images.map((i) => absoluteImageUrl(i.url, siteBase)),
     sku: product.variants[0]?.sku,
     ...(product.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: product.ratingAvg, reviewCount: product.ratingCount } } : {}),
-    offers: { "@type": "Offer", priceCurrency: store.currency, price: (product.price / 100).toFixed(2), availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `/p/${product.slug}` },
+    offers: { "@type": "Offer", priceCurrency: store.currency, price: (product.price / 100).toFixed(2), availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `${siteBase}/p/${product.slug}` },
   };
 
   return (

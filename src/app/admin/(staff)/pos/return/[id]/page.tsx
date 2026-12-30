@@ -34,7 +34,7 @@ export default async function ReturnSlip({ params }: { params: Promise<{ id: str
   );
   return (
     <div className="mx-auto w-[302px] bg-white p-3 font-mono text-[12px] leading-snug text-black print:p-0">
-      <div className="text-center"><p className="font-display text-[22px]">{store.name.toLowerCase()}.</p><p>{store.storeAddress}</p><p className="mt-1 font-bold">RETURN / CREDIT NOTE</p></div>
+      <div className="text-center"><p className="font-display text-[22px]">{store.name.toLowerCase()}.</p><p>{store.storeAddress}</p><h1 className="mt-1 font-bold">RETURN / CREDIT NOTE</h1></div>
       <div className="my-2 border-t border-dashed border-black" />
       <p>Return: R{String(ret.number).padStart(5, "0")}</p>
       <p>Original: {formatOrderNumber(ret.order.number)}</p>

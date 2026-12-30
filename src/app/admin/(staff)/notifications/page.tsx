@@ -37,7 +37,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               <div className="w-36 shrink-0 text-muted">{formatDateTime(n.createdAt)}<p className="text-[12px]">{n.channel} → {n.to}</p></div>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2"><Pill tone={TONE[n.status]}>{n.status.toLowerCase()}</Pill><span className="text-muted">{n.template.replace(/_/g, " ")}</span>{n.order && <Link href={`/admin/orders/${n.order.id}`} className="underline">{formatOrderNumber(n.order.number)}</Link>}{n.attempts > 1 && <span className="text-muted">· {n.attempts} attempts</span>}</p>
-                <p className="mt-1 text-ink-soft">{n.body}</p>
+                <p className="mt-1 text-ink-soft [overflow-wrap:anywhere]">{n.body}</p>
                 {n.error && <p className="mt-1 text-[12.5px] text-danger">{n.error}</p>}
               </div>
               {n.status === "FAILED" && <RetryButton id={n.id} />}

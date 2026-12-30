@@ -59,7 +59,7 @@ export default async function CountPage({ params }: { params: Promise<{ id: stri
         <p className="rounded-lg border border-line bg-white p-6 text-[14px] text-muted">Thanks, this count is with a manager.</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <Card title={diffs.length ? `${diffs.length} differences · +${plus} / −${minus} units${showCost ? ` · ${formatPrice(value)} at cost` : ""}` : "No differences"}>
+          <Card title={diffs.length ? `${diffs.length} difference${diffs.length === 1 ? "" : "s"} · +${plus} / −${minus} unit${plus + minus === 1 ? "" : "s"}${showCost ? ` · ${formatPrice(value)} at cost` : ""}` : "No differences"}>
             {!diffs.length ? <p className="p-8 text-center text-[14px] text-muted">Everything counted matches the system.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[14px]">

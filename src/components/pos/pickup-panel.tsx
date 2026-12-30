@@ -40,7 +40,7 @@ export function PickupPanel({ shop }: { shop: string }) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-[20px] font-semibold">Pickups at {shop}</h1>
+      <h2 className="text-[20px] font-semibold">Pickups at {shop}</h2>
       <p className="mt-1 text-[14px] text-muted">Orders that are ready here. Ask for the order number or phone, check the name, take what&apos;s due and hand it over.</p>
       <form onSubmit={(e) => { e.preventDefault(); load(); }} className="mt-4 flex gap-2">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Order number or phone" aria-label="Order number or phone" className="h-11 flex-1 rounded-md border border-line bg-white px-3 text-[15px] outline-none focus:border-ink" />

@@ -16,7 +16,7 @@ export default async function Slip({ params }: { params: Promise<{ id: string }>
   return (
     <div className="mx-auto max-w-2xl bg-white p-8 text-[13px] text-black print:p-0">
       <div className="flex items-start justify-between border-b border-black pb-4">
-        <div><p className="font-display text-2xl">{store.name}</p><p>Packing slip</p></div>
+        <div><p className="font-display text-2xl">{store.name}</p><h1>Packing slip</h1></div>
         <div className="text-right"><p className="text-lg font-bold">{formatOrderNumber(order.number)}</p><p>{formatDate(order.createdAt)}</p><p className="font-semibold">{order.paymentMethod === "COD" ? `COD — collect ${formatPrice(payable(order))}` : "PREPAID"}</p></div>
       </div>
       <div className="grid grid-cols-2 gap-6 py-4">

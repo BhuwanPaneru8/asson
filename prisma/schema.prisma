@@ -207,10 +207,13 @@ model User {
   backupCodes       TwoFactorBackupCode[]
   /// loyalty points balance (sum of PointsEntry.delta; kept here for atomic redemption)
   points            Int                   @default(0)
+  /// the customer deleted their account (lib/customer-data.ts): name, contact and sign-in details are gone, orders stay
+  erasedAt          DateTime?
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
   addresses          Address[]
+  customerNotes      CustomerNote[]
   orders             Order[]
   pointsEntries      PointsEntry[]
   stockAlerts        StockAlert[]
@@ -346,6 +349,7 @@ model Product {
   @@index([brand])
   // fuzzy name search ("hodie" -> "hoodie"); full-text index lives in the search_indexes migration
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+  @@index([categoryId])
 }
 
 model ProductImage {
@@ -454,6 +458,7 @@ model CartItem {
   createdAt DateTime @default(now())
 
   @@unique([cartId, variantId])
+  @@index([variantId])
 }
 
 model WishlistItem {
@@ -465,6 +470,7 @@ model WishlistItem {
   createdAt DateTime @default(now())
 
   @@unique([userId, productId])
+  @@index([productId])
 }
 
 model Order {
@@ -562,6 +568,7 @@ model Order {
   @@index([referrerId])
   @@index([soldAt])
   @@index([returnedAt])
+  @@index([codRemittanceId])
 }
 
 /// A physical shop. One today (flagship); more later.
@@ -653,7 +660,7 @@ model StoreStock {
 model OrderAllocation {
   id          String    @id @default(cuid())
   orderId     String
-  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   orderItemId String
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   variantId   String?
@@ -667,6 +674,8 @@ model OrderAllocation {
 
   @@index([storeId, pickedAt])
   @@index([orderId])
+  @@index([orderItemId])
+  @@index([variantId])
 }
 
 /// Moving stock between locations: DRAFT → SENT (leaves the source) → RECEIVED (counted in).
@@ -704,6 +713,7 @@ model StockTransferItem {
   received   Int?
 
   @@unique([transferId, variantId])
+  @@index([variantId])
 }
 
 /// A cashier's session at the till, with the cash float they started with.
@@ -776,7 +786,7 @@ model PosException {
 model Tender {
   id        String       @id @default(cuid())
   orderId   String
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   method    TenderMethod
   amount    Int // paisa applied to the sale
   tendered  Int? // cash handed over (for change)
@@ -875,7 +885,7 @@ model DayClose {
 model Payment {
   id          String               @id @default(cuid())
   orderId     String
-  order       Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
   provider    PaymentProvider
   status      PaymentAttemptStatus @default(INITIATED)
   amount      Int // paisa
@@ -895,7 +905,7 @@ model Payment {
 model OrderItem {
   id        String   @id @default(cuid())
   orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
   variantId String?
   variant   Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   productId String
@@ -917,6 +927,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
 }
 
 /// A return or exchange processed at the shop (against a store or online order).
@@ -964,6 +975,7 @@ model ReturnItem {
   amount      Int // refunded for this line (after the order's discount share)
 
   @@index([orderItemId])
+  @@index([returnId])
 }
 
 model Supplier {
@@ -1024,6 +1036,7 @@ model PurchaseOrderItem {
   unitCost         Int // supplier price per unit, paisa
 
   @@unique([purchaseOrderId, variantId])
+  @@index([variantId])
 }
 
 /// One delivery from a supplier, counted and verified. Inventory goes up by what was counted.
@@ -1039,6 +1052,9 @@ model GoodsReceipt {
   note            String?
   createdAt       DateTime           @default(now())
   items           GoodsReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([storeId])
 }
 
 model GoodsReceiptItem {
@@ -1050,6 +1066,8 @@ model GoodsReceiptItem {
   quantity       Int // good units added to stock
   damaged        Int          @default(0) // rejected at the door
   landedUnitCost Int
+
+  @@index([receiptId])
 }
 
 /// Outbox: every customer message is recorded first, then sent by a provider (retryable, auditable).
@@ -1122,6 +1140,7 @@ model StockAlert {
 
   @@unique([variantId, phone])
   @@index([variantId, notifiedAt])
+  @@index([userId])
 }
 
 model Expense {
@@ -1164,7 +1183,7 @@ model RecurringCost {
 model OrderEvent {
   id        String       @id @default(cuid())
   orderId   String
-  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   status    OrderStatus?
   message   String
   actor     String // "system" | "customer" | staff email
@@ -1226,6 +1245,7 @@ model Review {
 
   @@unique([productId, userId])
   @@index([productId, status, createdAt])
+  @@index([userId])
 }
 
 /// Who changed what, when, from where. APPEND-ONLY: a database trigger rejects UPDATE and DELETE
@@ -1363,6 +1383,7 @@ model StockCountLine {
   added       Boolean    @default(false)
 
   @@unique([countId, variantId])
+  @@index([variantId])
 }
 
 enum BillStatus {
@@ -1415,6 +1436,8 @@ model SupplierBill {
   @@index([billDate])
   @@index([status, dueDate])
   @@index([supplierId, billDate])
+  @@index([purchaseOrderId])
+  @@index([storeId])
 }
 
 /// Money paid to a supplier. Whatever isn't allocated to bills is credit for later bills.
@@ -1686,6 +1709,8 @@ model ProductionReceipt {
   billId       String?
   createdById  String
   createdAt    DateTime        @default(now())
+
+  @@index([orderId])
 }
 
 // ---------- People: attendance and leave (Phase 12a) ----------
@@ -1872,6 +1897,7 @@ model Payslip {
   note            String?
 
   @@unique([runId, userId])
+  @@index([userId])
 }
 
 /// Sales commission for till staff: rate (basis points: 100 = 1%) on their sales excluding VAT, net of
@@ -2500,6 +2526,7 @@ model BinAssignment {
 
   @@id([storeId, variantId])
   @@index([binId])
+  @@index([variantId])
 }
 
 enum WaveStatus {
@@ -2607,7 +2634,7 @@ enum DeliveryFailReason {
 model DeliveryAttempt {
   id           String             @id @default(cuid())
   orderId      String
-  order        Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   reason       DeliveryFailReason
   note         String             @default("")
   recordedById String
@@ -2626,7 +2653,7 @@ enum RtoState {
 /// A parcel coming back undelivered (return to origin), and how it came back.
 model ReturnToOrigin {
   orderId           String             @id
-  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   reason            DeliveryFailReason
   carrier           String
   startedAt         DateTime           @default(now())
@@ -2740,6 +2767,7 @@ model ExchangeItem {
   newVariantId String
 
   @@index([orderItemId])
+  @@index([exchangeId])
 }
 
 enum SwapStatus {
@@ -2876,6 +2904,7 @@ model DamageEntry {
   @@index([storeId, variantId])
   @@index([kind, createdAt])
   @@index([supplierId, kind])
+  @@index([variantId])
 }
 
 // ---------- Supplier credit notes (Phase 19b) ----------
@@ -2916,6 +2945,7 @@ model CreditAllocation {
   amount   Int
 
   @@id([creditId, billId])
+  @@index([billId])
 }
 
 // ---------- Training: standard operating procedures (Phase 22a) ----------
@@ -3632,4 +3662,18 @@ model CampaignRecipient {
   @@unique([campaignId, phone])
   @@index([campaignId, status])
   @@index([phone, createdAt])
+}
+
+/// What staff should know about a customer (sizes, a promise made). Not shown to them on screen, but included
+/// when they ask for a copy of their data, so it has to be fair and factual.
+model CustomerNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  byId      String
+  byName    String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
