@@ -17,6 +17,7 @@ import { sendMetaPurchase } from "./marketing";
 import { syncCbms } from "./cbms";
 import { pruneRateLimits } from "./rate-limit";
 import { runCampaigns } from "./campaigns";
+import { snapshotKpis } from "./kpis";
 
 // What each background job does. Handlers must be safe to run twice (a worker can die after the
 // work but before marking it done), so each one is idempotent or guarded by conditional updates.
@@ -48,6 +49,7 @@ export const HANDLERS = {
   "issues.escalate": { label: "Flag shop issues past their due time to HQ", run: () => escalateOverdue(), maxAttempts: 2 },
   "people.autoclose": { label: "Close forgotten clock-outs (for a manager to fix)", run: () => autoCloseForgotten(), maxAttempts: 2 },
   "recruitment.tidy": { label: "Close finished vacancies and erase old candidates' details", run: () => tidyRecruitment(), maxAttempts: 3, timeoutMs: 5 * MIN },
+  "kpis.snapshot": { label: "Keep today's stock and training KPIs", run: () => snapshotKpis(), maxAttempts: 3 },
   "recommend.build": { label: "Rebuild recommendations (bought together, similar)", run: () => buildRecommendations(), maxAttempts: 2 },
   "people.absences": { label: "Record missed shifts as absences (for a manager to decide)", run: () => findNoShows(), maxAttempts: 3 },
   "payments.expire": { label: "Release unpaid online orders", run: () => expireUnpaidOrders(), maxAttempts: 3 },
@@ -76,6 +78,7 @@ export const RECURRING: { type: JobType; everyMs: number }[] = [
   { type: "people.autoclose", everyMs: 60 * MIN },
   { type: "people.absences", everyMs: 60 * MIN },
   { type: "recommend.build", everyMs: DAY },
+  { type: "kpis.snapshot", everyMs: DAY },
   { type: "recruitment.tidy", everyMs: DAY },
   { type: "issues.escalate", everyMs: 15 * MIN },
   { type: "costs.recurring", everyMs: DAY },

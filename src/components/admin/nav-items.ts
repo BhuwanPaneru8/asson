@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, BadgePercent, Banknote, BookImage, BookOpen, Boxes, CalendarDays, ChartLine, ClipboardCheck, ClipboardList, Clock,
-  Building2, Factory, Footprints, Frame, Gauge, Gift, GraduationCap, HandCoins, Handshake, Headset, History, KeyRound, Languages, LayoutDashboard, LayoutGrid,
+  Building2, Factory, Footprints, Frame, Gauge, Goal, Gift, GraduationCap, HandCoins, Handshake, Headset, History, KeyRound, Languages, LayoutDashboard, LayoutGrid,
   ListChecks, Lock, MapPin, Megaphone, MessageSquareText, Network, Package, PackageCheck, PackageOpen, PackageX, Receipt, RefreshCw,
   ScanBarcode, Send, ServerCog, Settings, Shirt, Star, Store, Target, TicketPercent, Truck, UserCog, UserPlus, Users, UsersRound, Vault, Wallet, Wrench, type LucideIcon,
 } from "lucide-react";
@@ -10,7 +10,7 @@ import { can, type Permission, type Subject } from "@/lib/permissions";
 // A new page is one line in NAV (or a tab in TABS when it belongs to a page that's already in the menu).
 
 export type Group = "Sell" | "Orders" | "Products" | "Stock" | "Buying" | "Shops" | "Team" | "Money" | "Grow" | "Settings" | "Learn";
-export type NavItem = { href: string; label: string; icon: LucideIcon; perm: Permission; /** also shown to people with this one */ or?: Permission; badgeKey?: "orders" | "stock"; group?: Group; words?: string };
+export type NavItem = { href: string; label: string; icon: LucideIcon; perm: Permission; /** also shown to people with this one */ or?: Permission | Permission[]; badgeKey?: "orders" | "stock"; group?: Group; words?: string };
 
 export const GROUP_ICON: Record<Group, LucideIcon> = {
   Sell: ScanBarcode, Orders: Package, Products: Shirt, Stock: Boxes, Buying: ClipboardList, Shops: Store, Team: UsersRound, Money: Wallet, Grow: ChartLine, Settings, Learn: BookOpen,
@@ -59,6 +59,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/payroll", label: "Payroll", icon: HandCoins, perm: "payroll", group: "Team", words: "salary payslip" },
   { href: "/admin/finance", label: "Finance", icon: Wallet, perm: "finance", group: "Money", words: "profit loss expense" },
   { href: "/admin/payables", label: "Payables", icon: Receipt, perm: "purchasing", group: "Money", words: "supplier bill pay owe" },
+  { href: "/admin/kpis", label: "KPIs", icon: Goal, perm: "insights", or: ["finance", "ops.manage"], group: "Grow", words: "targets goals performance measures scoreboard" },
   { href: "/admin/insights", label: "Insights", icon: ChartLine, perm: "insights", group: "Grow", words: "report forecast kpi search demand" },
   { href: "/admin/customers", label: "Customers", icon: Users, perm: "customers", group: "Grow", words: "accounts" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, perm: "coupons", group: "Grow", words: "promo code" },
@@ -120,7 +121,7 @@ const within = (path: string, href: string) => path === href || (href !== "/admi
 /** Of several matches the longest address wins: /admin/finance/vat is VAT, not Finance. */
 const closest = <T extends { href: string }>(path: string, list: T[]) => list.filter((x) => within(path, x.href)).sort((a, b) => b.href.length - a.href.length)[0];
 
-export const navFor = (who: Subject) => NAV.filter((n) => can(who, n.perm) || (!!n.or && can(who, n.or)));
+export const navFor = (who: Subject) => NAV.filter((n) => can(who, n.perm) || [n.or ?? []].flat().some((p) => can(who, p)));
 export const currentItem = (path: string) => (path === ACCOUNT.href ? ACCOUNT : closest(path, NAV));
 
 /** The tab row for a page, and which tab it is. Nothing on a single document inside a section (one payslip, one invoice). */

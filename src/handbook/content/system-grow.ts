@@ -8,7 +8,7 @@ export const SYSTEM_GROW: HandbookPage[] = [
     summary: "Reorder signals, dead stock, size and colour profit, searches, the funnel, customers, forecast and KPI pulse.",
     audience: ["buyer", "owner", "ops-manager", "marketing"],
     minutes: 8,
-    version: 1,
+    version: 2,
     restricted: "insights",
     open: [{ label: "Insights", href: "/admin/insights" }],
     related: ["sys-purchasing", "sys-transfers", "sys-coupons-markdowns", "owner-kpis"],
@@ -32,6 +32,8 @@ Each day: **product views → added to bag → checkout visits → orders**, wit
 New and **repeat customers**, revenue from repeaters, **lifetime value**, cohorts (how each month's new customers keep buying) and **RFM segments** (how recently, how often and how much they buy: champions, loyal, at risk, lost).
 
 ## KPI pulse
+The pulse looks at yesterday. For targets, owners and history by week or month, use the [KPIs page](/admin/kpis).
+
 Every key number against its usual level **for that weekday** (Saturdays are different from Tuesdays). Unusual moves are flagged on Needs attention, with a month-end forecast.
 
 > **Why:** world-class retailers buy from data, not opinion. Buying the right sizes in the right depth is the biggest lever on profit we have.`,

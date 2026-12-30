@@ -352,6 +352,17 @@ Customer SMS rows are written in the same transaction as the order event (`queue
 - Route segments have `error.tsx` and `not-found.tsx`.
 - **Planned:** Sentry (errors), OpenTelemetry traces, uptime check on `/` and `/api/search/suggest`, alerts when the reconciliation job holds AMBIGUOUS payments.
 
+### 8.9 Company KPIs
+
+`lib/kpis-shared.ts` is the one list (definition, formula in words, target, owner, first step); the pages, target setting and the Handbook follow it. `lib/kpis.ts` works the figures out. The rules:
+
+- **A figure is a part and a whole**, never a bare percentage. Under a KPI's minimum it says "Not enough data", and it's judged as shown (94.96% shows 95% and meets 95%).
+- **Same rules as the books**: margin and profit come from `monthPl` (closed months as saved), shop sales from `netSalesAt`. If goods were sold without a purchase cost, the figure is shown but not judged.
+- **Delivered on time** counts each parcel in the period it was promised for, using today's delivery days for the district (the promise isn't stored on the order). A parcel past its day and not delivered is late; refused parcels are their own KPI.
+- **Profit is judged on finished months only**; margin, profit, returning customers and districts have no weekly figure.
+- **Figures about a moment** (best sellers in stock, stock that isn't selling, training) can't be worked out for the past: the daily job `kpis.snapshot` keeps them.
+- Company figures need `insights`, `finance` or every location; others see their own shops. Margin, profit and stock value need `finance`.
+
 ## 9. Deployment
 
 **Recommended production topology**
