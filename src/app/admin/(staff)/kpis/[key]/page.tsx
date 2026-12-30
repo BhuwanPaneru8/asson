@@ -68,7 +68,7 @@ export default async function KpiPage({ params, searchParams }: { params: Promis
               <tr key={p.key} className={cn(j === i && "bg-cloud/50")}><Td className="whitespace-nowrap">{periodName(p, kind)}{j === board.periods.length - 1 && !def.daily ? " so far" : ""}</Td><Td className="text-right tabular-nums">{formatKpi(def, valueOf(r.history[j]))}</Td><Td><Status status={judge(def, r.target, r.history[j])} warn={r.history[j]?.warn} /></Td><Td className="whitespace-nowrap text-muted">{evidence(def, r.history[j])}</Td></tr>
             ))}</tbody>
           </table></div>
-          <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Every period is compared with today&apos;s target. {def.daily && "This one describes a moment, so a day's figure is kept from the day this page went live. "}{def.format !== "count" && !def.money && `Fewer than ${def.min} ${def.noun} is too few to judge.`}</p>
+          <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">Every period is compared with today&apos;s target. {def.daily && "This one describes a moment, so a day's figure is kept from the day this page went live. "}{def.format !== "count" && !def.money && def.min > 1 && `Fewer than ${def.min} ${def.noun} is too few to judge.`}</p>
         </Card>
       </div>
     </>
