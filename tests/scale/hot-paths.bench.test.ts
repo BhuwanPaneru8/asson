@@ -1,4 +1,5 @@
 import { afterAll, expect, it } from "vitest";
+import { computeBoard } from "@/lib/kpis";
 import { db } from "@/lib/db";
 import { getFacets, getProduct, getProductRail, getRelated, listProducts, searchProductIds } from "@/lib/catalog";
 import { allocateOrder } from "@/lib/stock";
@@ -197,6 +198,8 @@ it("hot paths stay within budget at national scale", async () => {
     await time("finance: month-end close checklist (last full month)", REPORT, () => closeChecklist(new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 7)));
   }
   await time("shop scorecard: every shop, 30 days", REPORT, () => scorecard({ scope: { all: true }, days: 30 }));
+  await time("KPIs: every measure, 12 months (with 12 P&Ls; kept 15 min)", 8000, () => computeBoard("month"));
+  await time("KPIs: every measure, 12 weeks", REPORT, () => computeBoard("week"));
   await time("network: by province, 90 days", REPORT, () => networkReport({ days: 90, scope: { all: true }, group: "province" }));
   await time("network: till league", REPORT, () => cashierReport({ days: 30, scope: { all: true } }));
   await time("network: alerts", REPORT, () => networkAlerts({ all: true }));

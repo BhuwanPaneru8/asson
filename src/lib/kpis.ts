@@ -71,20 +71,26 @@ export async function computeBoard(kind: PeriodKind, now = new Date()): Promise<
     FROM unnest(${periods.map((x) => x.from)}::text[], ${periods.map((x) => x.to)}::text[]) WITH ORDINALITY AS x("from", "to", "i"))`;
   const local = (c: Prisma.Sql) => Prisma.sql`to_char((${c} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kathmandu', 'YYYY-MM-DD')`;
   const first = periods[0].from;
+  const inRange = (c: Prisma.Sql) => Prisma.sql`${c} >= (${nepal(first)}::timestamptz AT TIME ZONE 'UTC') AND ${c} < (${now}::timestamptz AT TIME ZONE 'UTC')`;
   const q = (sql: Prisma.Sql) => db.$queryRaw<Row[]>(sql);
+  const monthly = (sql: Prisma.Sql) => (kind === "month" ? q(sql) : []); // the weekly view doesn't show these
   const NONE = Prisma.sql`NULL::text AS "storeId"`;
 
   const [target, repeat, districts, mobile, conversion, checkout, search, accuracy, onTime, refused, returns, care, csat, cash, locked, daily, profit] = await Promise.all([
     salesTarget(periods, now),
     // new customers of six months ago, and who bought again within 182 days (so everyone had the same time to)
-    q(Prisma.sql`
+    monthly(Prisma.sql`
       WITH o AS (
         SELECT COALESCE("userId", 'p:' || right(regexp_replace("phone", '[^0-9]', '', 'g'), 10)) AS "k", "createdAt" AS "at" FROM "Order"
         WHERE "status" NOT IN ('CANCELLED', 'RETURNED') AND ("userId" IS NOT NULL OR length(regexp_replace("phone", '[^0-9]', '', 'g')) >= 10)
-      ), f AS (SELECT "k", MIN("at") AS "first" FROM o GROUP BY "k")
-      SELECT p."i", ${NONE}, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM o WHERE o."k" = f."k" AND o."at" > f."first" AND o."at" <= f."first" + interval '182 days'))::int AS "num", COUNT(*)::int AS "den"
+      ), f AS (
+        -- each customer's first and second order, in one pass over the orders
+        SELECT "k", MIN("first") AS "first", MIN("at") FILTER (WHERE "at" > "first") AS "second"
+        FROM (SELECT "k", "at", MIN("at") OVER (PARTITION BY "k") AS "first" FROM o) x GROUP BY "k"
+      )
+      SELECT p."i", ${NONE}, COUNT(*) FILTER (WHERE f."second" <= f."first" + interval '182 days')::int AS "num", COUNT(*)::int AS "den"
       FROM ${p} p JOIN f ON f."first" >= p."s" - interval '182 days' AND f."first" < p."e" - interval '182 days' GROUP BY p."i"`),
-    q(Prisma.sql`
+    monthly(Prisma.sql`
       SELECT p."i", ${NONE}, COUNT(DISTINCT o."shippingAddress"->>'district')::int AS "num", 1 AS "den"
       FROM ${p} p JOIN "Order" o ON o."channel" = 'ONLINE' AND o."pickupStoreId" IS NULL AND o."soldAt" >= p."e" - interval '365 days' AND o."soldAt" < p."e" GROUP BY p."i"`),
     q(Prisma.sql`
@@ -107,13 +113,14 @@ export async function computeBoard(kind: PeriodKind, now = new Date()): Promise<
         WHERE o."channel" = 'ONLINE' AND o."paymentMethod" = 'COD' AND o."pickupStoreId" IS NULL AND (r."orderId" IS NOT NULL OR o."soldAt" IS NOT NULL)
       ) x ON x."at" >= p."s" AND x."at" < p."e" GROUP BY p."i"`),
     // back at a till line by line, or a whole order through the admin (less what a till already took)
+    // added up by day first, so a year of sales is read once and not once per period
     q(Prisma.sql`
       SELECT p."i", ${NONE}, SUM(x."back")::int AS "num", SUM(x."sold")::int AS "den" FROM ${p} p JOIN (
-        SELECT o."soldAt" AS "at", 0 AS "back", oi."quantity" AS "sold" FROM "Order" o JOIN "OrderItem" oi ON oi."orderId" = o."id" WHERE o."soldAt" IS NOT NULL
-        UNION ALL SELECT r."createdAt", ri."quantity", 0 FROM "Return" r JOIN "ReturnItem" ri ON ri."returnId" = r."id"
-        UNION ALL SELECT o."returnedAt", oi."quantity" - COALESCE((SELECT SUM(ri."quantity") FROM "ReturnItem" ri WHERE ri."orderItemId" = oi."id"), 0), 0
-          FROM "Order" o JOIN "OrderItem" oi ON oi."orderId" = o."id" WHERE o."returnedAt" IS NOT NULL
-      ) x ON x."at" >= p."s" AND x."at" < p."e" GROUP BY p."i"`),
+        SELECT ${local(Prisma.sql`o."soldAt"`)} AS "day", 0 AS "back", SUM(oi."quantity") AS "sold" FROM "Order" o JOIN "OrderItem" oi ON oi."orderId" = o."id" WHERE ${inRange(Prisma.sql`o."soldAt"`)} GROUP BY 1
+        UNION ALL SELECT ${local(Prisma.sql`r."createdAt"`)}, SUM(ri."quantity"), 0 FROM "Return" r JOIN "ReturnItem" ri ON ri."returnId" = r."id" WHERE ${inRange(Prisma.sql`r."createdAt"`)} GROUP BY 1
+        UNION ALL SELECT ${local(Prisma.sql`o."returnedAt"`)}, SUM(oi."quantity" - COALESCE((SELECT SUM(ri."quantity") FROM "ReturnItem" ri WHERE ri."orderItemId" = oi."id"), 0)), 0
+          FROM "Order" o JOIN "OrderItem" oi ON oi."orderId" = o."id" WHERE ${inRange(Prisma.sql`o."returnedAt"`)} GROUP BY 1
+      ) x ON x."day" >= p."from" AND x."day" < p."to" GROUP BY p."i"`),
     careOnTime(periods, now),
     q(Prisma.sql`SELECT p."i", c."storeId", SUM(c."rating")::int AS "num", COUNT(*)::int AS "den" FROM ${p} p JOIN "CareCase" c ON c."rating" IS NOT NULL AND c."ratedAt" >= p."s" AND c."ratedAt" < p."e" GROUP BY 1, 2`),
     q(Prisma.sql`SELECT p."i", s."storeId", COUNT(*) FILTER (WHERE COALESCE(s."difference", 0) <> 0)::int AS "num", COUNT(*)::int AS "den" FROM ${p} p JOIN "Shift" s ON s."status" = 'CLOSED' AND s."closedAt" >= p."s" AND s."closedAt" < p."e" GROUP BY 1, 2`),
