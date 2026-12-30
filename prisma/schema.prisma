@@ -3749,3 +3749,22 @@ model CustomerNote {
 
   @@index([userId, createdAt])
 }
+
+/// A company KPI's target when the owner set their own (the standard ones: lib/kpis-shared.ts).
+model KpiTarget {
+  key           String   @id
+  target        Float // share (0.95 = 95%), rating or count, as the KPI is shown
+  updatedById   String
+  updatedByName String
+  updatedAt     DateTime @updatedAt
+}
+
+/// One row a day for KPIs that describe a moment (stock, training) and can't be worked out for the past.
+model KpiSnapshot {
+  day String // YYYY-MM-DD in Asia/Kathmandu
+  key String
+  num BigInt
+  den BigInt
+
+  @@id([day, key])
+}

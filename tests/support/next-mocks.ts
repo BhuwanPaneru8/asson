@@ -55,6 +55,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
     requireStaff,
     requireAdmin: async () => { const u = await requireStaff(); if (u.role !== "ADMIN") throw new RedirectError(homeFor(u)); return u; },
     requirePermission: async (p: Parameters<typeof can>[1]) => { const u = await requireStaff(); if (!can(u, p)) throw new RedirectError(homeFor(u)); return u; },
+    requireAnyPermission: async (...perms: Parameters<typeof can>[1][]) => { const u = await requireStaff(); if (!perms.some((p) => can(u, p))) throw new RedirectError(homeFor(u)); return u; },
     createSession: vi.fn(),
     destroySession: vi.fn(),
   };
