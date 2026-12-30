@@ -118,13 +118,16 @@ Rules: one display headline per section · never bold Fraunces · `tabular-nums`
 | **Button** (`ui/button`) | Variants: `primary` (ink fill), `secondary` (ink outline on white), `ghost`, `danger`, `link`. Sizes: `sm` 36 px · `md` 44 px · `lg` 52 px tall. One primary per view. `loading` shows a spinner and blocks double-submit |
 | **Input / Select / Textarea** | 44 px tall, white, 1 px `line`, ink border on focus, `danger` border when `aria-invalid` |
 | **Field** | Label (13 px, `ink-soft`) wraps the control, so it is always accessible; error or hint below |
-| **Sheet** | Drawer from right (bag, review, address), left (mobile menu) or bottom (mobile filters). Backdrop is black at 40%; closes on Escape and locks scroll |
+| **Sheet** | Drawer from right (bag, review, address), left (mobile menu) or bottom (mobile filters, sizes on a product). Its footer clears the iPhone home line (`env(safe-area-inset-bottom)`), as does every fixed bottom bar. Backdrop is black at 40%; closes on Escape and locks scroll |
 | **Badge** | 11 px uppercase: `accent` (−25%), `dark` (Sold out), `warn` (Few left), neutral (New) |
 | **Price** | Selling price in ink and semibold; MRP struck through in `muted`; "% off" in `accent`, left out on cards where the photo's badge already says it (`showOff`) |
 | **Stars** | Ink-filled on a `line` background; partial fill supported |
-| **Product card** | 3:4 image; second image on hover; badges top-left; heart top-right; quick-add sizes on hover or focus (desktop) and from a round + button on the photo (phones); swatches, brand eyebrow, name, price, rating |
+| **Product card** | 3:4 image; second image on hover (never downloaded on phones); opens in the colour searched or filtered for, else the first in stock; badges top-left; heart top-right; quick-add sizes on hover or focus (desktop) and from a round + button on the photo (phones); swatches, brand eyebrow, name, price, rating |
 | **Product row** (`ProductRail`) | Fraunces title, "View all" with an arrow; an eyebrow only when it adds a fact ("From real orders"), never as decoration, round 40 px arrow buttons (desktop, hidden when everything fits); swipe on phones; 2.2 / 3 / 4 cards visible |
 | **Phone bar** (`site/shop-bar`) | Home, Shop, Wishlist, Account on phones; hidden on pages with their own bottom bar (product, bag, checkout) and sign-in forms. The bag stays in the header |
+| **Product bar** (phones) | Name, price and one button at the bottom whenever the page's own button is off screen. With no size chosen it opens the size sheet; it never picks one |
+| **Filter and Sort** (phones) | Two equal 44 px buttons that stay under the header; the count sits above them |
+| **Order progress** | Down the page with the time of each step on phones, across on wider screens |
 | **Empty state** | Icon (1.2 stroke), Fraunces title, one sentence, one action |
 | **Toasts** (sonner) | Bottom centre, square, short; success, error, or info with an action |
 

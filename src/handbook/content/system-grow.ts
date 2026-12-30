@@ -151,6 +151,10 @@ A **look** is an outfit styled from our own products, with a photo and a short s
 ## Recommendations (automatic)
 Rebuilt every night from real orders: **bought together**, **similar products**, **recommended for you**, and **complete your order** in the bag (with how much more for free delivery). Nobody maintains these by hand.
 
+How it chooses: what the customer **bought** counts most towards what goes with it, what they **saved or looked at** towards similar pieces. Women's pieces aren't suggested under men's (and the other way round), sold-out pieces are left out, and pieces in stock in the customer's usual size come first. New visitors see **Popular right now**: pieces customers have really bought, led by what is being ordered, added to bags and viewed now (an order two weeks ago counts half as much as one today).
+
+> **Rule:** only true reasons to buy. No invented "3 people are looking", fake countdowns or made-up stock numbers.
+
 ## Reviews
 Customers who received an item can review it with a rating and fit feedback ("true to size"). Reviews shows them all; **hide** reviews that break the guidelines (abuse, personal data, spam). Ratings recalculate automatically. Never hide a review just because it's negative: answer the problem instead.`,
   },

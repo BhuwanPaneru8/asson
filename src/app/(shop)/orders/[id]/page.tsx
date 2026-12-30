@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 import { rich } from "@/lib/i18n/rich";
+import { InstallCard } from "@/components/site/install-card";
 import { TrackOnView } from "@/components/site/marketing";
 import { rupees } from "@/lib/marketing-shared";
 import { payable } from "@/lib/gift-card-shared";
@@ -32,6 +33,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // Account orders are private to their owner (and staff); guest orders are reachable via their unguessable link.
   if (!order || !canViewOrder(order, user)) notFound();
 
+  const pieces = order.items.reduce((s, i) => s + i.quantity, 0);
   const a = order.shippingAddress as Addr;
   const invoiced = !!(await db.taxInvoice.findUnique({ where: { orderId: order.id }, select: { id: true } }));
   const pickup = !!order.pickupStoreId;
@@ -64,13 +66,15 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       )}
 
+      {placed && <InstallCard />}
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           {!placed && user && order.userId === user.id && (
-            <Link href="/account/orders" className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" aria-hidden /> {t("ord.allOrders")}</Link>
+            <Link href="/account/orders" className="mb-3 inline-flex items-center gap-1.5 min-h-10 text-[13.5px] text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" aria-hidden /> {t("ord.allOrders")}</Link>
           )}
           {!placed && <h1 className="font-display text-3xl">{t("ord.title", { number: formatOrderNumber(order.number) })}</h1>}
-          <p className="mt-1 text-[14px] text-muted">{t("ord.placedOn", { date: formatDate(order.createdAt), n: order.items.reduce((s, i) => s + i.quantity, 0) })}</p>
+          <p className="mt-1 text-[14px] text-muted">{t(pieces === 1 ? "ord.placedOn1" : "ord.placedOn", { date: formatDate(order.createdAt), n: pieces })}</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={order.status === "CANCELLED" ? "danger" : order.status === "DELIVERED" ? "success" : "neutral"}>{t(pickup && order.status === "PACKED" ? "status.readyForPickup" : pickup && order.status === "DELIVERED" ? "status.collected" : `status.${order.status}`)}</Badge>

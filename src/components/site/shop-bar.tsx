@@ -15,11 +15,12 @@ export function ShopBar() {
   const path = usePathname();
   const { user, wishlist } = useShop();
   const { t } = useT();
-  if (OWN_BAR.test(path)) return null;
+  // product and bag: room under the footer, so their own bar never covers its last lines
+  if (OWN_BAR.test(path)) return /^\/(p|cart)(\/|$)/.test(path) ? <div className="h-[calc(4.75rem+env(safe-area-inset-bottom))] md:hidden" aria-hidden /> : null;
   const items = [
     { href: "/", label: t("cat.home"), icon: House, on: path === "/" },
     { href: "/shop", label: t("footer.shop"), icon: LayoutGrid, on: /^\/(shop|c|collections)(\/|$)/.test(path) },
-    { href: "/account/wishlist", label: t("nav.wishlist"), icon: Heart, on: path === "/account/wishlist", dot: wishlist.size > 0 },
+    { href: user ? "/account/wishlist" : "/saved", label: t("nav.wishlist"), icon: Heart, on: path === "/account/wishlist" || path === "/saved", dot: wishlist.size > 0 },
     { href: user ? "/account" : "/login?next=%2Faccount", label: user ? t("footer.account") : t("nav.signIn"), icon: User, on: path.startsWith("/account") && path !== "/account/wishlist" },
   ];
   return (

@@ -1,6 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import { Stars } from "@/components/ui/misc";
 import { formatDate } from "@/lib/utils";
+import { ShowMore } from "@/components/ui/show-more";
 import { ReviewForm } from "./review-form";
 import { localise, makeT, type T } from "@/lib/i18n";
 
@@ -46,6 +47,7 @@ export function Reviews({ productId, avg, count, data, canReview, t = makeT("en"
           <div className="mt-6"><ReviewForm productId={productId} canReview={canReview} /></div>
         </div>
         <div className="md:col-span-8">
+          <ShowMore count={data.reviews.length} label={t("rev.more", { n: data.reviews.length - 3 })}>
           <ul className="divide-y divide-line">
             {data.reviews.map((r) => (
               <li key={r.id} className="py-6 first:pt-0">
@@ -63,6 +65,7 @@ export function Reviews({ productId, avg, count, data, canReview, t = makeT("en"
               </li>
             ))}
           </ul>
+          </ShowMore>
         </div>
       </div>
     </section>

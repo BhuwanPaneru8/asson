@@ -29,7 +29,7 @@ export default async function HomePage() {
     getCollections(),
     getProductRail("best", 8),
     getProductRail("new", 8),
-    getProductRail("sale", 8),
+    getProductRail("sale", 16),
     db.coupon.findFirst({ where: { showOnHome: true, active: true, isCredit: false }, orderBy: { createdAt: "desc" } }),
     getLookbook(3),
     getT(),
@@ -51,6 +51,9 @@ export default async function HomePage() {
               : t("home.useCode", { days: store.returnWindowDays }),
         }
       : null;
+  // the sale row shows something the best sellers above it don't, as long as there's enough on sale
+  const shown = new Set(best.map((p) => p.id));
+  const onSale = [...sale.filter((p) => !shown.has(p.id)), ...sale.filter((p) => shown.has(p.id))].slice(0, 8);
   const shopCats = tree.flatMap((r) => r.children.slice(0, 4).map((c) => ({ ...c, name: pick(locale, c.name, c.nameNe), parent: pick(locale, r.name, r.nameNe) })));
   const featured = collections.filter((c) => c.featured).map((c) => ({ ...c, name: pick(locale, c.name, c.nameNe), description: pick(locale, c.description, c.descriptionNe) }));
 
@@ -61,7 +64,7 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative">
         <div className="grid md:grid-cols-2">
-          <Link href="/c/women" className="group relative block aspect-[4/5] overflow-hidden md:aspect-auto md:h-[min(82vh,820px)]">
+          <Link href="/c/women" className="group relative block aspect-[8/9] overflow-hidden md:aspect-auto md:h-[min(82vh,820px)]">
             <Image src={U("1483985988355-763728e1935b")} alt={t("home.altWomen")} fill loading="eager" fetchPriority="high" sizes="(min-width:768px) 50vw, 100vw" className="object-cover transition-transform duration-[1.5s] group-hover:scale-[1.03]" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-6 text-white md:p-12">
@@ -82,7 +85,7 @@ export default async function HomePage() {
         </div>
         <div className="flex gap-2 p-4 md:hidden">
           <Link href="/c/men" className={buttonClass("secondary", "md", "flex-1 whitespace-nowrap px-2")}>{t("g.men")}</Link>
-          <Link href="/c/women" className={buttonClass("primary", "md", "flex-1 whitespace-nowrap px-2")}>{t("g.women")}</Link>
+          <Link href="/c/women" className={buttonClass("secondary", "md", "flex-1 whitespace-nowrap px-2")}>{t("g.women")}</Link>
           <Link href="/c/kids" className={buttonClass("secondary", "md", "flex-1 whitespace-nowrap px-2")}>{t("g.kids")}</Link>
         </div>
       </section>
@@ -132,6 +135,9 @@ export default async function HomePage() {
       </section>
 
       <ProductRail title={t("nav.bestSellers")} href="/shop?sort=best" products={best} viewAll={t("rail.viewAll")} />
+      {/* for someone who has been here before: what they looked at and what suits them, before the editorial */}
+      <RecentlyViewed title={t("home.pickUp")} />
+      <ForYou title={t("reco.forYou")} />
 
       {/* Lookbook: styled outfits from our own pieces (only once the owner has published some) */}
       {looks.length > 0 && (
@@ -142,8 +148,9 @@ export default async function HomePage() {
             </div>
             <Link href="/lookbook" className="group/all inline-flex shrink-0 items-center gap-1.5 text-[14px] font-medium"><span className="underline-offset-4 group-hover/all:underline">{t("home.allLooks")}</span><ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/all:translate-x-0.5" strokeWidth={1.8} aria-hidden /></Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 md:gap-6">
-            {looks.map((l) => <LookCard key={l.slug} look={l} t={t} />)}
+          {/* phones: one row to swipe, not three screens to scroll past */}
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:px-0 md:gap-6 lg:grid-cols-3">
+            {looks.map((l) => <div key={l.slug} className="w-[82%] shrink-0 snap-start sm:w-auto"><LookCard look={l} t={t} /></div>)}
           </div>
         </section>
       )}
@@ -166,8 +173,6 @@ export default async function HomePage() {
       </section>
 
       <ProductRail title={t("nav.newArrivals")} href="/shop?sort=new" products={fresh} viewAll={t("rail.viewAll")} />
-      <RecentlyViewed title={t("home.pickUp")} />
-      <ForYou title={t("reco.forYou")} />
 
       <section className="container-page py-8">
         <div className="grid gap-4 md:grid-cols-2">
@@ -186,7 +191,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <ProductRail title={t("home.onSaleNow")} href="/shop?sale=1" products={sale} viewAll={t("rail.viewAll")} />
+      <ProductRail title={t("home.onSaleNow")} href="/shop?sale=1" products={onSale} viewAll={t("rail.viewAll")} />
 
       {offer && (
         <section className="container-page pt-6">

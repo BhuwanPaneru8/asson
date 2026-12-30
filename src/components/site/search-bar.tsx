@@ -21,6 +21,8 @@ type Suggest = {
   relaxed?: boolean;
 };
 
+type Browse = { name: string; nameNe: string | null; slug: string; parent: string; parentNe: string | null; image: string };
+
 // shown until the shop's own trending searches arrive (see lib/search-stats.ts)
 const STARTER = ["Linen shirt", "Jeans", "Kurta", "Hoodie", "Oversized tee", "Jacket"];
 const RECENT_KEY = "tl_recent_searches";
@@ -48,6 +50,7 @@ export function SearchBar({ current = "" }: { current?: string }) {
   const [result, setResult] = useState<{ term: string; data: Suggest } | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [trending, setTrending] = useState<string[]>(STARTER);
+  const [browse, setBrowse] = useState<Browse[]>([]);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -76,7 +79,7 @@ export function SearchBar({ current = "" }: { current?: string }) {
   useEffect(() => {
     if (!open || fetchedTrending.current) return;
     fetchedTrending.current = true;
-    fetch("/api/search/suggest?q=").then((r) => r.json()).then((d: { trending?: string[] }) => { if (d.trending?.length) setTrending(d.trending); }).catch(() => {});
+    fetch("/api/search/suggest?q=").then((r) => r.json()).then((d: { trending?: string[]; browse?: Browse[] }) => { if (d.trending?.length) setTrending(d.trending); setBrowse(d.browse ?? []); }).catch(() => {});
   }, [open]);
 
   // phones: the box covers the screen, so the page behind shouldn't scroll
@@ -158,7 +161,7 @@ export function SearchBar({ current = "" }: { current?: string }) {
         href={current ? `/shop?q=${encodeURIComponent(current)}` : "/shop"}
         role="button"
         onClick={(e) => { e.preventDefault(); openSearch(); }}
-        className="flex h-10 items-center gap-2 px-2.5 text-muted hover:bg-cloud lg:w-64 lg:border lg:border-line lg:bg-white lg:px-3 lg:hover:border-ink-soft lg:hover:bg-white"
+        className="flex h-11 items-center gap-2 px-3 text-muted lg:h-10 hover:bg-cloud lg:w-64 lg:border lg:border-line lg:bg-white lg:px-3 lg:hover:border-ink-soft lg:hover:bg-white"
         aria-label={current ? `${t("search.open")}: ${current}` : t("search.open")}
       >
         <Search className="h-[19px] w-[19px] text-ink lg:h-4 lg:w-4 lg:text-muted" strokeWidth={1.8} />
@@ -193,8 +196,8 @@ export function SearchBar({ current = "" }: { current?: string }) {
               autoComplete="off"
               enterKeyHint="search"
             />
-            {q && <button onClick={() => { setQ(""); inputRef.current?.focus(); }} className="p-1 text-muted hover:text-ink" aria-label={t("search.clear")}><X className="h-4 w-4" /></button>}
-            <button onClick={() => setOpen(false)} className="text-[13px] font-medium text-muted hover:text-ink lg:hidden">{t("search.cancel")}</button>
+            {q && <button onClick={() => { setQ(""); inputRef.current?.focus(); }} className="flex h-10 w-8 shrink-0 items-center justify-center text-muted hover:text-ink" aria-label={t("search.clear")}><X className="h-4 w-4" /></button>}
+            <button onClick={() => setOpen(false)} className="-mr-2 h-11 px-2 text-[14px] font-medium text-muted hover:text-ink lg:hidden">{t("search.cancel")}</button>
           </div>
 
           <div id="search-results" role="listbox" aria-label={t("search.label")} className="flex-1 overflow-y-auto overscroll-contain lg:max-h-[72vh] lg:flex-none">
@@ -214,9 +217,23 @@ export function SearchBar({ current = "" }: { current?: string }) {
                 <div>
                   <p className={cn(heading, "mb-3")}>{t("search.trending")}</p>
                   <div className="flex flex-wrap gap-2">
-                    {trending.map((p) => <button key={p} onClick={() => go(p)} className="flex items-center gap-1.5 border border-line bg-white px-3 py-1.5 text-[14px] transition-colors hover:border-ink"><TrendingUp className="h-3.5 w-3.5 text-muted" />{p}</button>)}
+                    {trending.map((p) => <button key={p} onClick={() => go(p)} className="flex h-10 items-center gap-1.5 border border-line bg-white px-3 text-[14px] transition-colors hover:border-ink"><TrendingUp className="h-3.5 w-3.5 text-muted" />{p}</button>)}
                   </div>
                 </div>
+                {browse.length > 0 && (
+                  <div>
+                    <p className={cn(heading, "mb-3")}>{t("home.byCategory")}</p>
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-4">
+                      {browse.map((c) => (
+                        <Link key={c.slug} href={`/c/${c.slug}`} onClick={() => setOpen(false)}>
+                          <span className="relative block aspect-square overflow-hidden bg-cloud"><Image src={c.image} alt="" fill sizes="(min-width:1024px) 180px, 30vw" className="object-cover" /></span>
+                          <span className="mt-1.5 block truncate text-[13.5px] font-medium">{pick(locale, c.name, c.nameNe)}</span>
+                          <span className="block text-[12px] text-muted">{pick(locale, c.parent, c.parentNe)}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-2">
