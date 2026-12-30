@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Your bag", robots: { index: false } 
 
 export default async function CartPage() {
   const cart = await getCart();
-  const [recs, rates, { t, locale }] = await Promise.all([getProductRail("best", 8), getDeliveryRates(), getT()]);
+  const [recs, rates, { t, locale }] = await Promise.all([getProductRail("trending", 8), getDeliveryRates(), getT()]);
   if (cart.lines.length === 0)
     return (
       <>
@@ -35,7 +35,7 @@ export default async function CartPage() {
   const totalLabel = freeDelivery ? t("sum.total") : t("sum.totalBefore");
 
   return (
-    <div className="container-page pb-28 pt-8 md:py-12">
+    <div className="container-page pb-8 pt-8 md:py-12">
       <h1 className="font-display text-4xl">{t("bag.title")} <span className="text-2xl text-muted">({cart.count})</span></h1>
       <div className="mt-8 grid gap-10 lg:grid-cols-12">
         <div className="lg:col-span-8">
@@ -64,7 +64,7 @@ export default async function CartPage() {
         </aside>
       </div>
       {/* phones: the total and checkout stay in reach while scrolling the bag */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper p-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] text-muted">{totalLabel}</p>
@@ -73,7 +73,7 @@ export default async function CartPage() {
           <Link href="/checkout" aria-disabled={blocked} className={buttonClass("primary", "md", `shrink-0 px-6 ${blocked ? "pointer-events-none opacity-40" : ""}`)}>{t("bag.checkout")}</Link>
         </div>
       </div>
-      <div className="-mx-4 mt-10 md:-mx-8 xl:-mx-12"><ProductRail title={t("cat.popularNow")} products={recs} /> {/* best sellers; what goes with the bag is above */}</div>
+      <div className="-mx-4 mt-10 md:-mx-8 xl:-mx-12"><ProductRail title={t("cat.popularNow")} products={recs} /> {/* wanted now; what goes with the bag is above */}</div>
     </div>
   );
 }

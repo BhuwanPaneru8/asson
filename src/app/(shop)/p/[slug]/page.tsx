@@ -7,7 +7,7 @@ import { isBot, recordFunnel } from "@/lib/funnel";
 import { getLookbookForProduct } from "@/lib/looks";
 import { ChevronRight } from "lucide-react";
 import { getLiveStock, getLook, getProduct, getReviews } from "@/lib/catalog";
-import { alsoLike, frequentlyBoughtTogether } from "@/lib/recommend";
+import { alsoLike, frequentlyBoughtTogether, usualSizeFor } from "@/lib/recommend";
 import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { getCurrentUser } from "@/lib/auth";
 import { ProductExperience } from "@/components/product/purchase-panel";
@@ -56,6 +56,7 @@ export default async function ProductPage({ params }: Props) {
     exchangeFit(product.id),
     frequentlyBoughtTogether(product.id),
   ]);
+  const usualSize = user ? await usualSizeFor(user.id, { gender: product.gender, sizes: product.variants.map((v) => v.size) }) : null;
   const lookIds = new Set(look.map((l) => l.id));
   const variants = product.variants.map((v) => ({ id: v.id, color: v.color, colorHex: v.colorHex, size: v.size, stock: stock[v.id] ?? v.stock }));
   const topFit = reviews.fits.sort((a, b) => b.count - a.count)[0]?.fit;
@@ -71,7 +72,7 @@ export default async function ProductPage({ params }: Props) {
     image: product.images.map((i) => absoluteImageUrl(i.url, siteBase)),
     sku: product.variants[0]?.sku,
     ...(product.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: product.ratingAvg, reviewCount: product.ratingCount } } : {}),
-    offers: { "@type": "Offer", priceCurrency: store.currency, price: (product.price / 100).toFixed(2), availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `/p/${product.slug}` },
+    offers: { "@type": "Offer", priceCurrency: store.currency, price: (product.price / 100).toFixed(2), availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `${siteBase}/p/${product.slug}` },
   };
 
   return (
@@ -88,11 +89,12 @@ export default async function ProductPage({ params }: Props) {
         <ProductExperience
           rates={rates}
           fitSummary={topFit}
+          usualSize={usualSize}
           swapFit={swapFit?.direction}
           product={{
             id: product.id, name: pick(locale, product.name, product.nameNe), brand: product.brand, price: product.price, compareAtPrice: product.compareAtPrice,
             ratingAvg: product.ratingAvg, ratingCount: product.ratingCount, description: pick(locale, product.description, product.descriptionNe), details: product.details,
-            material: product.material, care: product.care, fit: product.fit, categoryName: pick(locale, cat.name, cat.nameNe),
+            material: product.material, care: product.care, fit: product.fit, categoryName: pick(locale, cat.name, cat.nameNe), categoryHref: `/c/${cat.slug}`,
             images: product.images.map((i) => ({ url: i.url, alt: i.alt, color: i.color })), variants,
           }}
         />

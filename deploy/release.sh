@@ -49,6 +49,7 @@ if [ -f "$UPSTREAM" ]; then
     echo "!! new release unhealthy in slot $IDLE; it never received traffic. Logs:"
     journalctl -u "asson-slot@$ENV_NAME-$IDLE" -n 40 --no-pager 2>/dev/null || true
     sudo /usr/bin/systemctl stop "asson-slot@$ENV_NAME-$IDLE" || true
+    sudo /usr/bin/systemctl disable "asson-slot@$ENV_NAME-$IDLE" >/dev/null 2>&1 || true
     exit 1
   fi
 
@@ -58,6 +59,7 @@ if [ -f "$UPSTREAM" ]; then
     echo "!! nginx did not take the new slot; pointing it back at slot ${ACTIVE:-a}"
     [ -n "$ACTIVE" ] && printf 'upstream asson_%s { server 127.0.0.1:%s; keepalive 16; }\n' "$ENV_NAME" "$(slot_port "$ACTIVE")" > "$UPSTREAM" && sudo /usr/sbin/nginx -s reload || true
     sudo /usr/bin/systemctl stop "asson-slot@$ENV_NAME-$IDLE" || true
+    sudo /usr/bin/systemctl disable "asson-slot@$ENV_NAME-$IDLE" >/dev/null 2>&1 || true
     exit 1
   fi
   echo "$IDLE" > "$BASE/active-slot.tmp" && mv -f "$BASE/active-slot.tmp" "$BASE/active-slot"
@@ -67,6 +69,8 @@ if [ -f "$UPSTREAM" ]; then
   if [ -n "$ACTIVE" ]; then
     sleep "$DRAIN" # requests already on the old slot finish (nginx reload is graceful; SIGTERM waits too)
     sudo /usr/bin/systemctl stop "asson-slot@$ENV_NAME-$ACTIVE" || true
+    # or the next reboot starts the old release too, with its background jobs and database connections
+    sudo /usr/bin/systemctl disable "asson-slot@$ENV_NAME-$ACTIVE" >/dev/null 2>&1 || true
     echo "==> slot $ACTIVE stopped"
   fi
   prune

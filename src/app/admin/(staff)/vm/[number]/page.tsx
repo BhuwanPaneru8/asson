@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { mediaVariantUrl } from "@/lib/media-url";
 import { requirePermission } from "@/lib/auth";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { briefDetail, STATUS_LABEL, vmRef } from "@/lib/vm";
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ number: s
 }
 
 const Photo = ({ src, alt, size = 112 }: { src: string; alt: string; size?: number }) => (
-  <a href={src} target="_blank" rel="noreferrer" className="relative block shrink-0 overflow-hidden rounded-md bg-cloud" style={{ width: size, height: Math.round(size * 1.25) }}><Image src={src} alt={alt} fill sizes={`${size}px`} className="object-cover" /></a>
+  <a href={mediaVariantUrl(src, 1600)} target="_blank" rel="noreferrer" className="relative block shrink-0 overflow-hidden rounded-md bg-cloud" style={{ width: size, height: Math.round(size * 1.25) }}><Image src={src} alt={alt} fill sizes={`${size}px`} className="object-cover" /></a>
 );
 
 export default async function BriefPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ store?: string }> }) {

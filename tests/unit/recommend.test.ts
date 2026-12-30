@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bagAddOns, boughtTogether, personalPicks, similarItems, similarity, type Item } from "@/lib/recommend-core";
+import { bagAddOns, boughtTogether, capPerGroup, demand, linkWeight, personalPicks, sameAudience, similarItems, similarity, sizeFit, trendScores, usualSizeAmong, usualSizes, type Item } from "@/lib/recommend-core";
 
 describe("bought together (association rules)", () => {
   it("links products bought in the same orders, strongest first, and ignores one-off coincidences", () => {
@@ -67,5 +67,79 @@ describe("bag add-ons", () => {
   });
   it("already free: best matches", () => {
     expect(bagAddOns(c, 0, { limit: 2 })).toEqual({ closesGap: [], others: ["socks", "jacket"] });
+  });
+});
+
+describe("what someone did decides what to show next", () => {
+  it("viewed → alternatives first; bought → what goes with it first", () => {
+    const alt = (i: "viewed" | "bought") => linkWeight(i, "SIMILAR", 0.8, 0.5), pair = (i: "viewed" | "bought") => linkWeight(i, "BOUGHT_WITH", 0.5, 0.5);
+    expect(alt("viewed")).toBeGreaterThan(pair("viewed"));
+    expect(pair("bought")).toBeGreaterThan(alt("bought"));
+    expect(linkWeight("viewed", "BOUGHT_WITH", 0, 0)).toBe(0); // no orders yet: no division by zero
+  });
+
+  it("the latest purchase isn't stale because of everything looked at since", () => {
+    const history = [...[...Array(12)].map((_, rank) => ({ productId: `v${rank}`, weight: 1, rank })), { productId: "bought", weight: 3, rank: 0 }];
+    const picks = personalPicks(history, (id) => [{ productId: id, otherId: `${id}-next`, score: 1, support: 0 }], { exclude: new Set(), categoryOf: (id) => id });
+    expect(picks[0]).toBe("bought-next");
+  });
+
+  it("boost moves what suits the person up", () => {
+    const nb = () => [{ productId: "x", otherId: "a", score: 1, support: 0 }, { productId: "x", otherId: "b", score: 0.6, support: 0 }];
+    expect(personalPicks([{ productId: "x", weight: 1 }], nb, { exclude: new Set(), categoryOf: (id) => id, boost: (id) => (id === "a" ? 0.3 : 1) })).toEqual(["b", "a"]);
+  });
+
+  it("caps each group and keeps the order", () => {
+    expect(capPerGroup(["a1", "a2", "a3", "b1"], (x) => x[0], 2)).toEqual(["a1", "a2", "b1"]);
+  });
+});
+
+describe("wanted now", () => {
+  const full = { stats: [], sizesInStock: 1 };
+  it("recent orders beat old ones, orders beat adds, adds beat views, and broken sizes count against", () => {
+    expect(demand({ ...full, orders: [1, 2] })).toBeGreaterThan(demand({ ...full, orders: [90, 91, 92, 93, 94, 95] }));
+    const one = (views: number, adds: number) => demand({ orders: [], stats: [{ daysAgo: 0, views, adds }], sizesInStock: 1 });
+    expect(demand({ ...full, orders: [0] })).toBeGreaterThan(one(0, 1));
+    expect(one(0, 1)).toBeGreaterThan(one(1, 0));
+    expect(demand({ orders: [0], stats: [], sizesInStock: 0.2 })).toBeLessThan(demand({ ...full, orders: [0] }));
+  });
+  it("a new product starts mid-table, not last; an old one nobody wants stays last", () => {
+    const s = trendScores([{ id: "hit", demand: 9, ageDays: 200, sizesInStock: 1 }, { id: "mid", demand: 4, ageDays: 200, sizesInStock: 1 }, { id: "low", demand: 1, ageDays: 200, sizesInStock: 1 }, { id: "new", demand: 0, ageDays: 0, sizesInStock: 1 }, { id: "old", demand: 0, ageDays: 200, sizesInStock: 1 }]);
+    expect(s.get("new")!).toBeGreaterThan(s.get("low")!);
+    expect(s.get("new")!).toBeLessThan(s.get("hit")!);
+    expect(s.get("old")).toBe(0);
+    expect(trendScores([{ id: "x", demand: 0, ageDays: 0, sizesInStock: 1 }]).get("x")).toBe(0); // an empty shop
+  });
+});
+
+describe("audience and size", () => {
+  it("men's with men's, unisex with adults, kids with kids", () => {
+    expect([sameAudience("MEN", "MEN"), sameAudience("MEN", "UNISEX"), sameAudience("MEN", "WOMEN"), sameAudience("KIDS", "UNISEX")]).toEqual([true, true, false, false]);
+  });
+  const usual = usualSizes([{ size: "L", gender: "MEN" }, { size: "M", gender: "MEN" }, { size: "M", gender: "MEN" }, { size: "32", gender: "MEN" }, { size: "S", gender: "WOMEN" }, { size: "4-5Y", gender: "KIDS" }]);
+  it("learns the usual size per audience and kind, never for children", () => {
+    expect(usualSizeAmong(usual, "MEN", ["S", "M", "L"])).toBe("M");
+    expect(usualSizeAmong(usual, "MEN", ["30", "32"])).toBe("32");
+    expect(usualSizeAmong(usual, "WOMEN", ["S", "M"])).toBe("S");
+    expect(usualSizeAmong(usual, "WOMEN", ["28", "30"])).toBeNull(); // a gift for him says nothing about her waist
+    expect(usualSizeAmong(usual, "KIDS", ["4-5Y"])).toBeNull();
+    expect(usualSizeAmong(usual, "MEN", ["Free Size"])).toBeNull();
+  });
+  it("sold out in their size counts against; an unknown size doesn't", () => {
+    const p = { gender: "MEN", variants: [{ size: "M", stock: 0 }, { size: "L", stock: 5 }] };
+    expect(sizeFit(usual, p)).toBeLessThan(1);
+    expect(sizeFit(new Map(), p)).toBe(1);
+  });
+});
+
+describe("newest interest first", () => {
+  const near = (id: string) => [{ productId: id, otherId: `${id}-like`, score: 1, support: 0 }];
+  const opts = { exclude: new Set<string>(), categoryOf: (id: string) => id };
+  it("puts what follows from the latest look ahead of an older one", () => {
+    expect(personalPicks([{ productId: "z", weight: 1 }, { productId: "a", weight: 1 }], near, opts)).toEqual(["z-like", "a-like"]);
+  });
+  it("ages each item within its own list: a last purchase isn't stale after many looks", () => {
+    const looks = [...Array(6)].map((_, i) => ({ productId: `look${i}`, weight: 1, rank: i }));
+    expect(personalPicks([...looks, { productId: "bought", weight: 1.5, rank: 0 }], near, opts)[0]).toBe("bought-like");
   });
 });

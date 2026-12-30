@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { AuthPanel } from "@/components/account/auth-panel";
-import { Heart, Menu, ShoppingBag, User, ChevronLeft, ChevronRight, Package, LifeBuoy, MessageCircle } from "lucide-react";
+import { Heart, Menu, ShoppingBag, User, ChevronLeft, ChevronRight, Package, LifeBuoy, MessageCircle, Smartphone } from "lucide-react";
 import { whatsappUrl } from "@/lib/config";
 import { Sheet } from "@/components/ui/sheet";
 import { useShop } from "./shop-provider";
+import { InstallAppButton } from "./app-install";
 import { useT } from "./i18n-provider";
 import type { NavCollection, NavItem } from "./mega-nav";
 
@@ -34,11 +35,11 @@ export function HeaderActions({ google = false, support }: { google?: boolean; s
           <AuthPanel next={pathname.startsWith("/login") || pathname.startsWith("/register") ? "/account" : pathname} google={google} support={support} />
         </div>
       </Sheet>
-      <Link href="/account/wishlist" className="relative hidden p-2.5 hover:bg-cloud sm:inline-flex" aria-label={t("nav.wishlist")}>
+      <Link href={user ? "/account/wishlist" : "/saved"} className="relative hidden p-2.5 hover:bg-cloud sm:inline-flex" aria-label={t("nav.wishlist")}>
         <Heart className="h-[21px] w-[21px]" strokeWidth={1.6} />
         {wishlist.size > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent" />}
       </Link>
-      <button onClick={openCart} className="relative p-2.5 hover:bg-cloud" aria-label={t("nav.bag", { n: cart.count })}>
+      <button onClick={openCart} className="relative p-3 hover:bg-cloud" aria-label={t("nav.bag", { n: cart.count })}>
         <ShoppingBag className="h-[21px] w-[21px]" strokeWidth={1.6} />
         {cart.count > 0 && (
           <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[10.5px] font-semibold text-white">
@@ -80,12 +81,13 @@ export function MobileNavButton({ nav, collections, hasSale = true, hasLooks = f
                 {collections.map((c) => <Link key={c.slug} onClick={close} href={`/collections/${c.slug}`} className="text-[15px] text-ink-soft">{c.name}</Link>)}
               </div>
             </div>
-            <div className="mt-auto space-y-3 border-t border-line px-5 py-6 text-[15px]">
+            <div className="mt-auto border-t border-line px-5 py-4 text-[15px] [&_a]:min-h-11">
               <Link onClick={close} href={user ? "/account" : "/login"} className="flex items-center gap-3"><User className="h-5 w-5" strokeWidth={1.6} /> {user ? t("nav.hi", { name: user.name.split(" ")[0] }) : t("nav.signInOrCreate")}</Link>
-              <Link onClick={close} href="/account/wishlist" className="flex items-center gap-3"><Heart className="h-5 w-5" strokeWidth={1.6} /> {t("nav.wishlist")}</Link>
+              <Link onClick={close} href={user ? "/account/wishlist" : "/saved"} className="flex items-center gap-3"><Heart className="h-5 w-5" strokeWidth={1.6} /> {t("nav.wishlist")}</Link>
               <Link onClick={close} href="/track" className="flex items-center gap-3"><Package className="h-5 w-5" strokeWidth={1.6} /> {t("nav.track")}</Link>
               <Link onClick={close} href="/help" className="flex items-center gap-3"><LifeBuoy className="h-5 w-5" strokeWidth={1.6} /> {t("nav.help")}</Link>
               <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3"><MessageCircle className="h-5 w-5" strokeWidth={1.6} /> {t("nav.whatsapp")}</a>
+              <InstallAppButton className="flex min-h-11 items-center gap-3"><Smartphone className="h-5 w-5" strokeWidth={1.6} aria-hidden /></InstallAppButton>
             </div>
           </div>
         ) : (

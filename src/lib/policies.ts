@@ -154,7 +154,7 @@ export const POLICIES: Policy[] = [
         "The site uses encrypted connections (HTTPS). Passwords are stored as one-way hashes, never in plain text. Staff see only the information their job needs, and every change staff make to orders, prices and stock is recorded in a permanent audit trail. Backups are encrypted in transit and kept in restricted storage.",
       ] },
       { id: "rights", title: "7. Your rights", blocks: [
-        "You can ask to see the personal information we hold about you, to correct it, or to delete it where we don't have to keep it by law. You can update most details yourself under Account → Profile and Addresses.",
+        "You can ask to see the personal information we hold about you, to correct it, or to delete it where we don't have to keep it by law. You can update most details yourself under Account → Profile and Addresses, and download your data or delete your account under Account → Profile.",
         `To make a request, contact us: ${contact}. We'll confirm who you are and reply within 15 days.`,
       ] },
       { id: "children", title: "8. Children", blocks: [

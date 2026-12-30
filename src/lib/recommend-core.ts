@@ -73,7 +73,7 @@ export function similarItems(items: Item[], perProduct = 12): Map<string, Link[]
     const list: Link[] = [];
     for (const b of items) {
       if (a.id === b.id) continue;
-      if (a.gender !== b.gender && a.gender !== "UNISEX" && b.gender !== "UNISEX") continue;
+      if (!sameAudience(a.gender, b.gender)) continue;
       const score = similarity(a, b);
       if (score >= 0.3) list.push({ productId: a.id, otherId: b.id, score, support: 0 });
     }
@@ -82,34 +82,117 @@ export function similarItems(items: Item[], perProduct = 12): Map<string, Link[]
   return out;
 }
 
+export type Interest = "viewed" | "saved" | "bought";
+
 /**
- * Personal picks from what someone bought, saved and viewed (newest first, so recent interest counts more):
- * each item's neighbours are added with weight × the link's score, already-bought products are dropped, and
- * one category can take at most `maxPerCategory` places so the row stays varied.
+ * How much a link counts, given what the person did with the product it starts from. Someone still looking at a
+ * shirt wants other shirts (SIMILAR); someone who bought it wants what goes with it (BOUGHT_WITH), not another.
+ * BOUGHT_WITH scores are on their own scale (confidence × lift), so they're divided by that product's best one.
  */
-export function personalPicks(
-  history: { productId: string; weight: number }[],
-  neighbours: (id: string) => Link[],
-  opts: { exclude: Set<string>; categoryOf: (id: string) => string | undefined; limit?: number; maxPerCategory?: number },
+export function linkWeight(interest: Interest, kind: "BOUGHT_WITH" | "SIMILAR", score: number, bestBought: number) {
+  const strength = kind === "SIMILAR" ? score : bestBought > 0 ? score / bestBought : 0;
+  const w = { viewed: { SIMILAR: 1, BOUGHT_WITH: 0.5 }, saved: { SIMILAR: 0.8, BOUGHT_WITH: 0.8 }, bought: { SIMILAR: 0.4, BOUGHT_WITH: 1 } }[interest][kind];
+  return w * strength;
+}
+
+/**
+ * Personal picks from what someone bought, saved and viewed. Each item's neighbours are added with weight ×
+ * recency × the link's score; `boost` then favours what suits the person (their size in stock, wanted now).
+ * Already-bought products are dropped, and one category can take at most `maxPerCategory` places so the row stays
+ * varied. `rank` is the item's place within its own list (0 = newest): a purchase isn't stale because the person
+ * also looked at twelve things since. Without it, the place in `history` counts.
+ */
+export function personalPicks<H extends { productId: string; weight: number; rank?: number }>(
+  history: H[],
+  neighbours: (id: string, from: H) => Link[],
+  opts: { exclude: Set<string>; categoryOf: (id: string) => string | undefined; boost?: (id: string) => number; limit?: number; maxPerCategory?: number },
 ) {
   const score = new Map<string, number>();
   history.forEach((h, i) => {
-    const recency = 1 / (1 + i * 0.25);
-    for (const l of neighbours(h.productId)) {
+    const recency = 1 / (1 + (h.rank ?? i) * 0.25);
+    for (const l of neighbours(h.productId, h)) {
       if (opts.exclude.has(l.otherId)) continue;
       score.set(l.otherId, (score.get(l.otherId) ?? 0) + h.weight * recency * l.score);
     }
   });
-  const perCat = new Map<string, number>();
-  const out: string[] = [];
-  for (const [id] of [...score].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
-    const c = opts.categoryOf(id) ?? "?";
-    if ((perCat.get(c) ?? 0) >= (opts.maxPerCategory ?? 3)) continue;
-    perCat.set(c, (perCat.get(c) ?? 0) + 1);
-    out.push(id);
-    if (out.length >= (opts.limit ?? 8)) break;
-  }
-  return out;
+  if (opts.boost) for (const [id, s] of score) score.set(id, s * opts.boost(id));
+  const ranked = [...score].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => id);
+  return capPerGroup(ranked, opts.categoryOf, opts.maxPerCategory ?? 3).slice(0, opts.limit ?? 8);
+}
+
+/** Keeps the order but lets each group (category) in at most `max` times. */
+export function capPerGroup<T>(ranked: T[], groupOf: (x: T) => string | undefined, max: number): T[] {
+  const seen = new Map<string, number>();
+  return ranked.filter((x) => {
+    const g = groupOf(x) ?? "?", n = seen.get(g) ?? 0;
+    seen.set(g, n + 1);
+    return n < max;
+  });
+}
+
+// ---------- what's wanted now ----------
+
+const HALF_LIFE = 14; // days: an order two weeks ago counts half as much as one today
+const NEW_DAYS = 30;
+const fade = (days: number) => 0.5 ** (Math.max(0, days) / HALF_LIFE);
+
+/**
+ * How wanted a product is right now. An order says far more than an add to bag, and that more than a look; all
+ * fade with age, so last year's best seller doesn't sit on top for ever. Multiplied down when most sizes are gone
+ * (most people who tap it would be disappointed).
+ */
+export function demand(p: { orders: number[]; stats: { daysAgo: number; views: number; adds: number }[]; sizesInStock: number /* 0–1 */ }) {
+  const d = p.orders.reduce((s, days) => s + fade(days), 0) + p.stats.reduce((s, x) => s + fade(x.daysAgo) * (x.adds * 0.2 + x.views * 0.01), 0);
+  return d * (0.4 + 0.6 * p.sizesInStock);
+}
+
+/** New products have no sales yet: they start level with a middling product and earn their place over 30 days. */
+export function trendScores(items: { id: string; demand: number; ageDays: number; sizesInStock: number }[]): Map<string, number> {
+  const sorted = items.map((i) => i.demand).filter((d) => d > 0).sort((a, b) => a - b);
+  const middle = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  return new Map(items.map((i) => {
+    const start = i.ageDays < NEW_DAYS && i.sizesInStock > 0 ? middle * (1 - Math.max(0, i.ageDays) / NEW_DAYS) : 0;
+    return [i.id, Math.round((i.demand + start) * 1000) / 1000];
+  }));
+}
+
+// ---------- who it's for ----------
+
+/** Men's goes with men's, women's with women's, unisex with either. */
+export const sameAudience = (a: string, b: string) => a === b || (a !== "KIDS" && b !== "KIDS" && (a === "UNISEX" || b === "UNISEX"));
+
+const sizeKind = (size: string) => (/^\d{2}$/.test(size) ? "waist" : /^(XXS|XS|S|M|L|XL|XXL|XXXL|2XL|3XL)$/i.test(size) ? "letter" : null);
+
+/**
+ * The size someone usually buys, per audience and kind of size (letters, waist), from their orders newest first.
+ * The most bought wins, recent orders counting more. Children grow out of sizes, so kids' sizes are never assumed.
+ */
+export function usualSizes(bought: { size: string; gender: string }[]): Map<string, string> {
+  const tally = new Map<string, Map<string, number>>();
+  bought.forEach((b, i) => {
+    const kind = sizeKind(b.size);
+    if (!kind || b.gender === "KIDS") return;
+    const key = `${b.gender}:${kind}`;
+    const t = tally.get(key) ?? new Map<string, number>();
+    t.set(b.size, (t.get(b.size) ?? 0) + 1 / (1 + i * 0.1));
+    tally.set(key, t);
+  });
+  return new Map([...tally].map(([k, t]) => [k, [...t].sort((a, b) => b[1] - a[1])[0][0]]));
+}
+
+/** Their usual size among these sizes, or null when it isn't known (never a guess across men's and women's). */
+export function usualSizeAmong(usual: Map<string, string>, gender: string, sizes: string[]): string | null {
+  if (gender === "KIDS") return null;
+  const kind = sizes.map(sizeKind).find(Boolean);
+  if (!kind) return null;
+  const size = usual.get(`${gender}:${kind}`) ?? usual.get(`UNISEX:${kind}`);
+  return size && sizes.includes(size) ? size : null;
+}
+
+/** 1 when the person can wear it today, or we don't know their size; well down when their size is sold out. */
+export function sizeFit(usual: Map<string, string>, p: { gender: string; variants: { size: string; stock: number }[] }) {
+  const size = usualSizeAmong(usual, p.gender, [...new Set(p.variants.map((v) => v.size))]);
+  return !size || p.variants.some((v) => v.size === size && v.stock > 0) ? 1 : 0.3;
 }
 
 /**

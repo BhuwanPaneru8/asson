@@ -1,4 +1,8 @@
 import type { HandbookPage } from "../types";
+import { AREAS, formatTarget, KPIS } from "../../lib/kpis-shared";
+
+// built from the same list as the KPIs page, so the two can't disagree
+const kpiTable = ["| Area | KPI | Target | Owner |", "|---|---|---|---|", ...KPIS.map((k) => `| ${AREAS.find((a) => a.key === k.area)!.label} | ${k.label} | ${formatTarget(k, k.target)} | ${k.owner} |`)].join("\n");
 
 export const OWNER: HandbookPage[] = [
   {
@@ -8,7 +12,7 @@ export const OWNER: HandbookPage[] = [
     summary: "The daily check, weekly review, monthly close and yearly plan that run the company from the system.",
     audience: ["owner", "ops-manager"],
     minutes: 6,
-    version: 1,
+    version: 2,
     related: ["operating-rhythm", "owner-kpis", "sys-today"],
     body: `## Daily (15 minutes)
 1. **Needs attention**: anything red or old? Who owns it?
@@ -19,6 +23,7 @@ export const OWNER: HandbookPage[] = [
 ## Weekly review (Monday, 60–90 minutes, with ops, buying, care, finance)
 | Item | Screen | Question |
 |---|---|---|
+| The numbers furthest from target | [KPIs](/admin/kpis), Weeks, last week | Why, who acts, and by when? |
 | Sales and margin vs target, by shop | Network, Budgets | Who's behind, why, what's the fix? |
 | Online: orders, conversion, delivery on time, refusals | Insights, Deliveries | Where are we losing customers? |
 | Stock: reorder signals, stock-outs, dead stock | Insights | What do we buy, move or mark down? |
@@ -49,28 +54,37 @@ Write three actions with owners and dates. Check last week's three first.
     summary: "The company's measures, their targets, where to see each, and who owns it.",
     audience: ["owner", "ops-manager", "buyer", "accountant", "marketing", "shop-manager"],
     minutes: 5,
-    version: 1,
+    version: 2,
     related: ["owner-rhythm", "welcome", "sys-insights"],
-    body: `| Area | Measure | Target | Where | Owner |
-|---|---|---|---|---|
-| Growth | Sales vs budget | 100%+ | Budgets, Network | Owner, shop managers |
-| Growth | Districts with a delivered order | 50+ of 77 in year 1 | Network, Insights | Ops, marketing |
-| Growth | Repeat customers within 6 months | 30%+ | Insights → customers | Marketing, care |
-| Online | Visit → order conversion | 2%+ | Insights → funnel | Marketing |
-| Online | Checkout start → order | 60%+ | Insights → funnel | Marketing |
-| Online | Searches that find something | 95%+ | Insights → searches | Marketing, buyer |
-| Profit | Gross margin | 45%+ | Finance | Buyer, owner |
-| Profit | Net profit by shop | Positive within 6 months of opening | Profit by shop | Owner, ops |
-| Stock | System vs physical count | 99.5%+ | Stock counts | Shop and warehouse managers |
-| Stock | Sell-through before markdown | 70%+ | Insights, Markdowns | Buyer |
-| Delivery | Delivered within promised days | 95%+ | Deliveries | Ops |
-| Delivery | COD refused at the door | 5% or less | Deliveries | Care, ops |
-| Returns | Returns by units | 8% or less | Insights | Buyer, care |
-| Service | Care cases answered before deadline | 95%+ | Customer care | Care lead |
-| Control | Days with a cash difference | 2% or less, each explained | Daily closing | Shop managers |
-| Control | Days locked on time | 100% | Daily closing | Shop managers |
-| People | New joiners onboarded within 30 days | 100% | Team onboarding | Managers |
-| Reliability | Website uptime | 99.9% monthly | System, UptimeRobot | Owner, developer |
+    open: [{ href: "/admin/kpis", label: "KPIs" }],
+    body: `The [KPIs page](/admin/kpis) shows every number we run the company by, with its target, its owner and what to do when it's off. The system works them out from its own records, so nobody types a figure.
+
+## How to use it
+1. **Every Monday**, open KPIs and choose Weeks, then last week. Read **Start here**: the numbers furthest from their target.
+2. For each one, the owner says why and what they'll do by next Monday. Write it in the weekly report.
+3. **In the first week of each month**, look at the finished month, with margin and profit.
+4. **Shop managers** see their own shop. Others can choose a shop from the list, or open a KPI to compare shops.
+
+| Status | What it means |
+|---|---|
+| **On target** | Leave it alone. Say well done. |
+| **Close** | Just short. Watch it next week. |
+| **Off target** | The owner acts now. |
+| **Can't judge yet** | Too few orders or cases, or the data has a gap. The page says which. |
+
+## The KPIs and their standard targets
+${kpiTable}
+
+The owner can change a target on the KPI's own page. The KPIs page always shows the target in use, and the Activity log shows who changed it.
+
+## Also watch
+These have no figure on the KPIs page yet.
+
+| Measure | Target | Where | Owner |
+|---|---|---|---|
+| Net profit by shop | Positive within 6 months of opening | Profit by shop | Owner, operations manager |
+| Sold at full price before markdown | 70% or more | Insights, Markdowns | Buyer |
+| Website working | 99.9% of the month | System, UptimeRobot | Owner, developer |
 
 > **Why:** what's measured and reviewed weekly improves. Each number has one owner, so it's always clear who acts.`,
   },

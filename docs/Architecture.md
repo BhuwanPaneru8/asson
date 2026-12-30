@@ -65,7 +65,8 @@ The [PRD](PRD.md) defines ten business systems. They map onto the codebase like 
 | Payments | eSewa, Khalti, COD, reconciliation | `lib/payments/*`, `app/api/payments/*`, `app/api/cron/payments` | 🟡 |
 | Orders and fulfilment | State machine, events, packing slip; waves, scan packing, courier manifests (hand-over ships every parcel in one transaction), failed deliveries and returns to origin, online size exchanges | `lib/orders.ts`, `lib/order-status.ts`, `lib/fulfilment.ts`, `lib/manifests.ts`, `lib/deliveries.ts`, `lib/exchanges.ts`, `actions/admin/orders.ts` | ✅ |
 | Inventory | Variant stock, ledger, adjustments | `Variant`, `InventoryLog`, `actions/admin/catalog.ts` | ✅ (weighted-average cost, see Procurement) |
-| Customers | Accounts, addresses, wishlist, reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
+| Recommendations and ranking | Nightly links between products and demand scores; personal picks, bought together, bag add-ons, buy again, usual size | `lib/recommend-core.ts` (pure rules), `lib/recommend.ts`, job `recommend.build`, `Product.trendScore` | ✅ |
+| Customers | Accounts, addresses, wishlist (on the phone until sign-in: `lib/saved.ts`), reviews | `lib/auth.ts`, `actions/account.ts`, `actions/auth.ts` | ✅ |
 | Workforce | Roles, permissions, approval PINs | `lib/permissions.ts` (single map), `requirePermission()` | ✅ |
 | POS | In-store selling, shifts, daily closing | `lib/pos.ts`, `actions/pos.ts`, `components/pos/`, `app/admin/pos`, `app/admin/closing` | ✅ incl. returns and exchanges |
 | Procurement | Suppliers, POs, goods receipt, landed and weighted-average costing, reorder suggestions | `actions/admin/purchasing.ts`, `lib/costing.ts`, `app/admin/purchasing`, `app/admin/suppliers` | ✅ |
@@ -317,6 +318,14 @@ Not built yet: **store credit spent online as a payment, not a discount**. It ne
 
 Dashboard, KPI pulse, scorecard and network reports count **orders taken** by order date (they show demand as it happens), so they don't add up to the P&L.
 
+### 8.4.1 Two-person rules
+
+`lib/two-person.ts`; rules in `ApprovalRule`, set by the owner at Admin → Approvals, off by default.
+
+- **Purchase orders:** value = goods + landed cost. Over the limit, the buyer creates an `ApprovalRequest`. The decision locks the order, checks the request's fingerprint (supplier, lines, landed cost) still matches, and places it in the same transaction. The buyer's other unapproved orders with that supplier in the last 7 days count towards the limit, under an advisory lock.
+- **Stock counts and payroll:** no request; approving refuses the person who submitted the count or last changed the payroll.
+- **The database holds the line too:** nobody approves their own request, a request is decided once, and requests and orders can't be deleted.
+
 ### 8.5 Configuration
 
 | Variable | Purpose |
@@ -351,6 +360,17 @@ Customer SMS rows are written in the same transaction as the order event (`queue
 - Server actions return `{ ok, error, fieldErrors }` for expected failures and log unexpected ones with context.
 - Route segments have `error.tsx` and `not-found.tsx`.
 - **Planned:** Sentry (errors), OpenTelemetry traces, uptime check on `/` and `/api/search/suggest`, alerts when the reconciliation job holds AMBIGUOUS payments.
+
+### 8.9 Company KPIs
+
+`lib/kpis-shared.ts` is the one list (definition, formula in words, target, owner, first step); the pages, target setting and the Handbook follow it. `lib/kpis.ts` works the figures out. The rules:
+
+- **A figure is a part and a whole**, never a bare percentage. Under a KPI's minimum it says "Not enough data", and it's judged as shown (94.96% shows 95% and meets 95%).
+- **Same rules as the books**: margin and profit come from `monthPl` (closed months as saved), shop sales from `netSalesAt`. If goods were sold without a purchase cost, the figure is shown but not judged.
+- **Delivered on time** counts each parcel in the period it was promised for, using today's delivery days for the district (the promise isn't stored on the order). A parcel past its day and not delivered is late; refused parcels are their own KPI.
+- **Profit is judged on finished months only**; margin, profit, returning customers and districts have no weekly figure.
+- **Figures about a moment** (best sellers in stock, stock that isn't selling, training) can't be worked out for the past: the daily job `kpis.snapshot` keeps them.
+- Company figures need `insights`, `finance` or every location; others see their own shops. Margin, profit and stock value need `finance`.
 
 ## 9. Deployment
 

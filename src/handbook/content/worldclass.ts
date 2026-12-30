@@ -61,7 +61,7 @@ The next page turns these into an ordered roadmap.`,
     summary: "The prioritised list of improvements, why each matters, who does what, and its size.",
     audience: ["owner"],
     minutes: 8,
-    version: 4,
+    version: 5,
     restricted: "system",
     related: ["worldclass-review", "owner-launch", "owner-switch-on"],
     body: `Ordered by risk to daily operations first, then growth. Size: **S** days, **M** 1–2 weeks, **L** several weeks.
@@ -83,7 +83,7 @@ The next page turns these into an ordered roadmap.`,
 | 8 | ✅ **Open-to-buy and allocation** (built 29 Dec 2026): buying budgets by season and category, with a warning when an order goes over; first allocation of new products to shops by store grade and size curve | Right depth in the right shops from day one | Developer + buyer | M |
 | 9 | **Online payments** (eSewa, Khalti, Fonepay) | Prepaid orders cut refusals and cash handling | Owner decision, developer | M (mostly built) |
 | 10 | ✅ **Gift cards** (built Dec 2026): sold at the till, spent in part or full in shops and online, balance check, refunds back to the card, what we owe shown in Finance. Left: the accountant confirms the treatment; selling them online waits for online payments (9) | Festival gifting | Developer + accountant | M |
-| 11 | **Customer data rights**: download or delete my data on request | Privacy law and trust | Developer | S |
+| 11 | ✅ **Customer data rights** (built 30 Dec 2026): download my data and delete my account, by the customer or the owner | Privacy law and trust | Developer | S |
 
 ## Tier 3: national dominance (new channels and depth)
 | # | Improvement | Why it matters | Who | Size |

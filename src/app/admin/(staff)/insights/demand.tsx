@@ -58,7 +58,7 @@ export async function Demand() {
           {radar.falling.map((r) => <li key={r.productId} className={row}>{pname(r)}<span className="shrink-0 tabular-nums text-danger">{pct(r.f.change)} · {r.stock} in stock</span></li>)}
         </Radar>
         <Radar title="Running out" icon={<Tag className="h-4 w-4 text-warn" />} empty={!radar.runningOut.length}>
-          {radar.runningOut.map((r) => <li key={r.productId} className={row}>{pname(r)}<span className={cn("shrink-0 tabular-nums", r.plan.urgent ? "font-medium text-danger" : "text-warn")}>{r.plan.daysLeft} days · reorder {r.plan.reorder}</span></li>)}
+          {radar.runningOut.map((r) => <li key={r.productId} className={row}>{pname(r)}<span className={cn("shrink-0 tabular-nums", r.plan.urgent ? "font-medium text-danger" : "text-warn")}>{r.plan.daysLeft} day{r.plan.daysLeft === 1 ? "" : "s"} · reorder {r.plan.reorder}</span></li>)}
         </Radar>
         <Radar title="Searched, found nothing" icon={<Search className="h-4 w-4 text-muted" />} empty={!radar.searches.length}>
           {radar.searches.map((s) => <li key={s.term} className={row}><span className="truncate">“{s.term}”</span><span className="shrink-0 tabular-nums text-muted">{s.times}× in 30 days</span></li>)}
@@ -109,7 +109,7 @@ function ForecastRow({ r }: { r: DemandRow }) {
       <td className={num}><span className="font-medium">{Math.round(r.f.total)}</span> <span className="text-[12px] text-muted">({Math.round(r.f.low)}–{Math.round(r.f.high)})</span></td>
       <td className="px-3 py-2"><Pill tone={tone}>{label}{r.f.change != null && r.f.trend !== "steady" ? ` ${pct(r.f.change)}` : ""}</Pill></td>
       <td className={num}>{r.stock}{r.onOrder ? <span className="block text-[12px] text-muted">+{r.onOrder} coming</span> : null}</td>
-      <td className={cn(num, r.plan.urgent && "font-medium text-danger")}>{r.plan.daysLeft == null ? "—" : `${r.plan.daysLeft} days`}{r.plan.runsOut && <span className="block text-[12px] font-normal text-muted">{formatDate(new Date(`${r.plan.runsOut}T00:00:00Z`))}</span>}</td>
+      <td className={cn(num, r.plan.urgent && "font-medium text-danger")}>{r.plan.daysLeft == null ? "—" : `${r.plan.daysLeft} day${r.plan.daysLeft === 1 ? "" : "s"}`}{r.plan.runsOut && <span className="block text-[12px] font-normal text-muted">{formatDate(new Date(`${r.plan.runsOut}T00:00:00Z`))}</span>}</td>
       <td className={cn(num, r.plan.reorder > 0 && "font-semibold")}>{r.plan.reorder || "—"}</td>
     </tr>
   );

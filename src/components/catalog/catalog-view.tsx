@@ -29,7 +29,7 @@ export async function CatalogView({
 }) {
   const [result, facets, { t }, search] = await Promise.all([listProducts(filters), getFacets(filters), getT(), filters.q ? searchProducts(filters.q) : null]);
   // nothing found: never a dead end, offer what others search for and what sells
-  const [trending, popular] = result.products.length === 0 && filters.q ? await Promise.all([trendingSearches(6), getProductRail("best", 8)]) : [[], []];
+  const [trending, popular] = result.products.length === 0 && filters.q ? await Promise.all([trendingSearches(6), getProductRail("trending", 8)]) : [[], []];
   // what shoppers look for (and don't find) — written after the response, never slows the page
   const bareMiss = result.total === 0 && isPlainSearch(filters);
   if (isPlainSearch(filters)) after(() => recordSearch(filters.q!, result.total));
@@ -59,12 +59,13 @@ export async function CatalogView({
         </div>
       )}
 
-      <div className="sticky top-[var(--header-offset)] motion-safe:transition-[top] motion-safe:duration-300 z-20 -mx-4 mb-6 flex items-center justify-between gap-3 border-y border-line bg-paper/95 px-4 py-3 backdrop-blur md:mx-0 md:px-0 lg:static lg:border-x-0 lg:bg-transparent">
-        <p className={cn("text-[14px] text-muted", !filters.q && "whitespace-nowrap")}>{t(result.total === 1 ? "cat.count1" : "cat.countN", { n: result.total.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */) })}{filters.q && <> {t("cat.for", { q: filters.q })}</>}</p>
+      {/* phones: the count, then Filter and Sort as two equal buttons that stay in reach; one line on desktop */}
+      <div className="contents lg:mb-6 lg:flex lg:items-center lg:justify-between lg:gap-3 lg:border-y lg:border-line lg:py-3">
+        <p className="mb-3 text-[14px] text-muted lg:mb-0">{t(result.total === 1 ? "cat.count1" : "cat.countN", { n: result.total.toLocaleString("en-IN" /* lakh grouping, as used in Nepal */) })}{filters.q && <> {t("cat.for", { q: filters.q })}</>}</p>
         {/* a search that found nothing has nothing to filter or sort: the empty state below suggests what to try */}
-        <div className={cn("flex min-w-0 items-center gap-2", bareMiss && "hidden")}>
+        <div className={cn("sticky top-[var(--header-offset)] z-20 -mx-4 mb-6 grid grid-cols-2 gap-2 border-y border-line bg-paper/95 px-4 py-2.5 backdrop-blur motion-safe:transition-[top] motion-safe:duration-300 md:-mx-8 md:px-8 lg:static lg:m-0 lg:flex lg:border-0 lg:bg-transparent lg:p-0", bareMiss && "hidden lg:hidden")}>
           <MobileFilterButton facets={facets} filters={filters} total={result.total} />
-          <SortSelect sorts={sorts} value={filters.sort ?? "featured"} />
+          <SortSelect sorts={sorts} value={filters.sort ?? (filters.q ? "relevance" : "featured")} />
         </div>
       </div>
 
@@ -93,7 +94,7 @@ export async function CatalogView({
               />
             ) : (
               <>
-                <ProductGrid products={result.products} />
+                <ProductGrid products={result.products} colors={filters.colors ?? search?.understood.colors} />
                 <Pagination page={result.page} pages={result.pages} />
               </>
             )}

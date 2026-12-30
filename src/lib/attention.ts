@@ -19,6 +19,9 @@ import { hiringToDo } from "./recruitment";
 // that deals with it. Only what the viewer can act on (by permission) and only at their locations (HQ sees all).
 // Nothing here changes anything; it's counts. Items with nothing to do aren't shown.
 
+/** The entries that are a yes or no someone is waiting for: Admin → Approvals lists them in one place. */
+export const DECISIONS = ["spend", "counts", "leave", "swaps", "noshow", "vacancies", "offers", "campaigns", "wholesale", "refunds-due"];
+
 export type Attention = { key: string; tone: "danger" | "warn"; text: string; href: string };
 
 const H = 3_600_000, DAY = 24 * H;
@@ -146,6 +149,13 @@ export async function attention(user: { id: string; role: string; permissions?: 
     const closed = !!close?.closedAt && (!close.reopenedAt || close.reopenedAt < close.closedAt);
     add("close", "warn", !closed && Number(today.slice(8)) > 10 ? 1 : 0, () => `${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${lastMonth}-15T00:00:00Z`))}'s books aren't closed yet`, "/admin/finance/close");
     add("credits", "warn", credits, (n) => `${s(n, "supplier credit")} for damaged goods owed over 30 days`, "/admin/payables");
+  })());
+
+  if (can(role, "approve.spend")) jobs.push((async () => {
+    add("spend", "danger", await db.approvalRequest.count({ where: { status: "PENDING", requestedById: { not: user.id } } }), (n) => `${s(n, "purchase order")} over the limit, waiting for approval`, "/admin/approvals");
+  })());
+  if (can(role, "inventory.adjust")) jobs.push((async () => {
+    add("counts", "warn", await db.stockCount.count({ where: here({ status: "SUBMITTED" as const }) }), (n) => `${s(n, "stock count")} to approve`, "/admin/counts");
   })());
 
   if (can(role, "dealers.credit")) jobs.push((async () => {

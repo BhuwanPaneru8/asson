@@ -142,18 +142,18 @@ export async function cashPosition(scope: Scope, now = new Date()): Promise<Cash
   const ids = scope.all ? null : scope.storeIds;
   const rows = await db.$queryRaw<{ storeId: string; name: string; kind: string; balance: number | null; entries: number; lastCountAt: Date | null; lastCountDiff: number | null; lastDepositOn: string | null; pending: number; pendingAmount: number | null; disputed: number; inTills: number | null }[]>`
     SELECT s."id" AS "storeId", s."name", s."kind"::text AS "kind",
-      (SELECT SUM(e."amount") FROM "CashEntry" e WHERE e."storeId" = s."id")::int AS "balance",
+      (SELECT SUM(e."amount") FROM "CashEntry" e WHERE e."storeId" = s."id")::float AS "balance",
       (SELECT COUNT(*) FROM "CashEntry" e WHERE e."storeId" = s."id")::int AS "entries",
       c."createdAt" AS "lastCountAt", c."amount" AS "lastCountDiff",
       (SELECT MAX(d."depositedOn") FROM "BankDeposit" d WHERE d."storeId" = s."id") AS "lastDepositOn",
       (SELECT COUNT(*) FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'RECORDED')::int AS "pending",
-      (SELECT SUM(d."amount") FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'RECORDED')::int AS "pendingAmount",
+      (SELECT SUM(d."amount") FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'RECORDED')::float AS "pendingAmount",
       (SELECT COUNT(*) FROM "BankDeposit" d WHERE d."storeId" = s."id" AND d."status" = 'DISPUTED')::int AS "disputed",
       (SELECT SUM(sh."openingFloat"
           + COALESCE((SELECT SUM(t."amount") FROM "Tender" t JOIN "Order" o ON o."id" = t."orderId" WHERE o."shiftId" = sh."id" AND t."method" = 'CASH'), 0)
           + COALESCE((SELECT SUM(g."initialValue") FROM "GiftCard" g WHERE g."shiftId" = sh."id" AND g."paidBy" = 'CASH' AND g."voidedAt" IS NULL), 0)
           - COALESCE((SELECT SUM(r."refundAmount" - r."giftCardAmount") FROM "Return" r WHERE r."shiftId" = sh."id" AND r."refundMethod" = 'CASH'), 0))
-        FROM "Shift" sh WHERE sh."storeId" = s."id" AND sh."status" = 'OPEN')::int AS "inTills"
+        FROM "Shift" sh WHERE sh."storeId" = s."id" AND sh."status" = 'OPEN')::float AS "inTills"
     FROM "Store" s
     LEFT JOIN LATERAL (SELECT e."createdAt", CASE WHEN e."kind" = 'OPENING' THEN 0 ELSE e."amount" END AS "amount" FROM "CashEntry" e WHERE e."storeId" = s."id" AND e."kind" IN ('COUNT', 'OPENING') ORDER BY e."createdAt" DESC LIMIT 1) c ON TRUE
     WHERE s."active" AND (${ids}::text[] IS NULL OR s."id" = ANY(${ids}::text[]))

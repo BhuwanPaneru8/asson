@@ -20,7 +20,8 @@ export default async function ShippingLabel({ params }: { params: Promise<{ id: 
   const number = formatOrderNumber(order.number);
   const cod = order.paymentMethod === "COD" && order.paymentStatus !== "PAID";
   return (
-    <div>
+    <div className="overflow-x-auto">
+      <h1 className="sr-only">Shipping label {number}</h1>
       <div className="mx-auto flex h-[150mm] w-[100mm] flex-col border-2 border-black bg-white p-[4mm] font-sans text-black print:border-0">
         <div className="flex items-start justify-between border-b-2 border-black pb-[2mm]">
           <div className="text-[9pt] leading-tight"><p className="font-display text-[16pt] leading-none">{store.name.toLowerCase()}.</p><p>{store.storeAddress}</p><p>{store.supportPhone}</p></div>

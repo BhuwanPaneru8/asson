@@ -60,7 +60,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
 
       <div className="stat-strip stat-strip-5">
         {[
-          ["Store sales", formatPrice(s.store.net), `${s.store.transactions} transactions · ${s.store.units} units`],
+          ["Store sales", formatPrice(s.store.net), `${s.store.transactions} transaction${s.store.transactions === 1 ? "" : "s"} · ${s.store.units} unit${s.store.units === 1 ? "" : "s"}`],
           ["Discounts", formatPrice(s.store.discounts), `${s.discounts.length} discounted sales`],
           ["Online orders", formatPrice(s.online.total), `${s.online.orders} orders placed`],
           ["Cash expected", formatPrice(s.cash.expected), `float ${formatPrice(s.cash.floats)} + sales ${formatPrice(s.cash.sales)}${s.cash.pickups ? ` + pickups ${formatPrice(s.cash.pickups)}` : ""}${s.cash.giftCards ? ` + gift cards ${formatPrice(s.cash.giftCards)}` : ""} − refunds ${formatPrice(s.cash.refunds ?? 0)}`],

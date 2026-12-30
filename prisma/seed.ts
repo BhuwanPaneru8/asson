@@ -169,12 +169,13 @@ async function main() {
   // issued invoices and credit notes can't be deleted (triggers): TRUNCATE them and their prints/CBMS outbox, and restart numbering
   await db.$executeRawUnsafe(`TRUNCATE "CbmsSync", "InvoicePrint", "CreditNote", "TaxInvoice", "InvoiceSeries"`);
   // refunds can't be deleted either; attempt counters from an earlier run mustn't lock the demo accounts out
-  await db.$executeRawUnsafe(`TRUNCATE "Refund", "RateLimit"`);
+  await db.$executeRawUnsafe(`TRUNCATE "Refund", "RateLimit", "ApprovalRequest", "ApprovalRule"`);
   // closed months and filed VAT returns lock expenses, bills and payments (triggers): clear them before wiping
   await db.monthClose.deleteMany();
   await db.vatReturn.deleteMany();
   await db.fiscalYearClose.deleteMany();
   await db.$transaction([
+    db.$executeRaw`SET LOCAL asson.wipe = 'on'`, // orders can't be deleted otherwise (trigger)
     // own production first: it points at products, suppliers and locations
     db.productionReceipt.deleteMany(), db.materialLog.deleteMany(), db.productionLine.deleteMany(), db.productionOrder.deleteMany(),
     db.bomLine.deleteMany(), db.materialStock.deleteMany(), db.material.deleteMany(),
@@ -192,7 +193,7 @@ async function main() {
     db.returnItem.deleteMany(), db.return.deleteMany(), db.goodsReceiptItem.deleteMany(), db.goodsReceipt.deleteMany(),
     db.purchaseOrderItem.deleteMany(), db.purchaseOrder.deleteMany(), db.supplier.deleteMany(), db.expense.deleteMany(),
     db.posException.deleteMany(), db.posDevice.deleteMany(),
-    db.orderEvent.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
+    db.orderEvent.deleteMany(), db.orderAllocation.deleteMany(), db.orderItem.deleteMany(), db.tender.deleteMany(), db.payment.deleteMany(), db.order.deleteMany(), db.codRemittance.deleteMany(),
     db.application.deleteMany(), db.vacancy.deleteMany(),
     db.campaign.deleteMany(), db.consentEvent.deleteMany(), db.marketingConsent.deleteMany(),
     db.staffLocation.deleteMany(), db.look.deleteMany(), db.dayClose.deleteMany(), db.shift.deleteMany(), db.stockTransfer.deleteMany(),

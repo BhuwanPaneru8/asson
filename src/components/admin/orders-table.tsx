@@ -68,7 +68,7 @@ export function OrdersTable({ orders, page, pages, total }: { orders: Row[]; pag
         </table>
       </div>
       <AdminPager page={page} pages={pages} href={href} />
-      <p className="sr-only">{total} orders</p>
+      <p className="sr-only">{total} order{total === 1 ? "" : "s"}</p>
     </>
   );
 }

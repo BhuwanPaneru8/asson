@@ -49,8 +49,11 @@ One box: **mobile number or email**. Then the right next step: password; a one-t
 
 For a reset request: **call or WhatsApp the number on the account** to check it's really them, then send a one-time link from Customers → Reset link (24 hours) and close the case. Never send a link to a different number or email than the one on the account without checking with a manager.
 
+## The wishlist without an account
+Anyone can tap a heart. Without an account the items stay **on that phone only**; when the customer signs in they move into the account. If someone says their wishlist is gone, ask whether they saved it on another phone or cleared their browser before signing in: we can't bring those back.
+
 ## The account
-Orders, addresses, wishlist, loyalty points and tier, referral code, back-in-stock and price-drop alerts, details.
+Recent orders, **Buy it again** (the same piece in the same colour and size, if it's in stock), addresses, wishlist, loyalty points and tier, referral code, back-in-stock and price-drop alerts, details.
 
 ## What customers can do themselves
 | When | What |
@@ -76,7 +79,7 @@ Returns are accepted within **7 days** of delivery: unworn, unwashed, unaltered,
     version: 1,
     related: ["shop-overview"],
     body: `## Installing the app (no app store)
-- **Customers**: on Android, "Get the app" in the footer opens the install prompt. On iPhone, tap Share in Safari, then **Add to Home Screen**. The Asson icon opens the shop like an app. Long-press it on Android for shortcuts: Shop, Bag, Orders, Track.
+- **Customers**: on Android, "Get the app" in the footer, the menu or after placing an order opens the install prompt. On iPhone, tap Share in Safari, then **Add to Home Screen**. The Asson icon opens the shop like an app. Long-press it on Android for shortcuts: New in, Bag, Orders, Track.
 - **Staff**: open /admin on your phone and install it the same way. It installs as **Asson Admin** (terracotta icon), separate from the shop app.
 
 ## Nepali (नेपाली)

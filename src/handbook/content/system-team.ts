@@ -228,6 +228,14 @@ The Handbook explains how things work. Training is the short, signed version of 
 - **Works at**: the locations they can act at. Tills, stock moves, closing and counts only work at their own locations.
 - Owner-only permissions (Team & access, System) can't be given to anyone else.
 
+## Two-person rules
+[Approvals](/admin/approvals) is one page for every yes or no that's waiting. At the bottom, the owner sets three rules, all **off** until you switch them on:
+- **Purchase orders** above an amount need a second person. To let someone besides you say yes, give them "Approve purchase orders over the limit" here. They can never approve their own.
+- **Stock counts** that change stock by more than an amount need a different person to approve them.
+- **Payroll** needs a different person to approve it than the one who prepared it.
+
+The owner is never blocked by these. Suggested amounts are in [Decision rights and approval limits](/admin/handbook/strat-governance).
+
 ## Two-step sign-in
 - **Managers and owners always need it.** A new manager sets it up straight after choosing their password from the invite link, before they see any staff page. Their row shows **Two-step required, not set up** until they do, then **Two-step on**.
 - **Require two-step sign-in** (tick box on someone's row): for cashiers or staff you want to protect too, for example anyone who handles cash, refunds or customer data. It applies at their next click: they sign in again and set it up.

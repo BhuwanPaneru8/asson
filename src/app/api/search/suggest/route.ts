@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
-import { getCategoryTree, searchCompletions, searchProducts, SEARCH_VERSION } from "@/lib/catalog";
+import { getCategoryCovers, getCategoryTree, searchCompletions, searchProducts, SEARCH_VERSION } from "@/lib/catalog";
 import { trendingSearches } from "@/lib/search-stats";
 import { withinMemoryLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
@@ -37,9 +37,16 @@ const suggest = unstable_cache(
   { tags: ["products"], revalidate: 300 },
 );
 
+/** Before anything is typed: categories with a photo, a few from each audience in turn, to tap instead of type. */
+async function browse(limit = 9) {
+  const [tree, covers] = await Promise.all([getCategoryTree(), getCategoryCovers()]);
+  const rows = tree.flatMap((r) => r.children.map((c, i) => ({ i, name: c.name, nameNe: c.nameNe, slug: c.slug, parent: r.name, parentNe: r.nameNe, image: covers[c.id] ?? null }))).filter((c) => c.image);
+  return rows.sort((a, b) => a.i - b.i).slice(0, limit).map(({ name, nameNe, slug, parent, parentNe, image }) => ({ name, nameNe, slug, parent, parentNe, image }));
+}
+
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 80);
-  if (q.length === 0) return NextResponse.json({ trending: await trendingSearches(6) }, { headers: { "Cache-Control": "public, max-age=300" } });
+  if (q.length === 0) return NextResponse.json({ trending: await trendingSearches(6), browse: await browse() }, { headers: { "Cache-Control": "public, max-age=300" } });
   // one letter: just ways to finish the word, like a shop assistant who's heard it before
   if (q.length === 1) return NextResponse.json({ products: [], categories: [], completions: await searchCompletions(q, 6) }, { headers: { "Cache-Control": "public, max-age=300" } });
   const ip = clientIp(req.headers);

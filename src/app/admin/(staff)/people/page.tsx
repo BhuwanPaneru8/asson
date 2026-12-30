@@ -37,7 +37,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="People" description="Who's working now, leave waiting for you, entries to fix, and each person's month: the record payroll is built on." />
-      {missed > 0 && <Step to="next" href="/admin/people/absences"><span className="font-medium">{missed} missed shift{missed === 1 ? "" : "s"} to decide:</span> unpaid, leave or worked. Payroll waits for these.</Step>}
+      {missed > 0 && <Step to="next" href="/admin/people/absences"><span className="font-medium">{missed} missed shift{missed === 1 ? "" : "s"} to decide<span className="hidden sm:inline">:</span></span><span className="hidden sm:inline"> unpaid, leave or worked. Payroll waits for these.</span></Step>}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title={`Working now (${inNow.length})`}>
           {!inNow.length ? <p className="p-5 text-[13.5px] text-muted">Nobody is clocked in at your locations.</p> : (

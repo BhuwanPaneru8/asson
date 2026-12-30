@@ -8,7 +8,7 @@ export const SYSTEM_GROW: HandbookPage[] = [
     summary: "Reorder signals, dead stock, size and colour profit, searches, the funnel, customers, forecast and KPI pulse.",
     audience: ["buyer", "owner", "ops-manager", "marketing"],
     minutes: 8,
-    version: 1,
+    version: 2,
     restricted: "insights",
     open: [{ label: "Insights", href: "/admin/insights" }],
     related: ["sys-purchasing", "sys-transfers", "sys-coupons-markdowns", "owner-kpis"],
@@ -32,6 +32,8 @@ Each day: **product views → added to bag → checkout visits → orders**, wit
 New and **repeat customers**, revenue from repeaters, **lifetime value**, cohorts (how each month's new customers keep buying) and **RFM segments** (how recently, how often and how much they buy: champions, loyal, at risk, lost).
 
 ## KPI pulse
+The pulse looks at yesterday. For targets, owners and history by week or month, use the [KPIs page](/admin/kpis).
+
 Every key number against its usual level **for that weekday** (Saturdays are different from Tuesdays). Unusual moves are flagged on Needs attention, with a month-end forecast.
 
 > **Why:** world-class retailers buy from data, not opinion. Buying the right sizes in the right depth is the biggest lever on profit we have.`,
@@ -43,11 +45,21 @@ Every key number against its usual level **for that weekday** (Saturdays are dif
     summary: "Customer records, how points and tiers work, birthdays, refer-a-friend and back-in-stock alerts.",
     audience: ["care", "cashier", "shop-manager", "marketing", "owner", "ops-manager"],
     minutes: 5,
-    version: 1,
+    version: 2,
     open: [{ label: "Customers", href: "/admin/customers" }],
     related: ["sys-pos", "shop-account", "sys-insights"],
     body: `## Customer records
 Customers lists everyone who has an account or ordered: orders, lifetime spend, last order, joined date. Search by name, email or phone. Store sales link to a customer by their **mobile number**, so one person's shop and online purchases are together.
+
+Click a name for **everything about that customer on one page**: what they spent after returns, orders (guest orders from the same mobile number too), returns, refunds still to send, parcels that came back, care cases, points, addresses, reviews, and whether they agreed to offers by SMS. Read it before you call them back. Under **Notes**, write what the next colleague should know (sizes, a promise made). Notes can't be edited, and the customer can ask to see them, so write facts, kindly.
+
+## A copy of their data, or deleting the account
+Customers do both themselves under **Account → Profile**. If they ask us instead, the owner does it on the customer's page under **Privacy**, within 15 days, after checking it's really them: call the number on the account.
+
+- **Deleted for good:** name, contact and sign-in details, addresses, birthday, wishlist, points, alerts and our notes.
+- **Kept:** orders, invoices, refunds and what was written in care requests. The law requires order and tax records.
+- **Not yet:** the system refuses while an order is on its way, a refund is due or a care request is open.
+- Unused gift cards and store credit codes still work, so ask the customer to save them first.
 
 ## Loyalty points
 | Rule | How it works |
@@ -150,6 +162,10 @@ A **look** is an outfit styled from our own products, with a photo and a short s
 
 ## Recommendations (automatic)
 Rebuilt every night from real orders: **bought together**, **similar products**, **recommended for you**, and **complete your order** in the bag (with how much more for free delivery). Nobody maintains these by hand.
+
+How it chooses: what the customer **bought** counts most towards what goes with it, what they **saved or looked at** towards similar pieces. Women's pieces aren't suggested under men's (and the other way round), sold-out pieces are left out, and pieces in stock in the customer's usual size come first. New visitors see **Popular right now**: pieces customers have really bought, led by what is being ordered, added to bags and viewed now (an order two weeks ago counts half as much as one today).
+
+> **Rule:** only true reasons to buy. No invented "3 people are looking", fake countdowns or made-up stock numbers.
 
 ## Reviews
 Customers who received an item can review it with a rating and fit feedback ("true to size"). Reviews shows them all; **hide** reviews that break the guidelines (abuse, personal data, spam). Ratings recalculate automatically. Never hide a review just because it's negative: answer the problem instead.`,

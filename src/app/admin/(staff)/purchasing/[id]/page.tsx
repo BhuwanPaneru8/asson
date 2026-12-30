@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { scopeFor, canActAt } from "@/lib/scope";
+import { approvalNo } from "@/lib/two-person-shared";
 import { formatDateTime } from "@/lib/utils";
 import { landedUnitCost } from "@/lib/costing";
 import { checkOrder } from "@/lib/open-to-buy";
@@ -25,6 +26,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
     },
   });
   if (!po) notFound();
+  const approval = await db.approvalRequest.findUnique({ where: { openKey: `PURCHASE_ORDER:${po.id}` }, select: { id: true, number: true, requestedById: true } });
   const people = await db.user.findMany({ where: { id: { in: [po.createdById, ...po.receipts.map((r) => r.receivedById)] } }, select: { id: true, name: true } });
   const who = (id: string) => people.find((p) => p.id === id)?.name ?? "—";
   const [main, locations, scope] = await Promise.all([defaultReceivingLocation(), getLocations(), scopeFor(me)]);
@@ -43,6 +45,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           id: po.id, number: `PO-${String(po.number).padStart(5, "0")}`, status: po.status, supplier: po.supplier.name,
           notes: po.notes ?? "", landedCost: po.landedCost, expectedAt: po.expectedAt ? po.expectedAt.toISOString().slice(0, 10) : "",
           createdBy: who(po.createdById), createdAt: po.createdAt.toISOString(),
+          approval: approval && { id: approval.id, no: approvalNo(approval.number), mine: approval.requestedById === me.id },
           items: po.items.map((i) => ({
             id: i.id, variantId: i.variantId, sku: i.variant.sku, name: i.variant.product.name, color: i.variant.color, size: i.variant.size,
             quantityOrdered: i.quantityOrdered, quantityReceived: i.quantityReceived, quantityDamaged: i.quantityDamaged, unitCost: i.unitCost,

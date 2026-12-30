@@ -35,6 +35,7 @@ async function addToCartImpl(input: { variantId: string; quantity?: number }): P
   await db.cart.update({ where: { id: cartId }, data: { updatedAt: new Date() } });
   const productId = variant.product.id;
   if (!isBot((await headers()).get("user-agent"))) after(() => recordFunnel("add", productId));
+  refresh(); // the first add refreshes by itself (it sets the bag cookie); later ones need this or the count and totals stay old
   if (capped < desired) return { ok: true, message: `Only ${capped} available — we've added the maximum.` };
   return { ok: true };
 }

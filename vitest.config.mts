@@ -30,6 +30,7 @@ export default defineConfig({
           setupFiles: ["tests/support/next-mocks.ts"],
           fileParallelism: false, // tests share one database
           testTimeout: 30_000,
+          hookTimeout: 30_000, // each test starts by emptying every table: slow on a busy CI machine
         },
       },
     ],

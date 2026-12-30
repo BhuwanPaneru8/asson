@@ -1,4 +1,5 @@
 import "server-only";
+import { requireSecondPerson } from "./two-person";
 import { createForRun } from "./statutory";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -76,7 +77,7 @@ type Prior = Map<string, { gross: number; ssfEmployee: number; ssfEmployer: numb
 /** The fiscal year's earlier payslips per person, for the last month's settlement. Every earlier run must be
  * approved or paid: settling against a draft would be settling against numbers that can still change. */
 async function priorInYear(tx: Tx, fiscalYear: string, month: string): Promise<Prior> {
-  const runs = await tx.payrollRun.findMany({ where: { fiscalYear, month: { lt: month } }, select: { month: true, status: true } });
+  const runs = await tx.payrollRun.findMany({ where: { fiscalYear, month: { lt: month } }, orderBy: { month: "asc" }, select: { month: true, status: true } });
   const open = runs.filter((r) => r.status === "DRAFT").map((r) => r.month);
   if (open.length) throw new PayrollError(`Approve ${open.join(", ")} first: ${month} settles the year's tax against every earlier month.`);
   const slips = await tx.payslip.findMany({ where: { run: { fiscalYear, month: { lt: month } } }, select: { userId: true, gross: true, ssfEmployee: true, ssfEmployer: true, incomeTax: true } });
@@ -129,6 +130,7 @@ export async function buildRun(tx: Tx, owner: Actor, month: string, today = ktmD
     keep.add(e.userId);
   }
   await tx.payslip.deleteMany({ where: { runId: r.id, userId: { notIn: [...keep] } } });
+  await tx.payrollRun.update({ where: { id: r.id }, data: { preparedById: owner.id } });
   await audit(tx, owner, { action: run ? "payroll.rebuild" : "payroll.create", entity: ["PayrollRun", r.id], summary: `Payroll ${month} ${run ? "rebuilt" : "drafted"} for ${keep.size} person(s)` });
   return r.id;
 }
@@ -146,6 +148,7 @@ export async function adjustSlip(tx: Tx, owner: Actor, slipId: string, d: { bonu
   const prior = s.run.month === lastMonthOf(s.run.fiscalYear) ? (await priorInYear(tx, s.run.fiscalYear, s.run.month)).get(s.userId) : null;
   const fields = prior !== null ? settle(slipFields(c), prior, s, year) : slipFields(c);
   await tx.payslip.update({ where: { id: slipId }, data: { bonus: d.bonus, extraUnpaidDays: d.extraUnpaidDays, unpaidDays, note: d.note || null, ...fields } });
+  await tx.payrollRun.update({ where: { id: s.run.id }, data: { preparedById: owner.id } });
   await audit(tx, owner, { action: "payroll.adjust", entity: ["Payslip", slipId], summary: `${s.user.name} ${s.run.month}: bonus ${formatPrice(d.bonus)}, ${d.extraUnpaidDays} extra unpaid day(s)${d.note ? ` (${d.note})` : ""}` });
 }
 
@@ -153,6 +156,7 @@ export async function approveRun(tx: Tx, owner: Actor, month: string) {
   const r = await tx.payrollRun.findUnique({ where: { month }, include: { _count: { select: { slips: true } } } });
   if (!r) throw new PayrollError("No payroll for that month.");
   if (!r._count.slips) throw new PayrollError("Nobody is on this payroll.");
+  await requireSecondPerson(tx, owner, "PAYROLL", r.preparedById ?? r.createdById, null);
   // every no-show in the month decided, and the draft built on those decisions
   const absences = await absencesForPayroll(tx, month);
   if (absences.open) throw new PayrollError(`${absences.open} missed shift(s) in ${month} still to decide (People → Absences). Decide them, then rebuild.`);

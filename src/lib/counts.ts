@@ -1,4 +1,5 @@
 import "server-only";
+import { requireSecondPerson } from "./two-person";
 import type { Prisma } from "@prisma/client";
 import { audit, type AuditActor } from "./audit";
 import { moveStock } from "./stock";
@@ -112,6 +113,9 @@ export async function approveCount(tx: Tx, actor: Actor, countId: string, note?:
   const c = await tx.stockCount.findUnique({ where: { id: countId }, include: { store: { select: { name: true } }, lines: { where: { counted: { not: null } }, include: { variant: { select: { sku: true, costPrice: true } } } } } });
   if (!c) throw new CountError("Count not found.");
   if (c.status !== "SUBMITTED") throw new CountError("Only a submitted count can be approved.");
+  const changed = c.lines.filter((l) => variance(l));
+  // gains and losses add up here: a hidden loss "balanced" by a gain is still a big change
+  await requireSecondPerson(tx, actor, "STOCK_COUNT", c.submittedById, changed.some((l) => l.variant.costPrice == null) ? null : changed.reduce((s, l) => s + Math.abs(variance(l)) * l.variant.costPrice!, 0));
   const res = await tx.stockCount.updateMany({ where: { id: countId, status: "SUBMITTED" }, data: { status: "APPROVED", approvedById: actor.id, approvedAt: new Date(), ...(note ? { note: [c.note, `Approval: ${note}`].filter(Boolean).join("\n").slice(0, 1000) } : {}) } });
   if (!res.count) throw new CountError("This count was just approved or cancelled by someone else.");
   let plus = 0, minus = 0, value = 0, capped = 0;
