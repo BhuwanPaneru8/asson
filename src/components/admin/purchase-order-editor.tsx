@@ -6,11 +6,12 @@ import { Plus, Search, Trash2, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { purchasingLookup, receiveGoods, savePurchaseOrder, setPurchaseOrderStatus } from "@/actions/admin/purchasing";
 import type { VariantHit } from "@/lib/pos";
+import { askPurchaseApproval, withdrawApproval } from "@/actions/admin/approvals";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
 import { Card, Pill } from "./ui";
 
 type Item = { id?: string; variantId: string; sku: string; name: string; color: string; size: string; quantityOrdered: number; quantityReceived: number; quantityDamaged: number; unitCost: number; landedUnitCost?: number };
-type PO = { id: string; number: string; status: "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED"; supplier: string; notes: string; landedCost: number; expectedAt: string; createdBy: string; createdAt: string; items: Item[] };
+type PO = { id: string; number: string; status: "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED"; supplier: string; notes: string; landedCost: number; expectedAt: string; createdBy: string; createdAt: string; items: Item[]; /** waiting for a second person */ approval: { id: string; no: string; mine: boolean } | null };
 
 const rs = (paisa: number) => (paisa / 100).toString();
 const toPaisa = (s: string) => Math.round((Number(s.replace(/[^\d.]/g, "")) || 0) * 100);
@@ -26,6 +27,8 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
   const [counts, setCounts] = useState<Record<string, { good: string; damaged: string }>>({});
   const [grnNote, setGrnNote] = useState("");
   const [into, setInto] = useState(locations[0]?.id ?? "");
+  const [over, setOver] = useState<string | null>(null); // why this person can't place it alone
+  const [askNote, setAskNote] = useState("");
   const [pending, start] = useTransition();
 
   const editable = po.status === "DRAFT" || po.status === "ORDERED" || po.status === "PARTIALLY_RECEIVED";
@@ -54,8 +57,16 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
     if (to === "CANCELLED" && !confirm("Cancel this purchase order?")) return;
     if (to === "ORDERED") { const s = await savePurchaseOrder(draftInput()); if (!s.ok) { toast.error(s.error); return; } }
     const r = await askIfOver((acceptOverBudget) => setPurchaseOrderStatus(po.id, to, { acceptOverBudget }), "Place the order anyway? This is recorded in the activity log.");
+    if (r && !r.ok && r.needsApproval) { setOver(r.error); return; }
     if (r?.ok) toast.success(to === "ORDERED" ? "Order placed with supplier" : "Cancelled"); else if (r) toast.error(r.error);
   });
+  const ask = () => start(async () => {
+    const s = await savePurchaseOrder(draftInput());
+    if (!s.ok) { toast.error(s.error); return; }
+    const r = await askIfOver((acceptOverBudget) => askPurchaseApproval(po.id, { note: askNote, acceptOverBudget }), "Ask for approval anyway?");
+    if (r?.ok) { toast.success("Sent for approval"); setOver(null); setAskNote(""); } else if (r) toast.error(r.error);
+  });
+  const withdraw = () => start(async () => { const r = await withdrawApproval(po.approval!.id); if (r.ok) toast.success("Request withdrawn"); else toast.error(r.error); });
   const receive = () => start(async () => {
     const lines = items.filter((i) => i.id).map((i) => ({ poItemId: i.id!, quantity: Number(counts[i.variantId]?.good || 0), damaged: Number(counts[i.variantId]?.damaged || 0) }));
     const r = await receiveGoods({ poId: po.id, storeId: into || undefined, note: grnNote, lines });
@@ -71,10 +82,26 @@ export function PurchaseOrderEditor({ po, locations }: { po: PO; locations: { id
         </div>
         <div className="flex gap-2">
           {anyReceived && <Link href={`/admin/labels?po=${po.id}`} className="flex h-10 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13.5px] hover:border-ink"><Tag className="h-4 w-4" /> Labels for received</Link>}
-          {po.status === "DRAFT" && <button onClick={() => status("ORDERED")} disabled={pending} className="h-10 rounded-md bg-ink px-4 text-[13.5px] font-medium text-white">Place order</button>}
+          {po.status === "DRAFT" && !po.approval && !over && <button onClick={() => status("ORDERED")} disabled={pending} className="h-10 rounded-md bg-ink px-4 text-[13.5px] font-medium text-white">Place order</button>}
           {editable && !anyReceived && <button onClick={() => status("CANCELLED")} disabled={pending} className="h-10 rounded-md px-3 text-[13.5px] text-danger hover:bg-danger-soft">Cancel PO</button>}
         </div>
       </div>
+
+      {po.approval && po.status === "DRAFT" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-warn-soft px-4 py-3 text-[14px] text-warn">
+          <span>Waiting for approval ({po.approval.no}). Changing the items or costs withdraws the request.</span>
+          {po.approval.mine ? <button onClick={withdraw} disabled={pending} className="underline underline-offset-4">Withdraw</button> : <Link href="/admin/approvals" className="underline underline-offset-4">Open Approvals</Link>}
+        </div>
+      )}
+      {over && !po.approval && po.status === "DRAFT" && (
+        <div role="alert" className="space-y-3 rounded-md bg-warn-soft px-4 py-3 text-[14px]">
+          <p className="text-warn">{over}</p>
+          <div className="flex flex-wrap gap-2">
+            <input value={askNote} onChange={(e) => setAskNote(e.target.value)} maxLength={300} aria-label="Why it's needed" placeholder="Why it's needed (optional)" className="h-10 min-w-0 flex-1 basis-56 rounded-md border border-line bg-white px-3 outline-none focus:border-ink" />
+            <button onClick={ask} disabled={pending} className="h-10 rounded-md bg-ink px-4 font-medium text-white">Ask for approval</button>
+          </div>
+        </div>
+      )}
 
       <Card title={`Items · ${items.reduce((s, i) => s + i.quantityOrdered, 0)} units · goods ${formatPrice(goods)}`}>
         {editable && (

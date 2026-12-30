@@ -25,6 +25,7 @@ export type Permission =
   | "closing"
   | "approve.discount"
   | "approve.return"
+  | "approve.spend" // purchase orders over the owner's limit (never one's own)
   | "purchasing"
   | "finance"
   | "audit"
@@ -47,7 +48,7 @@ const MAP: Record<StaffRole, Permission[]> = {
   CASHIER: ["pos.sell", "catalog.view", "stock.count", "self.time"],
   STAFF: ["dashboard", "orders", "catalog.view", "reviews", "transfers", "stock.count", "self.time", "care"],
   MANAGER: ["dashboard", "orders", "catalog.view", "inventory.adjust", "customers", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "transfers", "insights", "stock.count", "production", "people", "self.time", "ops.manage", "care", "giftcards", "dealers"],
-  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "catalog.price", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care", "giftcards", "dealers", "dealers.credit"],
+  ADMIN: ["dashboard", "orders", "catalog.view", "catalog.edit", "catalog.price", "inventory.adjust", "customers", "team.manage", "coupons", "delivery", "reviews", "pos.sell", "closing", "approve.discount", "approve.return", "approve.spend", "purchasing", "finance", "audit", "transfers", "locations", "system", "insights", "stock.count", "production", "people", "self.time", "payroll", "ops.manage", "care", "giftcards", "dealers", "dealers.credit"],
 };
 
 export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Customer", CASHIER: "Cashier", STAFF: "Fulfilment staff", MANAGER: "Manager", ADMIN: "Owner" };
@@ -85,6 +86,7 @@ export const PERMISSION_INFO: Record<Permission, { label: string; group: "Sellin
   payroll: { label: "Payroll, salaries, tax", group: "Money" },
   finance: { label: "Finance: profit, costs, VAT, bank, month close", group: "Money" },
   audit: { label: "Activity log (who changed what)", group: "Money" },
+  "approve.spend": { label: "Approve purchase orders over the limit (never their own)", group: "Money" },
   coupons: { label: "Coupons and SMS campaigns", group: "Insights" },
   insights: { label: "Insights, KPI pulse, demand forecast, network", group: "Insights" },
   delivery: { label: "Delivery rates", group: "Settings" },

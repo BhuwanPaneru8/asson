@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { ApprovalError } from "@/lib/two-person";
 import { requirePermission } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { CommissionError, saveRule } from "@/lib/commissions";
@@ -14,7 +15,7 @@ const paisa = (rupees: number) => Math.round(rupees * 100);
 
 async function run(where: string, f: () => Promise<unknown>): Promise<R> {
   try { await f(); } catch (e) {
-    if (e instanceof PayrollError) return { ok: false, error: e.message };
+    if (e instanceof PayrollError || e instanceof ApprovalError) return { ok: false, error: e.message };
     void reportError(where, e);
     return { ok: false, error: "Couldn't save that. Nothing changed — please try again." };
   }

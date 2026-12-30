@@ -126,7 +126,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ id: str
             items={order.items.map((i) => ({ id: i.id, name: i.name, color: i.color, size: i.size, quantity: i.quantity, sizes: swapTo.filter((v) => v.productId === i.productId && v.id !== i.variantId).map((v) => ({ variantId: v.id, label: `${v.color} ${v.size} (${v.stock})` })) }))} />}
           <Card title="Customer">
             <div className="space-y-1 px-5 py-4 text-[14px]">
-              {order.user ? <Link href={`/admin/customers?q=${encodeURIComponent(order.email)}`} className="font-medium hover:underline">{order.user.name}</Link> : <p className="font-medium">Guest checkout</p>}
+              {order.user && order.userId ? <Link href={`/admin/customers/${order.userId}`} className="font-medium hover:underline">{order.user.name}</Link> : <p className="font-medium">Guest checkout</p>}
               <p className="text-ink-soft">{order.email}</p>
               <p className="text-ink-soft">{store.phonePrefix} {order.phone}</p>
               {order.user && <p className="text-[12.5px] text-muted">{order.user._count.orders} orders total</p>}

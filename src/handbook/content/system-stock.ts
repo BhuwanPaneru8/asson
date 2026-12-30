@@ -117,6 +117,7 @@ A shop can **order for a customer** from another location's stock (see Point of 
 - **The shop stays open**: sales during the count are allowed for automatically.
 - **By area**: a whole location, some bins, a category or chosen products. Count sheets come in walking (bin) order.
 - **Differences** (variances) are shown to a manager after counting, with their value at cost. The manager **approves** them (stock becomes what was counted) or asks for a recount.
+- **Two people for big differences**: if the owner has switched this rule on in [Approvals](/admin/approvals), the person who submitted a count can't also approve it when it changes stock by more than the limit. Gains and losses are added up, so a gain never hides a loss.
 
 ## How often
 | What | How often |
@@ -160,6 +161,8 @@ A shop can **order for a customer** from another location's stock (see Point of 
 3. **Receive**: count what arrived. Record shortfalls and damaged pieces (quality check). Stock goes up by what was **counted**. A PO can be received in parts (Partial) until complete, or cancelled.
 
 **Budgets:** if placing an order goes over the season's buying budget, the system says by how much and asks before going on. Going over is allowed, and it's recorded with your name. See [Buying plan](/admin/buying).
+
+**Spending limit:** the owner can set an amount above which an order needs a second person. **Place order** then says so, and you press **Ask for approval** with a note. Someone who may approve spending says yes in [Approvals](/admin/approvals), which places the order, or no with a reason. Changing the items, supplier or costs withdraws the request, so what was approved is what gets bought. Orders you placed with the same supplier in the last 7 days count together.
 
 ## Landed cost and average cost
 - **Landed cost** spreads freight, customs and other charges over the items, so cost includes getting them here.

@@ -49,6 +49,8 @@ Every key number against its usual level **for that weekday** (Saturdays are dif
     body: `## Customer records
 Customers lists everyone who has an account or ordered: orders, lifetime spend, last order, joined date. Search by name, email or phone. Store sales link to a customer by their **mobile number**, so one person's shop and online purchases are together.
 
+Click a name for **everything about that customer on one page**: what they spent after returns, orders (guest orders from the same mobile number too), returns, refunds still to send, care cases, points, addresses, reviews, and whether they agreed to offers by SMS. Read it before you call them back.
+
 ## Loyalty points
 | Rule | How it works |
 |---|---|

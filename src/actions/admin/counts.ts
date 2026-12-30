@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/auth";
 import { reportError, reportErrorSoon } from "@/lib/errors";
 import { dispatchNotifications } from "@/lib/notifications";
 import { requireStoreAccess, ScopeError } from "@/lib/scope";
+import { ApprovalError } from "@/lib/two-person";
 import { approveCount, cancelCount, clearLine, CountError, recordCount, startCount, submitCount } from "@/lib/counts";
 
 /** Every count action is limited to staff who work at the count's location. */
@@ -21,7 +22,7 @@ async function requireCountAccess(user: { id: string; role: string }, countId: s
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 function failure(e: unknown, where: string): { ok: false; error: string } {
-  if (e instanceof CountError || e instanceof ScopeError) return { ok: false, error: e.message };
+  if (e instanceof CountError || e instanceof ScopeError || e instanceof ApprovalError) return { ok: false, error: e.message };
   void reportError(where, e);
   return { ok: false, error: "Couldn't save that. Nothing changed — please try again." };
 }

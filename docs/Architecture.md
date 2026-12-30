@@ -317,6 +317,14 @@ Not built yet: **store credit spent online as a payment, not a discount**. It ne
 
 Dashboard, KPI pulse, scorecard and network reports count **orders taken** by order date (they show demand as it happens), so they don't add up to the P&L.
 
+### 8.4.1 Two-person rules
+
+`lib/two-person.ts`; rules in `ApprovalRule`, set by the owner at Admin → Approvals, off by default.
+
+- **Purchase orders:** value = goods + landed cost. Over the limit, the buyer creates an `ApprovalRequest`. The decision locks the order, checks the request's fingerprint (supplier, lines, landed cost) still matches, and places it in the same transaction. The buyer's other unapproved orders with that supplier in the last 7 days count towards the limit, under an advisory lock.
+- **Stock counts and payroll:** no request; approving refuses the person who submitted the count or last changed the payroll.
+- **The database holds the line too:** nobody approves their own request, a request is decided once, and requests and orders can't be deleted.
+
 ### 8.5 Configuration
 
 | Variable | Purpose |

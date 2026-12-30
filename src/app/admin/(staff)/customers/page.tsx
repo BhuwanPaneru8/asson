@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ResetLinkButton } from "@/components/admin/team-forms";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
@@ -44,7 +45,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 const s = spend.find((x) => x.userId === u.id);
                 return (
                   <tr key={u.id} className="hover:bg-cloud/40">
-                    <Td><p className="font-medium">{u.name}</p><p className="text-[12.5px] text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ""}</p></Td>
+                    <Td><Link href={`/admin/customers/${u.id}`} className="font-medium hover:underline">{u.name}</Link><p className="text-[12.5px] text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ""}</p></Td>
                     <Td className="whitespace-nowrap text-muted">{formatDate(u.createdAt)}</Td>
                     <Td className="text-right tabular-nums"><a className="hover:underline" href={`/admin/orders?q=${encodeURIComponent(u.email)}`}>{u._count.orders}</a></Td>
                     <Td className="text-right tabular-nums">{formatPrice(s?._sum.total ?? 0)}</Td>

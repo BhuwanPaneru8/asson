@@ -346,6 +346,7 @@ model Product {
   @@index([brand])
   // fuzzy name search ("hodie" -> "hoodie"); full-text index lives in the search_indexes migration
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+  @@index([categoryId])
 }
 
 model ProductImage {
@@ -454,6 +455,7 @@ model CartItem {
   createdAt DateTime @default(now())
 
   @@unique([cartId, variantId])
+  @@index([variantId])
 }
 
 model WishlistItem {
@@ -465,6 +467,7 @@ model WishlistItem {
   createdAt DateTime @default(now())
 
   @@unique([userId, productId])
+  @@index([productId])
 }
 
 model Order {
@@ -562,6 +565,7 @@ model Order {
   @@index([referrerId])
   @@index([soldAt])
   @@index([returnedAt])
+  @@index([codRemittanceId])
 }
 
 /// A physical shop. One today (flagship); more later.
@@ -667,6 +671,8 @@ model OrderAllocation {
 
   @@index([storeId, pickedAt])
   @@index([orderId])
+  @@index([orderItemId])
+  @@index([variantId])
 }
 
 /// Moving stock between locations: DRAFT → SENT (leaves the source) → RECEIVED (counted in).
@@ -704,6 +710,7 @@ model StockTransferItem {
   received   Int?
 
   @@unique([transferId, variantId])
+  @@index([variantId])
 }
 
 /// A cashier's session at the till, with the cash float they started with.
@@ -917,6 +924,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
 }
 
 /// A return or exchange processed at the shop (against a store or online order).
@@ -964,6 +972,7 @@ model ReturnItem {
   amount      Int // refunded for this line (after the order's discount share)
 
   @@index([orderItemId])
+  @@index([returnId])
 }
 
 model Supplier {
@@ -1002,6 +1011,8 @@ model PurchaseOrder {
   notes       String?
   createdById String
   orderedAt   DateTime?
+  /// who placed it (null on orders placed before 30 Dec 2026)
+  orderedById String?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   items       PurchaseOrderItem[]
@@ -1024,6 +1035,7 @@ model PurchaseOrderItem {
   unitCost         Int // supplier price per unit, paisa
 
   @@unique([purchaseOrderId, variantId])
+  @@index([variantId])
 }
 
 /// One delivery from a supplier, counted and verified. Inventory goes up by what was counted.
@@ -1039,6 +1051,9 @@ model GoodsReceipt {
   note            String?
   createdAt       DateTime           @default(now())
   items           GoodsReceiptItem[]
+
+  @@index([storeId])
+  @@index([purchaseOrderId])
 }
 
 model GoodsReceiptItem {
@@ -1050,6 +1065,8 @@ model GoodsReceiptItem {
   quantity       Int // good units added to stock
   damaged        Int          @default(0) // rejected at the door
   landedUnitCost Int
+
+  @@index([receiptId])
 }
 
 /// Outbox: every customer message is recorded first, then sent by a provider (retryable, auditable).
@@ -1122,6 +1139,7 @@ model StockAlert {
 
   @@unique([variantId, phone])
   @@index([variantId, notifiedAt])
+  @@index([userId])
 }
 
 model Expense {
@@ -1159,6 +1177,8 @@ model RecurringCost {
   createdById String
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
+
+  @@index([storeId])
 }
 
 model OrderEvent {
@@ -1226,6 +1246,54 @@ model Review {
 
   @@unique([productId, userId])
   @@index([productId, status, createdAt])
+  @@index([userId])
+}
+
+enum ApprovalKind {
+  PURCHASE_ORDER // over the limit: someone else approves, and approving places it
+  STOCK_COUNT // differences over the limit: the approver isn't the person who submitted it
+  PAYROLL // the approver isn't the person who prepared it
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED // withdrawn, or what was asked for has changed since
+}
+
+/// The owner's two-person rules. No row = the rule is off.
+model ApprovalRule {
+  kind        ApprovalKind @id
+  enabled     Boolean      @default(false)
+  /// paisa; the rule starts above this amount (not used for payroll)
+  limit       BigInt       @default(0)
+  updatedById String
+  updatedAt   DateTime     @updatedAt
+}
+
+/// Someone asked for a second person's yes. Kept for good; a database trigger lets it be decided once.
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  number        Int            @unique @default(autoincrement())
+  kind          ApprovalKind
+  entityId      String
+  /// "kind:entityId" while it waits, then null: one open request per record
+  openKey       String?        @unique
+  amount        BigInt // paisa
+  /// what exactly was asked for: a changed order needs a new request
+  fingerprint   String
+  summary       String
+  note          String?
+  status        ApprovalStatus @default(PENDING)
+  requestedById String
+  createdAt     DateTime       @default(now())
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+
+  @@index([status, createdAt])
+  @@index([kind, entityId])
 }
 
 /// Who changed what, when, from where. APPEND-ONLY: a database trigger rejects UPDATE and DELETE
@@ -1363,6 +1431,7 @@ model StockCountLine {
   added       Boolean    @default(false)
 
   @@unique([countId, variantId])
+  @@index([variantId])
 }
 
 enum BillStatus {
@@ -1415,6 +1484,8 @@ model SupplierBill {
   @@index([billDate])
   @@index([status, dueDate])
   @@index([supplierId, billDate])
+  @@index([storeId])
+  @@index([purchaseOrderId])
 }
 
 /// Money paid to a supplier. Whatever isn't allocated to bills is credit for later bills.
@@ -1568,6 +1639,8 @@ model Material {
   stock       MaterialStock[]
   logs        MaterialLog[]
   bomLines    BomLine[]
+
+  @@index([supplierId])
 }
 
 model MaterialStock {
@@ -1618,6 +1691,7 @@ model BomLine {
   note       String?
 
   @@unique([productId, materialId])
+  @@index([materialId])
 }
 
 enum ProductionStatus {
@@ -1655,6 +1729,9 @@ model ProductionOrder {
   materialLogs   MaterialLog[]
 
   @@index([status, createdAt])
+  @@index([storeId])
+  @@index([workshopId])
+  @@index([productId])
 }
 
 model ProductionLine {
@@ -1670,6 +1747,7 @@ model ProductionLine {
   rejected  Int             @default(0)
 
   @@unique([orderId, variantId])
+  @@index([variantId])
 }
 
 /// One delivery of finished pieces from the workshop.
@@ -1686,6 +1764,8 @@ model ProductionReceipt {
   billId       String?
   createdById  String
   createdAt    DateTime        @default(now())
+
+  @@index([orderId])
 }
 
 // ---------- People: attendance and leave (Phase 12a) ----------
@@ -1739,6 +1819,7 @@ model Absence {
   @@index([status, date])
   @@index([userId, date])
   @@index([storeId, status])
+  @@index([leaveRequestId])
 }
 
 enum AbsenceStatus {
@@ -1827,6 +1908,8 @@ model PayrollRun {
   fiscalYear   String
   status       PayrollStatus      @default(DRAFT)
   createdById  String
+  /// the last person to build or change the draft: someone else approves it when the two-person rule is on
+  preparedById String?
   approvedById String?
   approvedAt   DateTime?
   paidAt       DateTime?
@@ -1872,6 +1955,7 @@ model Payslip {
   note            String?
 
   @@unique([runId, userId])
+  @@index([userId])
 }
 
 /// Sales commission for till staff: rate (basis points: 100 = 1%) on their sales excluding VAT, net of
@@ -1884,6 +1968,8 @@ model CommissionRule {
   threshold Int      @default(0)
   active    Boolean  @default(true)
   updatedAt DateTime @updatedAt
+
+  @@index([storeId])
 }
 
 // ---------- Shop operations hub (Phase 13a) ----------
@@ -1999,6 +2085,7 @@ model Issue {
   @@index([status, dueAt])
   @@index([storeId, createdAt])
   @@index([assigneeId, status])
+  @@index([createdById])
 }
 
 model IssueEvent {
@@ -2085,6 +2172,7 @@ model CareCase {
   @@index([userId])
   @@index([orderId])
   @@index([storeId, createdAt])
+  @@index([assigneeId])
 }
 
 enum CareMessageKind {
@@ -2219,6 +2307,7 @@ model StoreVisit {
 
   @@index([storeId, submittedAt])
   @@index([status])
+  @@index([templateId])
 }
 
 enum VisitActionStatus {
@@ -2500,6 +2589,7 @@ model BinAssignment {
 
   @@id([storeId, variantId])
   @@index([binId])
+  @@index([variantId])
 }
 
 enum WaveStatus {
@@ -2652,6 +2742,7 @@ model ReturnToOrigin {
   @@index([startedAt])
   @@index([closedAt])
   @@index([claimReceivedAt])
+  @@index([storeId])
 }
 
 // ---------- People: rosters (Phase 16a) ----------
@@ -2740,6 +2831,7 @@ model ExchangeItem {
   newVariantId String
 
   @@index([orderItemId])
+  @@index([exchangeId])
 }
 
 enum SwapStatus {
@@ -2774,6 +2866,8 @@ model ShiftSwap {
   @@index([status, createdAt])
   @@index([toUserId, status])
   @@index([shiftId])
+  @@index([fromUserId])
+  @@index([backShiftId])
 }
 
 // ---------- Markdowns and price events (Phase 18a) ----------
@@ -2876,6 +2970,8 @@ model DamageEntry {
   @@index([storeId, variantId])
   @@index([kind, createdAt])
   @@index([supplierId, kind])
+  @@index([creditNoteId])
+  @@index([variantId])
 }
 
 // ---------- Supplier credit notes (Phase 19b) ----------
@@ -2916,6 +3012,7 @@ model CreditAllocation {
   amount   Int
 
   @@id([creditId, billId])
+  @@index([billId])
 }
 
 // ---------- Training: standard operating procedures (Phase 22a) ----------
@@ -3280,6 +3377,7 @@ model Dealer {
   payments         DealerPayment[]
 
   @@index([active, businessName])
+  @@index([priceListId])
 }
 
 model WholesaleOrder {
@@ -3316,6 +3414,7 @@ model WholesaleOrder {
   @@index([dealerId, status])
   @@index([status, dueDate])
   @@index([dispatchedAt])
+  @@index([storeId])
 }
 
 model WholesaleItem {

@@ -132,7 +132,7 @@ The year runs Shrawan to Ashadh. Sign off a year once every month in it is close
 ## A month's payroll
 1. Make sure People is right for the month: every missed shift decided, entries fixed.
 2. Create the payroll for the month. Each person's line shows days worked, unpaid days, basic and allowances, commission, bonus, gross, SSF, TDS, net pay and the cost to the company.
-3. Check it, then **approve**. (Reopen if something's wrong.)
+3. Check it, then **approve**. (Reopen if something's wrong.) If the owner has switched on the two-person rule in [Approvals](/admin/approvals), whoever last built or changed the draft can't approve it.
 4. Pay salaries, then mark it **paid**. Paid payrolls post salaries to the P&L.
 5. **Download CSV** for the bank or the register. Each person sees their **payslip** on My time.
 

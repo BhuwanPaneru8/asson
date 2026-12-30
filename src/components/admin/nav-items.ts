@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BadgePercent, Banknote, BookImage, BookOpen, Boxes, CalendarDays, ChartLine, ClipboardCheck, ClipboardList, Clock,
+  ArrowLeftRight, BadgePercent, Banknote, BookImage, BookOpen, Boxes, CalendarDays, ChartLine, CircleCheckBig, ClipboardCheck, ClipboardList, Clock,
   Building2, Factory, Footprints, Frame, Gauge, Gift, GraduationCap, HandCoins, Handshake, Headset, History, KeyRound, Languages, LayoutDashboard, LayoutGrid,
   ListChecks, Lock, MapPin, Megaphone, MessageSquareText, Network, Package, PackageCheck, PackageOpen, PackageX, Receipt, RefreshCw,
   ScanBarcode, Send, ServerCog, Settings, Shirt, Star, Store, Target, TicketPercent, Truck, UserCog, UserPlus, Users, UsersRound, Vault, Wallet, Wrench, type LucideIcon,
@@ -21,6 +21,7 @@ export const NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard", words: "home overview" },
   { href: "/admin/today", label: "Today", icon: ListChecks, perm: "self.time", words: "checklist announcements shifts" },
   { href: "/admin/time", label: "My time", icon: Clock, perm: "self.time", words: "clock in out leave holiday payslip" },
+  { href: "/admin/approvals", label: "Approvals", icon: CircleCheckBig, perm: "dashboard", words: "approve decide limit request sign off" },
   { href: "/admin/pos", label: "Point of sale", icon: ScanBarcode, perm: "pos.sell", group: "Sell", words: "till pos cashier shift return pickup" },
   { href: "/admin/closing", label: "Daily closing", icon: Lock, perm: "closing", group: "Sell", words: "close day lock" },
   { href: "/admin/cash", label: "Cash", icon: Vault, perm: "closing", group: "Sell", words: "safe deposit petty" },
